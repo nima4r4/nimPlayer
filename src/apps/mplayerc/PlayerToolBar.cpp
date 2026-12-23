@@ -46,6 +46,7 @@ CPlayerToolBar::CPlayerToolBar(CMainFrame* pMainFrame)
 			m_svgToolbar.Clear();
 		}
 	}
+	m_bUserIcons = m_svgToolbar.IsLoad();
 }
 
 CPlayerToolBar::~CPlayerToolBar()
@@ -213,6 +214,10 @@ void CPlayerToolBar::SwitchTheme()
 			hr = S_OK;
 			width = w;
 			height = h;
+
+			if (!m_bUserIcons) {
+				TintPlayIcons(hBitmap, w, h, s.clrAccent);
+			}
 		}
 	}
 
@@ -241,6 +246,8 @@ void CPlayerToolBar::SwitchTheme()
 					hr = S_OK;
 					width = w;
 					height = h;
+
+					TintPlayIcons(hBitmap, w, h, s.clrAccent);
 				}
 			}
 		}
@@ -357,6 +364,8 @@ void CPlayerToolBar::SwitchTheme()
 		CreateImageList(m_imgListActive, cmActive, std::size(cmActive));
 		CreateImageList(m_imgListDisabled, cmDisabled, std::size(cmDisabled));
 	}
+
+	m_clrIconAccent = s.clrAccent;
 
 	tb.SetImageList(&m_imgListActive);
 	tb.SetDisabledImageList(&m_imgListDisabled);
@@ -500,6 +509,142 @@ void CPlayerToolBar::SetColor()
 
 		m_penFrHot.DeleteObject();
 		m_penFrHot.CreatePen(PS_SOLID, 0, 0x00E9E9E9);
+
+		if (::IsWindow(m_hWnd)) {
+			if (m_clrIconAccent != s.clrAccent) {
+				SwitchTheme(); // recreate the icons with the new accent color
+			}
+			Invalidate();
+		}
+	}
+}
+
+void CPlayerToolBar::TintPlayIcons(HBITMAP hBitmap, const int width, const int height, const COLORREF color)
+{
+	// "Play" and "Pause" are the first two icons
+	const size_t size = (size_t)width * height;
+	std::unique_ptr<RGBQUAD[]> pixels(new(std::nothrow) RGBQUAD[size]);
+	const LONG bytes = (LONG)(size * sizeof(RGBQUAD));
+
+	if (!pixels || ::GetBitmapBits(hBitmap, bytes, pixels.get()) != bytes) {
+		return;
+	}
+
+	for (int y = 0; y < height; y++) {
+		RGBQUAD* line = pixels.get() + (size_t)y * width;
+		for (int x = 0; x < std::min(height * 2, width); x++) {
+			line[x].rgbRed   = GetRValue(color);
+			line[x].rgbGreen = GetGValue(color);
+			line[x].rgbBlue  = GetBValue(color);
+		}
+	}
+
+	::SetBitmapBits(hBitmap, bytes, pixels.get());
+}
+
+void CPlayerToolBar::DrawButtonFace(CDC& dc, CRect r, const bool bPressed)
+{
+	r.DeflateRect(1, 1);
+	if (r.Width() < 4 || r.Height() < 4) {
+		return;
+	}
+
+	dc.FillSolidRect(r, bPressed ? ThemeRGB(18, 22, 26) : ThemeRGB(40, 46, 52));
+	dc.Draw3dRect(r, ThemeRGB(0, 0, 0), ThemeRGB(0, 0, 0));
+	if (!bPressed) {
+		dc.FillSolidRect(r.left + 1, r.top + 1, r.Width() - 2, 1, ThemeRGB(75, 83, 91));
+	}
+}
+
+CRect CPlayerToolBar::GetDisplayRect()
+{
+	CRect r;
+	GetItemRect(7, &r);
+	r.DeflateRect(8, 1);
+
+	return r;
+}
+
+void CPlayerToolBar::DrawDisplay(CDC& dc)
+{
+	const CRect r = GetDisplayRect();
+	if (r.Width() < r.Height() * 2 || r.Height() < 8) {
+		return; // not enough space
+	}
+
+	const int cx = r.Width();
+	const int cy = r.Height();
+
+	if (m_nDisplayFontHeight != cy) {
+		m_nDisplayFontHeight = cy;
+		m_fontDisplayTime.DeleteObject();
+		m_fontDisplayInfo.DeleteObject();
+		m_fontDisplayTime.CreateFontW(-cy * 58 / 100, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET,
+			OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, FIXED_PITCH | FF_MODERN, L"Consolas");
+		m_fontDisplayInfo.CreateFontW(-std::max(cy * 36 / 100, 11), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET,
+			OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, FIXED_PITCH | FF_MODERN, L"Consolas");
+	}
+
+	CDC memdc;
+	memdc.CreateCompatibleDC(&dc);
+	CBitmap bitmap;
+	bitmap.CreateCompatibleBitmap(&dc, cx, cy);
+	CBitmap* pOldBitmap = memdc.SelectObject(&bitmap);
+
+	memdc.FillSolidRect(0, 0, cx, cy, RGB(12, 15, 17));
+	memdc.Draw3dRect(0, 0, cx, cy, RGB(0, 0, 0), ThemeRGB(60, 66, 72));
+	memdc.SetBkMode(TRANSPARENT);
+	memdc.SetTextColor(AfxGetAppSettings().clrAccent);
+
+	const int margin = std::max(cy / 4, 4);
+	CRect rcText(margin, 0, cx - margin, cy);
+
+	CFont* pOldFont = memdc.SelectObject(&m_fontDisplayTime);
+	int timeWidth = memdc.GetTextExtent(m_strDisplayTime).cx;
+	if (timeWidth > rcText.Width()) {
+		// show only the position when the duration does not fit
+		const int pos = m_strDisplayTime.Find(L" / ");
+		const CString strShort = pos > 0 ? m_strDisplayTime.Left(pos) : m_strDisplayTime;
+		memdc.DrawTextW(strShort, rcText, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+	} else {
+		memdc.DrawTextW(m_strDisplayTime, rcText, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+
+		memdc.SelectObject(&m_fontDisplayInfo);
+		if (timeWidth + margin * 2 + memdc.GetTextExtent(m_strDisplayInfo).cx <= rcText.Width()) {
+			memdc.DrawTextW(m_strDisplayInfo, rcText, DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+		}
+	}
+
+	dc.BitBlt(r.left, r.top, cx, cy, &memdc, 0, 0, SRCCOPY);
+
+	memdc.SelectObject(pOldFont);
+	memdc.SelectObject(pOldBitmap);
+}
+
+void CPlayerToolBar::UpdateDisplay(const CString& strTime)
+{
+	CString strInfo;
+	if (!strTime.IsEmpty()) {
+		strInfo = m_strDisplayInfo;
+		if (strInfo.IsEmpty()) {
+			const CSize size = m_pMainFrame->GetVideoSize();
+			if (size.cx > 0 && size.cy > 0) {
+				strInfo.Format(L"%d\u00D7%d", size.cx, size.cy);
+			}
+		}
+	}
+
+	if (strTime == m_strDisplayTime && strInfo == m_strDisplayInfo) {
+		return;
+	}
+
+	m_strDisplayTime = strTime;
+	m_strDisplayInfo = strInfo;
+
+	if (::IsWindow(m_hWnd) && IsWindowVisible() && AfxGetAppSettings().bUseDarkTheme) {
+		// draw directly, invalidating the toolbar would flicker
+		CClientDC dc(this);
+		DrawDisplay(dc);
 	}
 }
 
@@ -580,8 +725,23 @@ void CPlayerToolBar::OnCustomDraw(NMHDR *pNMHDR, LRESULT *pResult)
 				dc.Detach();
 			}
 			lr |= CDRF_NOTIFYITEMDRAW;
+			lr |= CDRF_NOTIFYPOSTPAINT;
+			break;
+		case CDDS_POSTPAINT: {
+				CDC dc;
+				dc.Attach(pTBCD->nmcd.hdc);
+				DrawDisplay(dc);
+				dc.Detach();
+			}
 			break;
 		case CDDS_ITEMPREPAINT:
+			if (pTBCD->nmcd.dwItemSpec) { // not a separator
+				CDC dc;
+				dc.Attach(pTBCD->nmcd.hdc);
+				DrawButtonFace(dc, pTBCD->nmcd.rc, !!(pTBCD->nmcd.uItemState & CDIS_SELECTED));
+				dc.Detach();
+			}
+
 			lr |= TBCDRF_NOETCHEDEFFECT;
 			lr |= TBCDRF_NOBACKGROUND;
 			lr |= TBCDRF_NOEDGES;
@@ -753,7 +913,17 @@ void CPlayerToolBar::OnInitialUpdate()
 	CRect r10, r12;
 	GetItemRect(10, &r10);
 	GetItemRect(12, &r12);
-	SetButtonInfo(11, GetItemID(11), TBBS_SEPARATOR | TBBS_DISABLED, vr2.left - r10.right - r12.Width());
+	int width11 = vr2.left - r10.right - r12.Width();
+
+	if (AfxGetAppSettings().bUseDarkTheme) {
+		// Give the free space to the time display, keep only the space for the GPU indicator.
+		const int gpuSpace = m_nGPUIconWidth + 16;
+		if (width11 > gpuSpace) {
+			SetButtonInfo(7, GetItemID(7), TBBS_SEPARATOR | TBBS_DISABLED, 48 + width11 - gpuSpace);
+			width11 = gpuSpace;
+		}
+	}
+	SetButtonInfo(11, GetItemID(11), TBBS_SEPARATOR | TBBS_DISABLED, width11);
 }
 
 BOOL CPlayerToolBar::OnVolumeMute(UINT nID)

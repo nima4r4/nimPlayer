@@ -226,6 +226,8 @@ void CPlayerStatusBar::SetStatusTimer(CString str)
 
 		Relayout();
 		Invalidate();
+
+		m_pMainFrame->m_wndToolBar.UpdateDisplay(str);
 	}
 }
 
@@ -268,6 +270,7 @@ void CPlayerStatusBar::SetStatusTimer(REFERENCE_TIME rtNow, REFERENCE_TIME rtDur
 void CPlayerStatusBar::ShowTimer(bool fShow)
 {
 	m_time.ShowWindow(fShow ? SW_SHOW : SW_HIDE);
+	m_pMainFrame->m_wndToolBar.UpdateDisplay(fShow ? GetStatusTimer() : CString());
 
 	Relayout();
 

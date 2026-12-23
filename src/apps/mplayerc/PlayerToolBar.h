@@ -59,6 +59,16 @@ private:
 	TRIVERTEX tvBackground[2];
 	CPen m_penFrHot;
 
+	bool		m_bUserIcons = false; // toolbar.svg from the program folder is used
+	COLORREF	m_clrIconAccent = CLR_INVALID;
+
+	// time display between the playback buttons and the audio/subtitle buttons
+	CString		m_strDisplayTime;
+	CString		m_strDisplayInfo;
+	CFont		m_fontDisplayTime;
+	CFont		m_fontDisplayInfo;
+	int			m_nDisplayFontHeight = 0;
+
 public:
 	LONG		m_nButtonHeight;
 	CVolumeCtrl	m_volctrl;
@@ -82,10 +92,17 @@ public:
 
 	void SetColor();
 
+	// Shows the text in the time display. An empty string clears the display.
+	void UpdateDisplay(const CString& strTime);
+
 private:
 	bool IsMuted();
 	void SetMute(bool fMute = true);
 	int getHitButtonIdx(CPoint point);
+	void TintPlayIcons(HBITMAP hBitmap, const int width, const int height, const COLORREF color);
+	void DrawButtonFace(CDC& dc, CRect r, const bool bPressed);
+	CRect GetDisplayRect();
+	void DrawDisplay(CDC& dc);
 
 protected:
 	virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
