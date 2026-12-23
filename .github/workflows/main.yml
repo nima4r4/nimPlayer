@@ -51,12 +51,14 @@ jobs:
       - name: Unpack x64
         run: |
           7z x (Get-ChildItem _bin\Packages -Recurse -Filter MPC-BE*.x64.7z | Select-Object -First 1).FullName -o_bin\Upload
+          # the folder name shows which build it is
+          Get-ChildItem _bin\Upload -Directory | Rename-Item -NewName "mpcPlayerNim-Bau-${{ github.run_number }}"
         shell: pwsh
 
       - name: Upload x64
         uses: actions/upload-artifact@v7
         with:
-          name: "MPC-BE x64"
+          name: "mpcPlayerNim-Bau-${{ github.run_number }}"
           path: _bin/Upload
           if-no-files-found: error
 
@@ -116,6 +118,10 @@ jobs:
           Save-Screen 'vollbild'; Write-Picture 'vollbild'
           Click ($screen.Width - 105) ($screen.Height - 24)
           Save-Screen 'vollbild-playlist'; Write-Picture 'vollbild-playlist'
+          # the bar must stay when the mouse is moved away and the cursor is hidden
+          [Native.Win]::SetCursorPos(300, 200) | Out-Null; Start-Sleep 1
+          [Native.Win]::SetCursorPos(320, 220) | Out-Null; Start-Sleep 12
+          Save-Screen 'vollbild-spaeter'; Write-Picture 'vollbild-spaeter'
           [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]830, [IntPtr]0) | Out-Null
           Start-Sleep 3
           Save-Screen 'nach-vollbild'; Write-Picture 'nach-vollbild'
