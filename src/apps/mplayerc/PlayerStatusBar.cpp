@@ -415,7 +415,9 @@ void CPlayerStatusBar::OnPaint()
 			rt.right -= xOffset;
 			rt.top   += yOffset;
 
+			const COLORREF oldTextColor = memdc.SetTextColor(s.clrAccent);
 			memdc.DrawText(str, strlen, &rt, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+			memdc.SetTextColor(oldTextColor);
 		}
 
 		m_status.GetWindowTextW(str);

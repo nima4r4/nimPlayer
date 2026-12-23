@@ -719,6 +719,7 @@ public:
 	bool			bDarkDialogs; // extend the dark theme to Options and the other dialogs (opt-in)
 	COLORREF		clrFaceABGR;
 	COLORREF		clrOutlineABGR;
+	COLORREF		clrAccent; // played part of the seekbar, time display, active playlist item
 
 	bool			bShowMilliSecs;
 	bool			fUseTimeTooltip;

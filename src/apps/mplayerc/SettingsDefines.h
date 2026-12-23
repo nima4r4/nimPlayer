@@ -226,6 +226,7 @@
 #define IDS_RS_THEMECOLOR					L"ThemeColor"
 #define IDS_RS_TOOLBARCOLORFACE				L"ToolbarColorFace"
 #define IDS_RS_TOOLBARCOLOROUTLINE			L"ToolbarColorOutline"
+#define IDS_RS_ACCENTCOLOR					L"AccentColor"
 #define IDS_RS_DARKMENU						L"DarkMenu"
 #define IDS_RS_DARKTITLE					L"DarkTitle"
 #define IDS_RS_DARKDIALOGS					L"DarkDialogs"

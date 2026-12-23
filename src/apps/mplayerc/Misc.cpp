@@ -533,6 +533,13 @@ COLORREF ThemeRGB(const int iR, const int iG, const int iB)
 	return RGB(iRed, iGreen, iBlue);
 }
 
+COLORREF ContrastTextColor(const COLORREF background)
+{
+	const int luma = (GetRValue(background) * 299 + GetGValue(background) * 587 + GetBValue(background) * 114) / 1000;
+
+	return luma >= 128 ? RGB(10, 15, 20) : RGB(255, 255, 255);
+}
+
 static int CALLBACK EnumFontFamExProc(ENUMLOGFONTEX* /*lpelfe*/, NEWTEXTMETRICEX* /*lpntme*/, int /*FontType*/, LPARAM lParam)
 {
 	LPARAM* l = (LPARAM*)lParam;

@@ -57,6 +57,11 @@ void SetAudioRenderer(const CStringW& str);
 void ThemeRGB(int iR, int iG, int iB, int& iRed, int& iGreen, int& iBlue);
 COLORREF ThemeRGB(const int iR, const int iG, const int iB);
 
+constexpr COLORREF ACCENT_COLOR_GREEN = RGB(0x3D, 0xDC, 0x84);
+constexpr COLORREF ACCENT_COLOR_BLUE  = RGB(0x4D, 0xB5, 0xFF);
+// Returns a near-black or white text color, whichever is easier to read on the given background.
+COLORREF ContrastTextColor(const COLORREF background);
+
 const LPCWSTR MonospaceFonts[] = {L"Consolas", L"Lucida Console", L"Courier New", L"" };
 bool IsFontInstalled(LPCWSTR lpszFont);
 

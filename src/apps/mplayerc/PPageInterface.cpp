@@ -103,6 +103,7 @@ BOOL CPPageInterface::OnInitDialog()
 
 	m_clrFaceABGR			= m_clrFaceABGR_Old			= s.clrFaceABGR;
 	m_clrOutlineABGR		= m_clrOutlineABGR_Old		= s.clrOutlineABGR;
+	m_clrAccent				= m_clrAccent_Old			= s.clrAccent;
 	m_fUseWin7TaskBar		= s.fUseWin7TaskBar;
 
 	m_fUseTimeTooltip = s.fUseTimeTooltip;
@@ -162,6 +163,7 @@ BOOL CPPageInterface::OnApply()
 
 	s.clrFaceABGR			= m_clrFaceABGR;
 	s.clrOutlineABGR		= m_clrOutlineABGR;
+	s.clrAccent				= m_clrAccent;
 	s.nThemeBrightness		= m_nThemeBrightness;
 	s.nThemeRed				= m_nThemeRed;
 	s.nThemeGreen			= m_nThemeGreen;
@@ -263,6 +265,7 @@ BOOL CPPageInterface::OnApply()
 
 	m_clrFaceABGR_Old		= s.clrFaceABGR;
 	m_clrOutlineABGR_Old	= s.clrOutlineABGR;
+	m_clrAccent_Old			= s.clrAccent;
 
 	return __super::OnApply();
 }
@@ -278,6 +281,7 @@ void CPPageInterface::OnCancel()
 
 	s.clrFaceABGR		= m_clrFaceABGR_Old;
 	s.clrOutlineABGR	= m_clrOutlineABGR_Old;
+	s.clrAccent			= m_clrAccent_Old;
 
 	OnThemeChange();
 	ApplyOSDTransparent();
@@ -325,8 +329,12 @@ BEGIN_MESSAGE_MAP(CPPageInterface, CPPageBase)
 	ON_UPDATE_COMMAND_UI(IDC_CHECK3, OnUpdateCheck3)
 	ON_NOTIFY(NM_CUSTOMDRAW, IDC_BUTTON_CLRFACE, OnCustomDrawBtns)
 	ON_NOTIFY(NM_CUSTOMDRAW, IDC_BUTTON_CLROUTLINE, OnCustomDrawBtns)
+	ON_NOTIFY(NM_CUSTOMDRAW, IDC_BUTTON_CLRACCENT, OnCustomDrawBtns)
 	ON_BN_CLICKED(IDC_BUTTON_CLRFACE, OnClickClrFace)
 	ON_BN_CLICKED(IDC_BUTTON_CLROUTLINE, OnClickClrOutline)
+	ON_BN_CLICKED(IDC_BUTTON_ACCENT_GREEN, OnClickAccentGreen)
+	ON_BN_CLICKED(IDC_BUTTON_ACCENT_BLUE, OnClickAccentBlue)
+	ON_BN_CLICKED(IDC_BUTTON_CLRACCENT, OnClickClrAccent)
 	ON_BN_CLICKED(IDC_BUTTON_CLRDEFAULT, OnClickClrDefault)
 	ON_BN_CLICKED(IDC_CHECK8, OnUseTimeTooltipClicked)
 	ON_BN_CLICKED(IDC_CHECK_PRV, OnUsePreview)
@@ -353,6 +361,10 @@ void CPPageInterface::OnUpdateCheck3(CCmdUI* pCmdUI)
 	GetDlgItem(IDC_BUTTON_CLRDEFAULT)->EnableWindow(bUseDarkTheme);
 	GetDlgItem(IDC_STATIC_CLRFACE)->EnableWindow(bUseDarkTheme);
 	GetDlgItem(IDC_STATIC_CLROUTLINE)->EnableWindow(bUseDarkTheme);
+	GetDlgItem(IDC_STATIC_ACCENT)->EnableWindow(bUseDarkTheme);
+	GetDlgItem(IDC_BUTTON_ACCENT_GREEN)->EnableWindow(bUseDarkTheme);
+	GetDlgItem(IDC_BUTTON_ACCENT_BLUE)->EnableWindow(bUseDarkTheme);
+	GetDlgItem(IDC_BUTTON_CLRACCENT)->EnableWindow(bUseDarkTheme);
 	GetDlgItem(IDC_STATIC8)->EnableWindow(bUseDarkTheme);
 	GetDlgItem(IDC_CONTROLS_SIZE_COMBO)->EnableWindow(bUseDarkTheme);
 	m_chkDarkMenu.EnableWindow(bUseDarkTheme);
@@ -370,12 +382,14 @@ void CPPageInterface::OnClickClrDefault()
 	m_clrOutlineABGR = 0x00868686;
 	GetDlgItem(IDC_BUTTON_CLRFACE)->Invalidate();
 	GetDlgItem(IDC_BUTTON_CLROUTLINE)->Invalidate();
+	GetDlgItem(IDC_BUTTON_CLRACCENT)->Invalidate();
 	PostMessageW(WM_COMMAND, IDC_CHECK3);
 
 	s.nThemeBrightness		= m_nThemeBrightness	= 15;
 	s.nThemeRed				= m_nThemeRed			= 255;
 	s.nThemeGreen			= m_nThemeGreen			= 255;
 	s.nThemeBlue			= m_nThemeBlue			= 255;
+	s.clrAccent				= m_clrAccent			= ACCENT_COLOR_GREEN;
 
 	OnThemeChange();
 
@@ -386,6 +400,7 @@ void CPPageInterface::OnClickClrDefault()
 
 	m_clrFaceABGR_Old		= s.clrFaceABGR;
 	m_clrOutlineABGR_Old	= s.clrOutlineABGR;
+	m_clrAccent_Old			= s.clrAccent;
 
 	UpdateData(FALSE);
 
@@ -433,13 +448,48 @@ void CPPageInterface::OnClickClrOutline()
 	}
 }
 
+void CPPageInterface::SetAccentColor(const COLORREF color)
+{
+	if (m_clrAccent == color) {
+		return;
+	}
+
+	// Show the color in the player right away, OnCancel() restores the previous one.
+	AfxGetAppSettings().clrAccent = m_clrAccent = color;
+	GetDlgItem(IDC_BUTTON_CLRACCENT)->Invalidate();
+
+	OnThemeChange();
+	SetModified();
+}
+
+void CPPageInterface::OnClickAccentGreen()
+{
+	SetAccentColor(ACCENT_COLOR_GREEN);
+}
+
+void CPPageInterface::OnClickAccentBlue()
+{
+	SetAccentColor(ACCENT_COLOR_BLUE);
+}
+
+void CPPageInterface::OnClickClrAccent()
+{
+	CColorDialog clrpicker;
+	clrpicker.m_cc.Flags |= CC_FULLOPEN | CC_RGBINIT;
+	clrpicker.m_cc.rgbResult = m_clrAccent;
+
+	if (clrpicker.DoModal() == IDOK) {
+		SetAccentColor(clrpicker.GetColor());
+	}
+}
+
 void CPPageInterface::OnCustomDrawBtns(NMHDR *pNMHDR, LRESULT *pResult)
 {
 	LPNMCUSTOMDRAW pNMCD = reinterpret_cast<LPNMCUSTOMDRAW>(pNMHDR);
 	*pResult = CDRF_DODEFAULT;
 
 	if (pNMCD->dwDrawStage == CDDS_PREPAINT) {
-		if (pNMCD->dwItemSpec == IDC_BUTTON_CLRFACE || pNMCD->dwItemSpec == IDC_BUTTON_CLROUTLINE) {
+		if (pNMCD->dwItemSpec == IDC_BUTTON_CLRFACE || pNMCD->dwItemSpec == IDC_BUTTON_CLROUTLINE || pNMCD->dwItemSpec == IDC_BUTTON_CLRACCENT) {
 			CDC dc;
 			dc.Attach(pNMCD->hdc);
 			CRect r;
@@ -465,6 +515,9 @@ void CPPageInterface::OnCustomDrawBtns(NMHDR *pNMHDR, LRESULT *pResult)
 			}
 			else if (pNMCD->dwItemSpec == IDC_BUTTON_CLROUTLINE) {
 				dc.FillSolidRect(&r, m_clrOutlineABGR);
+			}
+			else if (pNMCD->dwItemSpec == IDC_BUTTON_CLRACCENT) {
+				dc.FillSolidRect(&r, m_clrAccent);
 			}
 
 			dc.SelectObject(&penOld);

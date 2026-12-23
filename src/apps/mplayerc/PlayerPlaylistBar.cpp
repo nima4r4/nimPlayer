@@ -3062,6 +3062,16 @@ void CPlayerPlaylistBar::OnDrawItem(int nIDCtl, LPDRAWITEMSTRUCT lpDrawItemStruc
 		}
 	}
 
+	// the item being played is filled with the accent color
+	const bool bAccentFill = s.bUseDarkTheme && bSelected && !pli.m_bInvalid && !m_bDrawDragImage;
+	if (bAccentFill) {
+		pDC->FillSolidRect(rcItem, s.clrAccent);
+		if (!!m_list.GetItemState(nItem, LVIS_SELECTED)) {
+			pDC->Draw3dRect(rcItem, m_crTS, m_crTS);
+		}
+		pDC->SetBkMode(TRANSPARENT);
+	}
+
 	if (s.bUseDarkTheme && m_bDrawDragImage) {
 		FillRect(pDC->m_hDC, rcItem, CBrush(m_crDragImage));
 		pDC->SetBkColor(m_crDragImage);
@@ -3070,7 +3080,7 @@ void CPlayerPlaylistBar::OnDrawItem(int nIDCtl, LPDRAWITEMSTRUCT lpDrawItemStruc
 	COLORREF textcolor = bSelected ? 0xFF : 0;
 
 	if (s.bUseDarkTheme) {
-		textcolor = bSelected ? m_crActiveItem : (!!m_list.GetItemState(nItem, LVIS_SELECTED) ? m_crSelectedItem : m_crNormalItem);
+		textcolor = bAccentFill ? ContrastTextColor(s.clrAccent) : bSelected ? m_crActiveItem : (!!m_list.GetItemState(nItem, LVIS_SELECTED) ? m_crSelectedItem : m_crNormalItem);
 	}
 
 	if (pli.m_bInvalid) {
@@ -5066,7 +5076,7 @@ void CPlayerPlaylistBar::SetColor()
 
 		m_crBackground = ThemeRGB(10, 15, 20);      // background
 		m_crDragImage = m_crBackground;             // drag'n'drop image
-		m_crActiveItem = m_crTS;                    // active item
+		m_crActiveItem = AfxGetAppSettings().clrAccent; // active item
 		m_crSelectedItem = ThemeRGB(165, 170, 175); // selected item
 		m_crNormalItem = ThemeRGB(135, 140, 145);   // normal item
 

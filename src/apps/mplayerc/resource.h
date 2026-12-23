@@ -853,6 +853,10 @@
 #define IDC_RESTORERESCHECK             10872
 #define IDC_CHECK_WIN7                  10873
 #define IDC_CHECK_DARKDIALOGS           10874
+#define IDC_STATIC_ACCENT               10875
+#define IDC_BUTTON_ACCENT_GREEN         10876
+#define IDC_BUTTON_ACCENT_BLUE          10877
+#define IDC_BUTTON_CLRACCENT            10878
 //
 // 11000...13999 are reserved
 //

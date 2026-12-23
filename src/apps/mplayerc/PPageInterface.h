@@ -23,6 +23,7 @@
 
 #include "PPageBase.h"
 #include "controls/StaticLink.h"
+#include "Misc.h"
 
 
 // CPPageInterface dialog
@@ -69,9 +70,11 @@ public:
 
 	COLORREF m_clrFaceABGR    = 0x00ffffff;
 	COLORREF m_clrOutlineABGR = 0x00868686;
+	COLORREF m_clrAccent      = ACCENT_COLOR_GREEN;
 
 	COLORREF m_clrFaceABGR_Old;
 	COLORREF m_clrOutlineABGR_Old;
+	COLORREF m_clrAccent_Old;
 
 protected:
 	virtual void DoDataExchange(CDataExchange* pDX);
@@ -82,12 +85,16 @@ protected:
 	DECLARE_MESSAGE_MAP()
 
 	void ApplyOSDTransparent();
+	void SetAccentColor(const COLORREF color);
 
 public:
 	afx_msg void OnUpdateCheck3(CCmdUI* pCmdUI);
 	afx_msg void OnClickClrDefault();
 	afx_msg void OnClickClrFace();
 	afx_msg void OnClickClrOutline();
+	afx_msg void OnClickAccentGreen();
+	afx_msg void OnClickAccentBlue();
+	afx_msg void OnClickClrAccent();
 	afx_msg void OnCustomDrawBtns(NMHDR *pNMHDR, LRESULT *pResult);
 	afx_msg void OnUseTimeTooltipClicked();
 	afx_msg void OnUsePreview();

@@ -689,6 +689,7 @@ void CAppSettings::ResetSettings()
 
 	clrFaceABGR = 0x00ffffff;
 	clrOutlineABGR = 0x00868686;
+	clrAccent = ACCENT_COLOR_GREEN;
 
 
 	clrFontABGR  = RGB(224, 224, 224);
@@ -1298,6 +1299,8 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	}
 	profile.ReadHex32(IDS_R_THEME, IDS_RS_TOOLBARCOLORFACE, *(unsigned*)&clrFaceABGR);
 	profile.ReadHex32(IDS_R_THEME, IDS_RS_TOOLBARCOLOROUTLINE, *(unsigned*)&clrOutlineABGR);
+	profile.ReadHex32(IDS_R_THEME, IDS_RS_ACCENTCOLOR, *(unsigned*)&clrAccent);
+	clrAccent &= 0x00ffffff;
 	profile.ReadBool(IDS_R_THEME, IDS_RS_DARKMENU, bDarkMenu);
 	profile.ReadBool(IDS_R_THEME, IDS_RS_DARKTITLE, bDarkTitle);
 	profile.ReadBool(IDS_R_THEME, IDS_RS_DARKDIALOGS, bDarkDialogs);
@@ -1923,6 +1926,7 @@ void CAppSettings::SaveSettings()
 	profile.WriteHex32(IDS_R_THEME, IDS_RS_THEMECOLOR, themeColor);
 	profile.WriteHex32(IDS_R_THEME, IDS_RS_TOOLBARCOLORFACE, clrFaceABGR);
 	profile.WriteHex32(IDS_R_THEME, IDS_RS_TOOLBARCOLOROUTLINE, clrOutlineABGR);
+	profile.WriteHex32(IDS_R_THEME, IDS_RS_ACCENTCOLOR, clrAccent);
 	profile.WriteBool(IDS_R_THEME, IDS_RS_DARKMENU, bDarkMenu);
 	profile.WriteBool(IDS_R_THEME, IDS_RS_DARKTITLE, bDarkTitle);
 	profile.WriteBool(IDS_R_THEME, IDS_RS_DARKDIALOGS, bDarkDialogs);

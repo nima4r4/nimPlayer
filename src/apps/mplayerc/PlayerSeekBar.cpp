@@ -413,6 +413,26 @@ void CPlayerSeekBar::OnPaint()
 			memdc.SelectObject(&m_font);
 			SetBkMode(memdc, TRANSPARENT);
 
+			// Text over the played part needs another color than text over the remaining part,
+			// so it is drawn twice, clipped at the current position.
+			auto funcDrawSplitText = [&](const CString& text, const CRect& rect, const UINT format, const COLORREF color) {
+				auto funcDrawClipped = [&](const int left, const int right, const COLORREF textColor) {
+					if (left >= right) {
+						return;
+					}
+					const int savedDC = memdc.SaveDC();
+					memdc.IntersectClipRect(left, r.top, right, r.bottom);
+					memdc.SetTextColor(textColor);
+					CRect rcDraw(rect);
+					memdc.DrawText(text, text.GetLength(), &rcDraw, format);
+					memdc.RestoreDC(savedDC);
+				};
+
+				const int split = bEnabled ? std::clamp<int>(nposx, r.left, r.right) : r.left;
+				funcDrawClipped(r.left, split, m_crHighlightedText);
+				funcDrawClipped(split, r.right, color);
+			};
+
 			LONG xt = s.bStatusBarIsVisible ? 0 : s.strTimeOnSeekBar.GetLength() <= 21 ? 150 : 160;
 
 			if (seekbartext.GetLength() || !m_strChap.IsEmpty()) {
@@ -425,17 +445,7 @@ void CPlayerSeekBar::OnPaint()
 				rt.left  += 6;
 				rt.top   -= 2;
 				rt.right -= xt;
-				memdc.SetTextColor(m_crText);
-				memdc.DrawText(seekbartext, seekbartext.GetLength(), &rt, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
-
-				// Highlighted text
-				memdc.SetTextColor(m_crHighlightedText);
-				if (nposx > rt.right - 15) {
-					memdc.DrawText(seekbartext, seekbartext.GetLength(), &rt, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
-				} else {
-					rt.right = nposx;
-					memdc.DrawText(seekbartext, seekbartext.GetLength(), &rt, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-				}
+				funcDrawSplitText(seekbartext, rt, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX, m_crText);
 			}
 
 			if (!s.bStatusBarIsVisible) {
@@ -444,8 +454,7 @@ void CPlayerSeekBar::OnPaint()
 				rt.left  -= xt - 10;
 				rt.top   -= 2;
 				rt.right -= 6;
-				memdc.SetTextColor(m_crTimeText);
-				memdc.DrawText(str, str.GetLength(), &rt, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+				funcDrawSplitText(str, rt, DT_RIGHT | DT_VCENTER | DT_SINGLELINE, m_crTimeText);
 			}
 		}
 
@@ -834,19 +843,23 @@ void CPlayerSeekBar::SetColor()
 		ThemeRGB(65, 70, 75, R, G, B);
 		tvBufferingProgress[1] = { 0, 0, COLOR16(R * 256), COLOR16(G * 256), COLOR16(B * 256), 255 * 256 };
 
-		ThemeRGB(0, 5, 10, R, G, B);
+		// played part
+		R = GetRValue(s.clrAccent);
+		G = GetGValue(s.clrAccent);
+		B = GetBValue(s.clrAccent);
 		tvBackgroundEnabledLeft[0] = { 0, 0, COLOR16(R * 256), COLOR16(G * 256), COLOR16(B * 256), 255 * 256 };
-		ThemeRGB(105, 110, 115, R, G, B);
-		tvBackgroundEnabledLeft[1] = { 0, 0, COLOR16(R * 256), COLOR16(G * 256), COLOR16(B * 256), 255 * 256 };
+		tvBackgroundEnabledLeft[1] = tvBackgroundEnabledLeft[0];
 
-		ThemeRGB(0, 5, 10, R, G, B);
+		// position mark
+		ThemeRGB(205, 210, 215, R, G, B);
 		tvBackgroundEnabledRight[0] = { 0, 0, COLOR16(R * 256), COLOR16(G * 256), COLOR16(B * 256), 255 * 256 };
 		ThemeRGB(205, 210, 215, R, G, B);
 		tvBackgroundEnabledRight[1] = { 0, 0, COLOR16(R * 256), COLOR16(G * 256), COLOR16(B * 256), 255 * 256 };
 
 		m_crText = ThemeRGB(135, 140, 145);
-		m_crHighlightedText = ThemeRGB(205, 210, 215);
-		m_crTimeText = ThemeRGB(200, 205, 210);
+		// with a background image the played part is not filled
+		m_crHighlightedText = m_pMainFrame->m_BackGroundGradient.Size() ? ThemeRGB(205, 210, 215) : ContrastTextColor(s.clrAccent);
+		m_crTimeText = s.clrAccent;
 	}
 }
 
