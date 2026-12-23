@@ -661,8 +661,8 @@ void CAppSettings::ResetSettings()
 	MouseX2Click        = { ID_NAVIGATE_SKIPFORWARD, 0, 0, 0 };
 	MouseWheelUp        = { ID_VOLUME_UP, 0, 0, 0 };
 	MouseWheelDown      = { ID_VOLUME_DOWN, 0, 0, 0 };
-	MouseWheelLeft      = { 0, 0, 0, 0 };
-	MouseWheelRight     = { 0, 0, 0, 0 };
+	MouseWheelLeft      = { ID_NAVIGATE_SKIPBACKFILE, 0, 0, 0 };
+	MouseWheelRight     = { ID_NAVIGATE_SKIPFORWARDFILE, 0, 0, 0 };
 	MouseWheelUp2       = { ID_PLAY_SEEKFORWARDMED, 0, 0, 0 };
 	MouseWheelDown2     = { ID_PLAY_SEEKBACKWARDMED, 0, 0, 0 };
 	MouseGestureLeft    = { ID_NAVIGATE_SKIPBACKFILE, 0, 0, 0 };
@@ -1273,9 +1273,17 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	}
 	if (profile.ReadString(IDS_R_MOUSE, IDS_RS_MOUSE_WHEEL_UP_2, str)) {
 		swscanf_s(str, L"%u;%u;%u;%u", &MouseWheelUp2.normal, &MouseWheelUp2.ctrl, &MouseWheelUp2.shift, &MouseWheelUp2.rbtn);
-	} else if (!MouseMiddleClick.normal) {
-		// settings from a version without the second wheel set
-		MouseMiddleClick.normal = ID_MOUSE_WHEEL_SWITCH;
+	} else {
+		// settings from a version without the second wheel set, fill the unassigned actions
+		if (!MouseMiddleClick.normal) {
+			MouseMiddleClick.normal = ID_MOUSE_WHEEL_SWITCH;
+		}
+		if (!MouseWheelLeft.normal) {
+			MouseWheelLeft.normal = ID_NAVIGATE_SKIPBACKFILE;
+		}
+		if (!MouseWheelRight.normal) {
+			MouseWheelRight.normal = ID_NAVIGATE_SKIPFORWARDFILE;
+		}
 	}
 	if (profile.ReadString(IDS_R_MOUSE, IDS_RS_MOUSE_WHEEL_DOWN_2, str)) {
 		swscanf_s(str, L"%u;%u;%u;%u", &MouseWheelDown2.normal, &MouseWheelDown2.ctrl, &MouseWheelDown2.shift, &MouseWheelDown2.rbtn);

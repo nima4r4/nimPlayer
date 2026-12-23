@@ -1345,6 +1345,7 @@ private:
 	double		m_leftLongPressSpeedPreviousRate = 1.0;
 	bool		m_bWaitingRButtonUp = false;
 	CPoint		m_rButtonDownPoint;
+	ULONGLONG	m_lastMouseHWheelTick = 0;
 
 	int			m_nAudioTrackStored    = -1;
 	int			m_nSubtitleTrackStored = -1;

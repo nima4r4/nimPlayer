@@ -471,11 +471,11 @@ void CPPageMouse::OnBnClickedReset()
 	m_table_values[ROW_WHL_D][COL_CTRL]   = 0;
 	m_table_values[ROW_WHL_D][COL_SHIFT]  = 0;
 	m_table_values[ROW_WHL_D][COL_RBTN]   = 0;
-	m_table_values[ROW_WHL_L][COL_CMD]    = 0;
+	m_table_values[ROW_WHL_L][COL_CMD]    = ID_NAVIGATE_SKIPBACKFILE;
 	m_table_values[ROW_WHL_L][COL_CTRL]   = 0;
 	m_table_values[ROW_WHL_L][COL_SHIFT]  = 0;
 	m_table_values[ROW_WHL_L][COL_RBTN]   = 0;
-	m_table_values[ROW_WHL_R][COL_CMD]    = 0;
+	m_table_values[ROW_WHL_R][COL_CMD]    = ID_NAVIGATE_SKIPFORWARDFILE;
 	m_table_values[ROW_WHL_R][COL_CTRL]   = 0;
 	m_table_values[ROW_WHL_R][COL_SHIFT]  = 0;
 	m_table_values[ROW_WHL_R][COL_RBTN]   = 0;

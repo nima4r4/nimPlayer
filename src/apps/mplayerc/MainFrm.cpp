@@ -4040,8 +4040,19 @@ void CMainFrame::OnMouseHWheel(UINT nFlags, short zDelta, CPoint pt)
 	m_bLeftLongPressSpeedDelayedClick = false;
 
 	if (zDelta) {
+		const UINT id = (zDelta < 0) ? MOUSE_WHEEL_LEFT : MOUSE_WHEEL_RIGHT;
+
+		// a tilted wheel repeats the message while it is held, change the file only once
+		const ULONGLONG tick = GetTickCount64();
+		const bool bRepeated = (tick - m_lastMouseHWheelTick) < 400;
+		m_lastMouseHWheelTick = tick;
+		const WORD cmd = AssignedMouseToCmd(id, nFlags);
+		if (bRepeated && (cmd == ID_NAVIGATE_SKIPBACKFILE || cmd == ID_NAVIGATE_SKIPFORWARDFILE)) {
+			return;
+		}
+
 		ScreenToClient(&pt);
-		MouseMessage((zDelta < 0) ? MOUSE_WHEEL_LEFT : MOUSE_WHEEL_RIGHT, nFlags, pt);
+		MouseMessage(id, nFlags, pt);
 	}
 }
 
