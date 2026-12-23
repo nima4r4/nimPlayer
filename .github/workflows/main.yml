@@ -218,6 +218,8 @@ jobs:
           Save-Screen 'leeren-frage'; Write-Picture 'leeren-frage'
           [System.Windows.Forms.SendKeys]::SendWait('y')
           Start-Sleep 3; Save-Screen 'geleert'; Write-Picture 'geleert'
+          [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]830, [IntPtr]0) | Out-Null
+          Start-Sleep 3; Save-Screen 'startbild'; Write-Picture 'startbild'
 
           # options, with the default theme again
           Remove-Item 'HKCU:\Software\MPC-BE\Theme' -Recurse -ErrorAction SilentlyContinue

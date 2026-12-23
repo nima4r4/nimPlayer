@@ -20,6 +20,7 @@
 #define IDF_SVG_ONOFF                   205
 #define IDF_LOGO0                       209
 #define IDF_LOGO1                       210
+#define IDF_LOGO2                       211
 #define IDB_STREAMTYPES                 215
 
 #define IDF_SVG_TOOLBAR                 220

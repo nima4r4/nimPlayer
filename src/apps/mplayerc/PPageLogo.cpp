@@ -32,6 +32,7 @@ CPPageLogo::CPPageLogo()
 {
 	m_logoids.emplace_back(IDF_LOGO0);
 	m_logoids.emplace_back(IDF_LOGO1);
+	m_logoids.emplace_back(IDF_LOGO2);
 }
 
 CPPageLogo::~CPPageLogo()

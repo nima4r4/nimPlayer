@@ -43,6 +43,7 @@ LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 
 IDF_LOGO0                        FILE                    "res\\logo.0.png"
 IDF_LOGO1                        FILE                    "res\\logo.1.png"
+IDF_LOGO2                        FILE                    "res\\logo.2.png"
 IDF_1PIX_PNG                     FILE                    "res\\web\\1pix.png"
 IDF_BOTTOMSIDE_PNG               FILE                    "res\\web\\bottomside.png"
 IDF_CONTROLBACK_PNG              FILE                    "res\\web\\controlback.png"

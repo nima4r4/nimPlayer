@@ -80,7 +80,7 @@ const std::map<CString, UINT> CWebServer::m_downloads = {
 	{L"/seekbarmid.png",               IDF_SEEKBARMID_PNG},
 	{L"/seekbarright.png",             IDF_SEEKBARRIGHT_PNG},
 	{L"/seekbargrip.png",              IDF_SEEKBARGRIP_PNG},
-	{L"/logo.png",                     IDF_LOGO1},
+	{L"/logo.png",                     IDF_LOGO2},
 	{L"/controlback.png",              IDF_CONTROLBACK_PNG},
 	{L"/controlbuttonplay.png",        IDF_CONTROLBUTTONPLAY_PNG},
 	{L"/controlbuttonpause.png",       IDF_CONTROLBUTTONPAUSE_PNG},

@@ -382,6 +382,7 @@
     </None>
     <None Include="res\logo.0.png" />
     <None Include="res\logo.1.png" />
+    <None Include="res\logo.2.png" />
     <None Include="res\mono.bmp">
       <FileType>BMP</FileType>
     </None>

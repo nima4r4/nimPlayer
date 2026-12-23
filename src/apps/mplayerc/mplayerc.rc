@@ -2614,6 +2614,7 @@ END
 STRINGTABLE
 BEGIN
     IDF_LOGO1               "Default"
+    IDF_LOGO2               "MPC-BE"
 END
 
 STRINGTABLE
