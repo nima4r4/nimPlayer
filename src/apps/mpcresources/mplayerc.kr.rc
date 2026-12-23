@@ -1242,7 +1242,7 @@ BEGIN
     CONTROL         "종료 후, 해상도 복원",IDC_RESTORERESCHECK,
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,14,249,270,9
     GROUPBOX        "",IDC_STATIC,5,91,287,40
-    CONTROL         "Show a control bar when clicking at the bottom edge",IDC_FSBAR_ENABLE,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,14,90,267,9
+    CONTROL         "Show a control bar when clicking at the bottom edge",IDC_FSBAR_ENABLE,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,14,90,190,9
     LTEXT           "Height:",IDC_STATIC,14,103,58,8
     EDITTEXT        IDC_FSBAR_SIZE,74,101,32,12,ES_CENTER | ES_AUTOHSCROLL
     CONTROL         "",IDC_FSBAR_SIZE_SPIN,"msctls_updown32",UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_AUTOBUDDY | UDS_ARROWKEYS | UDS_NOTHOUSANDS | UDS_HOTTRACK,95,101,12,12

@@ -186,7 +186,10 @@ BOOL CPPageMouse::OnInitDialog()
 	// in the free space beside the settings of the left button
 	CRect rcPicture(240, 16, 287, 122);
 	MapDialogRect(&rcPicture);
-	m_picture.Create(this, rcPicture, IDF_SVG_OPTIONS_MOUSE);
+	if (m_picture.Create(this, rcPicture, IDF_SVG_OPTIONS_MOUSE)) {
+		// otherwise it is hidden by the group box
+		m_picture.SetWindowPos(&wndTop, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+	}
 
 	CAppSettings& s = AfxGetAppSettings();
 

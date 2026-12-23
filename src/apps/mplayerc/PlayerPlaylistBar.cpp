@@ -4266,7 +4266,7 @@ void CPlayerPlaylistBar::TCalcLayout()
 	CRect rcTabBar;
 	GetClientRect(&rcTabBar);
 
-	rcTabBar.bottom = rcTabBar.top + m_iTFontSize + m_pMainFrame->ScaleY(WIDTH_TABBUTTON / 2);
+	rcTabBar.bottom = rcTabBar.top + m_iTFontSize + m_pMainFrame->ScaleY(16);
 	rcTabBar.DeflateRect(2, 1, 2, 1);
 
 	const int wSysButton = rcTabBar.Height();
