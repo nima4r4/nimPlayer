@@ -67,6 +67,7 @@ void CPPageFullscreen::DoDataExchange(CDataExchange* pDX)
 	DDX_Check(pDX, IDC_CHECK3, m_bSetDefault);
 	DDX_Check(pDX, IDC_RESTORERESCHECK, m_bRestoreResAfterExit);
 	DDX_Check(pDX, IDC_FSBAR_ENABLE, m_bFullscreenBar);
+	DDX_Check(pDX, IDC_FSBAR_ONCLICK, m_bFullscreenBarOnClick);
 	DDX_Control(pDX, IDC_FSBAR_SIZE, m_edtBarSize);
 	DDX_Control(pDX, IDC_FSBAR_SIZE_SPIN, m_spnBarSize);
 	DDX_Control(pDX, IDC_FSBAR_OPACITY, m_edtBarOpacity);
@@ -97,6 +98,7 @@ BEGIN_MESSAGE_MAP(CPPageFullscreen, CPPageBase)
 	ON_UPDATE_COMMAND_UI(IDC_STATIC1, OnUpdateStatic1)
 	ON_UPDATE_COMMAND_UI(IDC_STATIC2, OnUpdateStatic2)
 
+	ON_UPDATE_COMMAND_UI(IDC_FSBAR_ONCLICK, OnUpdateFullscreenBar)
 	ON_UPDATE_COMMAND_UI(IDC_FSBAR_SIZE, OnUpdateFullscreenBar)
 	ON_UPDATE_COMMAND_UI(IDC_FSBAR_SIZE_SPIN, OnUpdateFullscreenBar)
 	ON_UPDATE_COMMAND_UI(IDC_FSBAR_OPACITY, OnUpdateFullscreenBar)
@@ -138,6 +140,7 @@ BOOL CPPageFullscreen::OnInitDialog()
 	m_edtTimeOut.SetRange(-1, 10);
 	m_nTimeOutCtrl.SetRange(-1, 10);
 	m_bFullscreenBar					= s.bFullscreenBar;
+	m_bFullscreenBarOnClick				= s.bFullscreenBarOnClick;
 	m_edtBarSize						= s.iFullscreenBarSize;
 	m_edtBarSize.SetRange(24, 80);
 	m_spnBarSize.SetRange(24, 80);
@@ -362,6 +365,7 @@ BOOL CPPageFullscreen::OnApply()
 	s.fShowBarsWhenFullScreen			= !!m_bShowBarsWhenFullScreen;
 	s.nShowBarsWhenFullScreenTimeOut	= m_edtTimeOut;
 	s.bFullscreenBar					= !!m_bFullscreenBar;
+	s.bFullscreenBarOnClick				= !!m_bFullscreenBarOnClick;
 	s.iFullscreenBarSize				= std::clamp((int)m_edtBarSize, 24, 80);
 	s.iFullscreenBarOpacity				= std::clamp((int)m_edtBarOpacity, 30, 100);
 	s.iFullscreenBarHideSec				= std::clamp((int)m_edtBarHide, 0, 60);

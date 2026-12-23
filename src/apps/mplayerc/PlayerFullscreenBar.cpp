@@ -28,10 +28,11 @@
 
 namespace
 {
-	constexpr COLORREF clrBar     = RGB(24, 27, 30);
-	constexpr COLORREF clrChannel = RGB(6, 8, 9);
-	constexpr COLORREF clrHover   = RGB(48, 54, 60);
-	constexpr COLORREF clrText    = RGB(230, 233, 235);
+	constexpr COLORREF clrText = RGB(230, 233, 235);
+
+	COLORREF BarColor()     { return ThemeRGB( 9, 12, 15); }
+	COLORREF ChannelColor() { return ThemeRGB(-9, -7, -6); }
+	COLORREF HoverColor()   { return ThemeRGB(33, 39, 45); }
 
 	enum icon_t : int {
 		ICON_VOLUME,
@@ -111,6 +112,7 @@ bool CFullscreenBar::IsAllowed() const
 {
 	return AfxGetAppSettings().bFullscreenBar
 		&& m_pMainFrame->m_bFullScreen
+		&& !m_pMainFrame->IsIconic()
 		&& !m_pMainFrame->IsD3DFullScreenMode()
 		&& !m_pMainFrame->m_bIsMadVRExclusiveMode
 		&& !m_pMainFrame->m_bIsMPCVRExclusiveMode
@@ -141,19 +143,30 @@ bool CFullscreenBar::OnFrameClick(const CPoint& screenPoint)
 
 	CRect rcZone = rcView;
 	rcZone.top = std::max(rcView.top, rcView.bottom - (LONG)zone);
-	if (!rcZone.PtInRect(screenPoint) || !CreateBar()) {
+	return rcZone.PtInRect(screenPoint) && Show();
+}
+
+bool CFullscreenBar::Show()
+{
+	if (!AfxGetAppSettings().bFullscreenBar || !CreateBar()) {
 		return false;
 	}
 
 	m_hot = m_pressed = PART_NONE;
 	m_lastActivity = GetTickCount64();
-	if (!UpdateLayout()) {
-		return false;
-	}
-	ShowWindow(SW_SHOWNOACTIVATE);
+	// the timer shows the bar later if this is not possible yet
 	SetTimer(TIMER_UPDATE, 200, nullptr);
 
-	return true;
+	return UpdateVisibility();
+}
+
+bool CFullscreenBar::UpdateVisibility()
+{
+	const bool bShow = IsAllowed() && UpdateLayout();
+	if (bShow != !!IsWindowVisible()) {
+		ShowWindow(bShow ? SW_SHOWNOACTIVATE : SW_HIDE);
+	}
+	return bShow;
 }
 
 void CFullscreenBar::Hide()
@@ -190,12 +203,14 @@ bool CFullscreenBar::UpdateLayout()
 		SetLayeredWindowAttributes(0, (BYTE)(m_opacity * 255 / 100), LWA_ALPHA);
 	}
 
-	if (m_rcBar == rcBar && m_clrAccent == s.clrAccent) {
+	const COLORREF clrBar = BarColor();
+	if (m_rcBar == rcBar && m_clrAccent == s.clrAccent && m_clrBar == clrBar) {
 		return true;
 	}
 
 	m_rcBar = rcBar;
 	m_clrAccent = s.clrAccent;
+	m_clrBar = clrBar;
 
 	const int w = rcBar.Width();
 
@@ -270,7 +285,7 @@ void CFullscreenBar::UpdateImages()
 	}
 
 	const CSize size = m_rects[PART_SEEK].Size();
-	CStringA svg = MakePill(size.cx, size.cy, clrChannel);
+	CStringA svg = MakePill(size.cx, size.cy, ChannelColor());
 	if (svgImage.Load(svg.GetBuffer())) {
 		SetImage(m_channel, svgImage, size.cy);
 	}
@@ -365,12 +380,12 @@ void CFullscreenBar::OnPaint()
 	bitmap.CreateCompatibleBitmap(&paintDC, rc.Width(), rc.Height());
 	CBitmap* pOldBitmap = dc.SelectObject(&bitmap);
 	CFont* pOldFont = dc.SelectObject(&m_font);
-	dc.FillSolidRect(rc, clrBar);
+	dc.FillSolidRect(rc, BarColor());
 
 	// buttons
 	for (int i = 0; i < PART_COUNT; i++) {
 		if (i == m_hot && i != PART_SEEK && i != PART_PLAY) {
-			dc.FillSolidRect(m_rects[i], clrHover);
+			dc.FillSolidRect(m_rects[i], HoverColor());
 		}
 	}
 	DrawImage(dc, m_icons, m_pMainFrame->IsMuted() ? ICON_MUTE : ICON_VOLUME, m_rects[PART_VOLUME]);
@@ -455,11 +470,14 @@ void CFullscreenBar::OnTimer(UINT_PTR nIDEvent)
 	}
 
 	const int hideSec = AfxGetAppSettings().iFullscreenBarHideSec;
-	if (!IsAllowed() || !UpdateLayout() || (hideSec > 0 && now - m_lastActivity >= hideSec * 1000ULL)) {
+	if (!m_pMainFrame->m_bFullScreen || !AfxGetAppSettings().bFullscreenBar
+			|| (hideSec > 0 && now - m_lastActivity >= hideSec * 1000ULL)) {
 		Hide();
 		return;
 	}
-	Invalidate(FALSE);
+	if (UpdateVisibility()) {
+		Invalidate(FALSE);
+	}
 }
 
 int CFullscreenBar::OnMouseActivate(CWnd* pDesktopWnd, UINT nHitTest, UINT message)

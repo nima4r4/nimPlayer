@@ -466,6 +466,8 @@ BEGIN
     PUSHBUTTON      "Green",IDC_BUTTON_ACCENT_GREEN,76,220,44,14
     PUSHBUTTON      "Blue",IDC_BUTTON_ACCENT_BLUE,124,220,44,14
     PUSHBUTTON      "A",IDC_BUTTON_CLRACCENT,172,220,20,14
+    LTEXT           "Theme:",IDC_STATIC_THEME,13,241,60,8,0,WS_EX_TRANSPARENT
+    COMBOBOX        IDC_THEME_COMBO,76,239,116,120,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
 END
 
 IDD_PPAGEOSD DIALOGEX 0, 0, 296, 264
@@ -1242,7 +1244,8 @@ BEGIN
     CONTROL         "離開後回復解析度",IDC_RESTORERESCHECK,
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,14,249,270,9
     GROUPBOX        "",IDC_STATIC,5,91,287,40
-    CONTROL         "Show a control bar when clicking at the bottom edge",IDC_FSBAR_ENABLE,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,14,90,190,9
+    CONTROL         "Show a control bar",IDC_FSBAR_ENABLE,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,14,90,114,9
+    CONTROL         "Only after a click at the bottom edge",IDC_FSBAR_ONCLICK,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,138,90,150,9
     LTEXT           "Height:",IDC_STATIC,14,103,58,8
     EDITTEXT        IDC_FSBAR_SIZE,74,101,32,12,ES_CENTER | ES_AUTOHSCROLL
     CONTROL         "",IDC_FSBAR_SIZE_SPIN,"msctls_updown32",UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_AUTOBUDDY | UDS_ARROWKEYS | UDS_NOTHOUSANDS | UDS_HOTTRACK,95,101,12,12
@@ -1719,6 +1722,7 @@ BEGIN
         END
         MENUITEM SEPARATOR
         MENUITEM "語言 Language(&L)",                   ID_SUBMENU_LANGUAGE
+        MENUITEM "T&heme",                     ID_SUBMENU_THEME
         MENUITEM SEPARATOR
         POPUP "繪製器設定"
         BEGIN
@@ -1894,6 +1898,7 @@ BEGIN
             MENUITEM "編輯着色器",                  ID_VIEW_SHADEREDITOR
             MENUITEM "導覽",                          ID_VIEW_NAVIGATION
             MENUITEM "語言 Language(&L)",                   ID_SUBMENU_LANGUAGE
+            MENUITEM "T&heme",                     ID_SUBMENU_THEME
             POPUP "範例介面(&P)..."
             BEGIN
                 MENUITEM "最小(&M)",                          ID_VIEW_PRESETS_MINIMAL
@@ -1973,6 +1978,7 @@ BEGIN
             MENUITEM "編輯着色器",            ID_VIEW_SHADEREDITOR
             MENUITEM "導覽",                          ID_VIEW_NAVIGATION
             MENUITEM "語言 Language(&L)",                   ID_SUBMENU_LANGUAGE
+            MENUITEM "T&heme",                     ID_SUBMENU_THEME
             POPUP "範例介面(&P)..."
             BEGIN
                 MENUITEM "最小(&M)",                          ID_VIEW_PRESETS_MINIMAL

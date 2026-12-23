@@ -69,6 +69,7 @@ private:
 	CIntEdit m_edtTimeOut;
 	CSpinButtonCtrl m_nTimeOutCtrl;
 	BOOL m_bFullscreenBar = TRUE;
+	BOOL m_bFullscreenBarOnClick = FALSE;
 	CIntEdit m_edtBarSize;
 	CSpinButtonCtrl m_spnBarSize;
 	CIntEdit m_edtBarOpacity;

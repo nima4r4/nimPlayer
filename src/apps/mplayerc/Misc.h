@@ -64,6 +64,22 @@ constexpr COLORREF ACCENT_COLOR_BLUE  = RGB(0x4D, 0xB5, 0xFF);
 // Returns a near-black or white text color, whichever is easier to read on the given background.
 COLORREF ContrastTextColor(const COLORREF background);
 
+// Theme presets, a combination of the theme colors and the accent color
+struct theme_preset_t {
+	UINT     nameID;
+	int      brightness;
+	int      red;
+	int      green;
+	int      blue;
+	COLORREF accent;
+};
+constexpr int THEME_PRESET_COUNT = 7;
+extern const theme_preset_t g_ThemePresets[THEME_PRESET_COUNT];
+// Returns the index of the preset that matches the current colors, or -1.
+int GetThemePreset();
+// Changes only the settings, the caller has to refresh the windows.
+void SetThemePreset(const int index);
+
 const LPCWSTR MonospaceFonts[] = {L"Consolas", L"Lucida Console", L"Courier New", L"" };
 bool IsFontInstalled(LPCWSTR lpszFont);
 

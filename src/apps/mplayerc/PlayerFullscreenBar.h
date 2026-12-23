@@ -24,7 +24,7 @@ class CMainFrame;
 
 // CFullscreenBar
 // Slim control bar at the bottom edge of the fullscreen window.
-// It is opened by a click at the bottom edge and stays until fullscreen mode ends.
+// It is opened when fullscreen mode starts or by a click at the bottom edge and stays until fullscreen mode ends.
 
 class CFullscreenBar : public CWnd
 {
@@ -63,6 +63,7 @@ class CFullscreenBar : public CWnd
 
 	CRect m_rcBar; // screen coordinates
 	COLORREF m_clrAccent = CLR_INVALID;
+	COLORREF m_clrBar    = CLR_INVALID;
 	int m_opacity        = 0;
 
 	part_t m_hot     = PART_NONE;
@@ -75,6 +76,7 @@ class CFullscreenBar : public CWnd
 	bool IsAllowed() const;
 	int GetBarHeight() const;
 	bool UpdateLayout();
+	bool UpdateVisibility();
 	void UpdateImages();
 
 	part_t HitTest(const CPoint& point) const;
@@ -87,6 +89,8 @@ class CFullscreenBar : public CWnd
 public:
 	CFullscreenBar(CMainFrame* pMainFrame);
 
+	// Opens the bar as soon as the fullscreen window allows it.
+	bool Show();
 	// Opens the bar if the click is at the bottom edge or in the black area below the video.
 	bool OnFrameClick(const CPoint& screenPoint);
 	void Hide();

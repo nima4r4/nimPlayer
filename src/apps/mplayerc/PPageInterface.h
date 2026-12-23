@@ -62,6 +62,7 @@ public:
 	BOOL      m_fFlybar          = TRUE;
 	CIntEdit  m_edPlsFontPercent;
 	CComboBox m_cbToolbarSize;
+	CComboBox m_cbTheme;
 
 	int m_nThemeBrightness_Old;
 	int m_nThemeRed_Old;
@@ -86,6 +87,7 @@ protected:
 
 	void ApplyOSDTransparent();
 	void SetAccentColor(const COLORREF color);
+	void SelectThemePreset();
 
 public:
 	afx_msg void OnUpdateCheck3(CCmdUI* pCmdUI);
@@ -95,6 +97,7 @@ public:
 	afx_msg void OnClickAccentGreen();
 	afx_msg void OnClickAccentBlue();
 	afx_msg void OnClickClrAccent();
+	afx_msg void OnSelChangeTheme();
 	afx_msg void OnCustomDrawBtns(NMHDR *pNMHDR, LRESULT *pResult);
 	afx_msg void OnUseTimeTooltipClicked();
 	afx_msg void OnUsePreview();

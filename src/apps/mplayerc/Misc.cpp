@@ -535,6 +535,48 @@ COLORREF ThemeRGB(const int iR, const int iG, const int iB)
 	return RGB(iRed, iGreen, iBlue);
 }
 
+const theme_preset_t g_ThemePresets[THEME_PRESET_COUNT] = {
+	{ IDS_THEME_CONSOLE,  15, 255, 255, 255, ACCENT_COLOR_GREEN },
+	{ IDS_THEME_OCEAN,    20, 165, 210, 255, ACCENT_COLOR_BLUE },
+	{ IDS_THEME_VIOLET,   20, 215, 185, 255, RGB(0xB4, 0x8C, 0xFF) },
+	{ IDS_THEME_RUBY,     18, 255, 190, 195, RGB(0xFF, 0x5F, 0x6D) },
+	{ IDS_THEME_COPPER,   18, 255, 215, 185, RGB(0xFF, 0x8A, 0x4C) },
+	{ IDS_THEME_SLATE,    50, 235, 245, 255, RGB(0x5F, 0xD0, 0xC5) },
+	{ IDS_THEME_MIDNIGHT,  0, 235, 235, 235, RGB(0xE6, 0xE9, 0xEB) },
+};
+
+int GetThemePreset()
+{
+	const CAppSettings& s = AfxGetAppSettings();
+
+	for (int i = 0; i < THEME_PRESET_COUNT; i++) {
+		const auto& preset = g_ThemePresets[i];
+		if (s.nThemeBrightness == preset.brightness
+				&& s.nThemeRed == preset.red && s.nThemeGreen == preset.green && s.nThemeBlue == preset.blue
+				&& s.clrAccent == preset.accent) {
+			return i;
+		}
+	}
+
+	return -1;
+}
+
+void SetThemePreset(const int index)
+{
+	if (index < 0 || index >= THEME_PRESET_COUNT) {
+		return;
+	}
+
+	CAppSettings& s = AfxGetAppSettings();
+	const auto& preset = g_ThemePresets[index];
+
+	s.nThemeBrightness = preset.brightness;
+	s.nThemeRed        = preset.red;
+	s.nThemeGreen      = preset.green;
+	s.nThemeBlue       = preset.blue;
+	s.clrAccent        = preset.accent;
+}
+
 COLORREF ContrastTextColor(const COLORREF background)
 {
 	const int luma = (GetRValue(background) * 299 + GetGValue(background) * 587 + GetBValue(background) * 114) / 1000;

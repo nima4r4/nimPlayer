@@ -67,6 +67,7 @@ void CPPageInterface::DoDataExchange(CDataExchange* pDX)
 	DDX_Check(pDX, IDC_CHECK_FLYBAR, m_fFlybar);
 	DDX_Control(pDX, IDC_EDIT2, m_edPlsFontPercent);
 	DDX_Control(pDX, IDC_CONTROLS_SIZE_COMBO, m_cbToolbarSize);
+	DDX_Control(pDX, IDC_THEME_COMBO, m_cbTheme);
 }
 
 BOOL CPPageInterface::OnInitDialog()
@@ -131,6 +132,12 @@ BOOL CPPageInterface::OnInitDialog()
 			m_cbToolbarSize.SetCurSel(idx);
 		}
 	}
+
+	for (const auto& preset : g_ThemePresets) {
+		m_cbTheme.AddString(ResStr(preset.nameID));
+	}
+	m_cbTheme.AddString(ResStr(IDS_THEME_CUSTOM));
+	SelectThemePreset();
 
 	EnableToolTips(TRUE);
 
@@ -234,29 +241,7 @@ BOOL CPPageInterface::OnApply()
 
 	pFrame->m_wndPreView.SetRelativeSize(s.iSmartSeekSize);
 
-	// Update every docking bar's dark-frame flag (not just the playlist bar) so the Shader Editor,
-	// Capture, Navigation and Subresync bar frames follow the theme toggle too, then repaint them.
-	for (const auto& pDockingBar : pFrame->m_dockingbars) {
-		pDockingBar->m_bUseDarkTheme = (pDockingBar == &pFrame->m_wndPlaylistBar) ? s.bUseDarkTheme : DarkTheme::IsActive();
-		// The frame flag above doesn't reach what the bar hosts: the Shader editor and Capture
-		// dialogs and the Subresync list are created once at startup and themed then, so a dialog
-		// created with the option off stayed light inside a dark frame after turning it on (and the
-		// list stayed dark after turning it off). Re-apply or strip to match.
-		if (auto* pPlayerBar = dynamic_cast<CPlayerBar*>(pDockingBar)) {
-			pPlayerBar->RefreshDarkTheme();
-		}
-		if (pDockingBar->IsWindowVisible()) {
-			pDockingBar->SendMessageW(WM_NCPAINT, 1, NULL);
-			pDockingBar->RedrawWindow(nullptr, nullptr, RDW_ERASE | RDW_INVALIDATE);
-			pDockingBar->Invalidate();
-		}
-	}
-	pFrame->SetColor();
-	pFrame->SetColorTitle();
-
-	pFrame->ResetMenu();
-	pFrame->m_wndStatusBar.SetMenu();
-	pFrame->Invalidate();
+	pFrame->RefreshTheme();
 
 	m_nThemeBrightness_Old	= s.nThemeBrightness;
 	m_nThemeRed_Old			= s.nThemeRed;
@@ -336,6 +321,7 @@ BEGIN_MESSAGE_MAP(CPPageInterface, CPPageBase)
 	ON_BN_CLICKED(IDC_BUTTON_ACCENT_BLUE, OnClickAccentBlue)
 	ON_BN_CLICKED(IDC_BUTTON_CLRACCENT, OnClickClrAccent)
 	ON_BN_CLICKED(IDC_BUTTON_CLRDEFAULT, OnClickClrDefault)
+	ON_CBN_SELCHANGE(IDC_THEME_COMBO, OnSelChangeTheme)
 	ON_BN_CLICKED(IDC_CHECK8, OnUseTimeTooltipClicked)
 	ON_BN_CLICKED(IDC_CHECK_PRV, OnUsePreview)
 	ON_BN_CLICKED(IDC_CHECK_WIN7, OnUseWin7TaskBar)
@@ -365,6 +351,8 @@ void CPPageInterface::OnUpdateCheck3(CCmdUI* pCmdUI)
 	GetDlgItem(IDC_BUTTON_ACCENT_GREEN)->EnableWindow(bUseDarkTheme);
 	GetDlgItem(IDC_BUTTON_ACCENT_BLUE)->EnableWindow(bUseDarkTheme);
 	GetDlgItem(IDC_BUTTON_CLRACCENT)->EnableWindow(bUseDarkTheme);
+	GetDlgItem(IDC_STATIC_THEME)->EnableWindow(bUseDarkTheme);
+	m_cbTheme.EnableWindow(bUseDarkTheme);
 	GetDlgItem(IDC_STATIC8)->EnableWindow(bUseDarkTheme);
 	GetDlgItem(IDC_CONTROLS_SIZE_COMBO)->EnableWindow(bUseDarkTheme);
 	m_chkDarkMenu.EnableWindow(bUseDarkTheme);
@@ -403,6 +391,7 @@ void CPPageInterface::OnClickClrDefault()
 	m_clrAccent_Old			= s.clrAccent;
 
 	UpdateData(FALSE);
+	SelectThemePreset();
 
 	// Reset is a one-shot (not a drag), so re-tint the Options sheet to the default colours here.
 	if (DarkTheme::IsActive()) {
@@ -457,8 +446,49 @@ void CPPageInterface::SetAccentColor(const COLORREF color)
 	// Show the color in the player right away, OnCancel() restores the previous one.
 	AfxGetAppSettings().clrAccent = m_clrAccent = color;
 	GetDlgItem(IDC_BUTTON_CLRACCENT)->Invalidate();
+	SelectThemePreset();
 
 	OnThemeChange();
+	SetModified();
+}
+
+void CPPageInterface::SelectThemePreset()
+{
+	const int index = GetThemePreset();
+	m_cbTheme.SetCurSel(index >= 0 ? index : THEME_PRESET_COUNT);
+}
+
+void CPPageInterface::OnSelChangeTheme()
+{
+	const int index = m_cbTheme.GetCurSel();
+	if (index < 0 || index >= THEME_PRESET_COUNT) {
+		return; // "Custom" keeps the current colors
+	}
+
+	UpdateData();
+
+	// Show the colors in the player right away, OnCancel() restores the previous ones.
+	SetThemePreset(index);
+	const CAppSettings& s = AfxGetAppSettings();
+	m_nThemeBrightness	= s.nThemeBrightness;
+	m_nThemeRed			= s.nThemeRed;
+	m_nThemeGreen		= s.nThemeGreen;
+	m_nThemeBlue		= s.nThemeBlue;
+	m_clrAccent			= s.clrAccent;
+
+	UpdateData(FALSE);
+	GetDlgItem(IDC_BUTTON_CLRACCENT)->Invalidate();
+
+	OnThemeChange();
+
+	if (DarkTheme::IsActive()) {
+		DarkTheme::CommitThemeColors();
+		if (HWND hSheet = ::GetAncestor(GetSafeHwnd(), GA_ROOT)) {
+			TreePropSheet::CPropPageFrameDefault::s_clrFace = DarkTheme::FaceColor();
+			DarkTheme::RefreshColors(hSheet);
+		}
+	}
+
 	SetModified();
 }
 
@@ -588,6 +618,9 @@ void CPPageInterface::OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar)
 	// follows live via OnThemeChange above.
 	const bool bThemeSlider = (*pScrollBar == m_ThemeBrightnessCtrl || *pScrollBar == m_ThemeRedCtrl
 		|| *pScrollBar == m_ThemeGreenCtrl || *pScrollBar == m_ThemeBlueCtrl);
+	if (bThemeSlider) {
+		SelectThemePreset();
+	}
 	if (bThemeSlider && nSBCode == SB_ENDSCROLL && DarkTheme::IsActive()) {
 		DarkTheme::CommitThemeColors(); // snapshot the final colour so all four sliders move together
 		if (HWND hSheet = ::GetAncestor(GetSafeHwnd(), GA_ROOT)) {

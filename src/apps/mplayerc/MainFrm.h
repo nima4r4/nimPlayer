@@ -261,6 +261,7 @@ class CMainFrame : public CFrameWnd, public CDropTarget, public CDPI
 	CMenu m_openCDsMenu;
 	CMenu m_recentfilesMenu;
 	CMenu m_languageMenu;
+	CMenu m_themeMenu;
 	CMenu m_filtersMenu;
 	CMenu m_shadersMenu;
 	CMenu m_AudioMenu;
@@ -290,6 +291,7 @@ class CMainFrame : public CFrameWnd, public CDropTarget, public CDPI
 	void SetupFavoritesSubMenu();
 	void SetupRecentFilesSubMenu();
 	void SetupLanguageMenu();
+	void SetupThemeMenu();
 
 	IBaseFilter* FindSwitcherFilter();
 	void SetupAMStreamSubMenu(CMenu& submenu, UINT id, DWORD dwSelGroup);
@@ -999,6 +1001,8 @@ public:
 	afx_msg void OnMoveWindowToPrimaryScreen();
 
 	void ResetMenu();
+	// Applies the theme settings to all bars and menus.
+	void RefreshTheme();
 	afx_msg void OnDrawItem(int nIDCtl, LPDRAWITEMSTRUCT lpDrawItemStruct);
 	afx_msg void OnMeasureItem(int nIDCtl, LPMEASUREITEMSTRUCT lpMeasureItemStruct);
 
@@ -1163,6 +1167,7 @@ public:
 	afx_msg void OnClose();
 
 	afx_msg void OnLanguage(UINT nID);
+	afx_msg void OnThemePreset(UINT nID);
 
 	CString UpdatePlayerStatus();
 

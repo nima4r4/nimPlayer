@@ -466,6 +466,8 @@ BEGIN
     PUSHBUTTON      "Grün",IDC_BUTTON_ACCENT_GREEN,76,220,44,14
     PUSHBUTTON      "Blau",IDC_BUTTON_ACCENT_BLUE,124,220,44,14
     PUSHBUTTON      "A",IDC_BUTTON_CLRACCENT,172,220,20,14
+    LTEXT           "Thema:",IDC_STATIC_THEME,13,241,60,8,0,WS_EX_TRANSPARENT
+    COMBOBOX        IDC_THEME_COMBO,76,239,116,120,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
 END
 
 IDD_PPAGEOSD DIALOGEX 0, 0, 296, 264
@@ -1242,7 +1244,8 @@ BEGIN
     CONTROL         "Ursprüngliche Auflösung beim Schließen der App wiederherstellen",IDC_RESTORERESCHECK,
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,14,249,270,9
     GROUPBOX        "",IDC_STATIC,5,91,287,40
-    CONTROL         "Leiste bei Klick am unteren Rand anzeigen",IDC_FSBAR_ENABLE,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,14,90,190,9
+    CONTROL         "Leiste im Vollbild anzeigen",IDC_FSBAR_ENABLE,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,14,90,114,9
+    CONTROL         "Erst nach Klick am unteren Rand",IDC_FSBAR_ONCLICK,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,138,90,150,9
     LTEXT           "Höhe:",IDC_STATIC,14,103,58,8
     EDITTEXT        IDC_FSBAR_SIZE,74,101,32,12,ES_CENTER | ES_AUTOHSCROLL
     CONTROL         "",IDC_FSBAR_SIZE_SPIN,"msctls_updown32",UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_AUTOBUDDY | UDS_ARROWKEYS | UDS_NOTHOUSANDS | UDS_HOTTRACK,95,101,12,12
@@ -1721,6 +1724,7 @@ BEGIN
         END
         MENUITEM SEPARATOR
         MENUITEM "Sprache (&Language)",                   ID_SUBMENU_LANGUAGE
+        MENUITEM "Them&a",                     ID_SUBMENU_THEME
         MENUITEM SEPARATOR
         POPUP "Video&renderer"
         BEGIN
@@ -1896,6 +1900,7 @@ BEGIN
             MENUITEM "S&hader bearbeiten",    ID_VIEW_SHADEREDITOR
             MENUITEM "&Navigation",                  ID_VIEW_NAVIGATION
             MENUITEM "Sprache (&Language)",         ID_SUBMENU_LANGUAGE
+            MENUITEM "Them&a",                     ID_SUBMENU_THEME
             POPUP "Fenster-&Profil..."
             BEGIN
                 MENUITEM "&Minimal",                    ID_VIEW_PRESETS_MINIMAL
@@ -1975,6 +1980,7 @@ BEGIN
             MENUITEM "S&hader bearbeiten",   ID_VIEW_SHADEREDITOR
             MENUITEM "&Navigation",                  ID_VIEW_NAVIGATION
             MENUITEM "Sprache (&Language)",         ID_SUBMENU_LANGUAGE
+            MENUITEM "Them&a",                     ID_SUBMENU_THEME
             POPUP "Fenster-&Profil..."
             BEGIN
                 MENUITEM "&Minimal",                    ID_VIEW_PRESETS_MINIMAL
@@ -2996,6 +3002,14 @@ BEGIN
     IDS_PLAYLIST_ADD_FOLDER "Ordner hinzufügen"
     IDS_PLAYLIST_CLEAR_TIP "Playlist leeren"
     IDS_PLAYLIST_CLEAR_ASK "Alle Einträge aus dieser Playlist entfernen?\nDie Dateien selbst werden nicht gelöscht."
+    IDS_THEME_CONSOLE "Kontrollpult (Standard)"
+    IDS_THEME_OCEAN "Ozeanblau"
+    IDS_THEME_VIOLET "Violett"
+    IDS_THEME_RUBY "Rubinrot"
+    IDS_THEME_COPPER "Kupfer"
+    IDS_THEME_SLATE "Schiefergrau"
+    IDS_THEME_MIDNIGHT "Mitternachtsschwarz"
+    IDS_THEME_CUSTOM "Eigene Farben"
 END
 
 STRINGTABLE

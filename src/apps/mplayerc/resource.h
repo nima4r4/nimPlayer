@@ -379,6 +379,9 @@
 #define ID_PLAYLIST_OPENFOLDER          1212
 #define ID_MOUSE_WHEEL_SWITCH           1213
 #define ID_FILE_RECYCLE                 1214
+// range for the theme presets
+#define ID_THEME_START                  1230
+#define ID_THEME_END                    1249
 //
 #define ID_SUBMENU_OPENDISC             1900
 #define ID_SUBMENU_RECENTFILES          1901
@@ -396,6 +399,7 @@
 #define ID_SUBMENU_JUMPTO               1913
 #define ID_SUBMENU_FAVORITES            1914
 #define ID_SUBMENU_FAVORITES_MAIN       1915
+#define ID_SUBMENU_THEME                1916
 //
 #define ID_FILTERS_COPY_TO_CLIPBOARD    1999
 // ranges for menus
@@ -871,6 +875,9 @@
 #define IDC_FSBAR_OPACITY_SPIN          10884
 #define IDC_FSBAR_HIDE                  10885
 #define IDC_FSBAR_HIDE_SPIN             10886
+#define IDC_FSBAR_ONCLICK               10887
+#define IDC_STATIC_THEME                10888
+#define IDC_THEME_COMBO                 10889
 //
 // 11000...13999 are reserved
 //
@@ -1844,12 +1851,20 @@
 #define IDS_PLAYLIST_ADD_FOLDER         44115
 #define IDS_PLAYLIST_CLEAR_TIP          44116
 #define IDS_PLAYLIST_CLEAR_ASK          44117
+#define IDS_THEME_CONSOLE               44118
+#define IDS_THEME_OCEAN                 44119
+#define IDS_THEME_VIOLET                44120
+#define IDS_THEME_RUBY                  44121
+#define IDS_THEME_COPPER                44122
+#define IDS_THEME_SLATE                 44123
+#define IDS_THEME_MIDNIGHT              44124
+#define IDS_THEME_CUSTOM                44125
 
 // Next default values for new objects
 //
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        44118
+#define _APS_NEXT_RESOURCE_VALUE        44126
 #define _APS_NEXT_COMMAND_VALUE         1204
 #define _APS_NEXT_CONTROL_VALUE         22054
 #define _APS_NEXT_SYMED_VALUE           24044

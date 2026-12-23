@@ -628,7 +628,8 @@ public:
 	bool			fLaunchfullscreen;
 	bool			fShowBarsWhenFullScreen;
 	int				nShowBarsWhenFullScreenTimeOut;
-	bool			bFullscreenBar;        // bar opened by a click at the bottom edge, replaces the normal bars in fullscreen
+	bool			bFullscreenBar;        // slim control bar, replaces the normal bars in fullscreen
+	bool			bFullscreenBarOnClick; // the bar is hidden until a click at the bottom edge
 	int				iFullscreenBarSize;    // height for 96 DPI
 	int				iFullscreenBarOpacity; // percent
 	int				iFullscreenBarHideSec; // 0 - stays until fullscreen ends

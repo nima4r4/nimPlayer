@@ -523,6 +523,7 @@ void CAppSettings::ResetSettings()
 	fShowBarsWhenFullScreen = true;
 	nShowBarsWhenFullScreenTimeOut = 0;
 	bFullscreenBar = true;
+	bFullscreenBarOnClick = false;
 	iFullscreenBarSize = 36;
 	iFullscreenBarOpacity = 90;
 	iFullscreenBarHideSec = 0;
@@ -1245,6 +1246,12 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 			nMouseLeftClick = ID_PLAY_PLAYPAUSE;
 		}
 	}
+	bool bClickPlayPauseSet = false;
+	profile.ReadBool(IDS_R_MOUSE, IDS_RS_MOUSE_CLICK_PLAYPAUSE_SET, bClickPlayPauseSet);
+	if (!bClickPlayPauseSet) {
+		// The settings of an older version can contain "no action", start once with play/pause.
+		nMouseLeftClick = ID_PLAY_PLAYPAUSE;
+	}
 	if (profile.ReadString(IDS_R_MOUSE, IDS_RS_MOUSE_BTN_LEFT_DBLCLICK, str)) {
 		swscanf_s(str, L"%u", &nMouseLeftDblClick);
 	}
@@ -1343,6 +1350,7 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_FULLSCREENCTRLS, fShowBarsWhenFullScreen);
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_FULLSCREENCTRLSTIMEOUT, nShowBarsWhenFullScreenTimeOut, -1, 10);
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_FULLSCREENBAR, bFullscreenBar);
+	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_FULLSCREENBAR_ONCLICK, bFullscreenBarOnClick);
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_FULLSCREENBAR_SIZE, iFullscreenBarSize, 24, 80);
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_FULLSCREENBAR_OPACITY, iFullscreenBarOpacity, 30, 100);
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_FULLSCREENBAR_HIDE, iFullscreenBarHideSec, 0, 60);
@@ -1916,6 +1924,7 @@ void CAppSettings::SaveSettings()
 
 	// Mouse
 	str.Format(L"%u", nMouseLeftClick);
+	profile.WriteBool(IDS_R_MOUSE, IDS_RS_MOUSE_CLICK_PLAYPAUSE_SET, true);
 	profile.WriteString(IDS_R_MOUSE, IDS_RS_MOUSE_BTN_LEFT, str);
 	str.Format(L"%u", nMouseLeftDblClick);
 	profile.WriteString(IDS_R_MOUSE, IDS_RS_MOUSE_BTN_LEFT_DBLCLICK, str);
@@ -1981,6 +1990,7 @@ void CAppSettings::SaveSettings()
 	profile.WriteBool(IDS_R_SETTINGS, IDS_RS_FULLSCREENCTRLS, fShowBarsWhenFullScreen);
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_FULLSCREENCTRLSTIMEOUT, nShowBarsWhenFullScreenTimeOut);
 	profile.WriteBool(IDS_R_SETTINGS, IDS_RS_FULLSCREENBAR, bFullscreenBar);
+	profile.WriteBool(IDS_R_SETTINGS, IDS_RS_FULLSCREENBAR_ONCLICK, bFullscreenBarOnClick);
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_FULLSCREENBAR_SIZE, iFullscreenBarSize);
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_FULLSCREENBAR_OPACITY, iFullscreenBarOpacity);
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_FULLSCREENBAR_HIDE, iFullscreenBarHideSec);

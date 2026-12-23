@@ -165,15 +165,27 @@ jobs:
           $p = Get-Process mpc-be64 | Select-Object -First 1
           [Native.Win]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
 
-          # fullscreen: click at the bottom edge, then the playlist button of the bar
           function Click($x, $y) {
             [Native.Win]::SetCursorPos($x, $y) | Out-Null; Start-Sleep 1
             [Native.Win]::mouse_event(2, 0, 0, 0, [IntPtr]0); [Native.Win]::mouse_event(4, 0, 0, 0, [IntPtr]0); Start-Sleep 2
           }
           $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+
+          # a click on the video pauses, the next one continues
+          Click ($screen.Width / 2) ($screen.Height / 2 - 60)
+          Save-Screen 'klick-pause'; Write-Picture 'klick-pause'
+          Click ($screen.Width / 2) ($screen.Height / 2 - 60)
+          Save-Screen 'klick-weiter'; Write-Picture 'klick-weiter'
+
+          # theme presets
+          foreach ($theme in 1..6) {
+            [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr](1230 + $theme), [IntPtr]0) | Out-Null
+            Start-Sleep 2; Save-Screen "thema-$theme"; Write-Picture "thema-$theme"
+          }
+
+          # fullscreen: the bar must appear without a click, then use its playlist button
           [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]830, [IntPtr]0) | Out-Null
           Start-Sleep 3
-          Click ($screen.Width / 2) ($screen.Height - 20)
           Save-Screen 'vollbild'; Write-Picture 'vollbild'
           Click ($screen.Width - 105) ($screen.Height - 24)
           Save-Screen 'vollbild-playlist'; Write-Picture 'vollbild-playlist'
@@ -196,7 +208,8 @@ jobs:
           Write-Output 'saved playlist:'
           Get-ChildItem $env:APPDATA\MPC-BE, $exe.DirectoryName -Filter *.mpcpl -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName; Get-Content $_.FullName }
 
-          # options
+          # options, with the default theme again
+          Remove-Item 'HKCU:\Software\MPC-BE\Theme' -Recurse -ErrorAction SilentlyContinue
           foreach ($page in @(@('player', 10101), @('tasten', 10103), @('maus', 10104), @('interface', 10106), @('video', 10114), @('vollbild', 10117))) {
             Stop-Process -Name mpc-be64 -Force -ErrorAction SilentlyContinue
             Start-Sleep 1

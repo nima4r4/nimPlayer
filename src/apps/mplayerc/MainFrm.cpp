@@ -371,6 +371,7 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_COMMAND_RANGE(ID_SHIFT_SUB_DOWN, ID_SHIFT_SUB_UP, OnShiftSubtitle)
 	ON_COMMAND_RANGE(ID_SUB_DELAY_DEC, ID_SUB_DELAY_INC, OnSubtitleDelay)
 	ON_COMMAND_RANGE(ID_LANGUAGE_ENGLISH, ID_LANGUAGE_LAST, OnLanguage)
+	ON_COMMAND_RANGE(ID_THEME_START, ID_THEME_END, OnThemePreset)
 
 	ON_COMMAND(ID_PLAY_PLAY, OnPlayPlay)
 	ON_COMMAND(ID_PLAY_PAUSE, OnPlayPause)
@@ -4342,6 +4343,10 @@ void CMainFrame::OnInitMenuPopup(CMenu* pPopupMenu, UINT nIndex, BOOL bSysMenu)
 		case ID_SUBMENU_LANGUAGE:
 			SetupLanguageMenu();
 			pSubMenu = &m_languageMenu;
+			break;
+		case ID_SUBMENU_THEME:
+			SetupThemeMenu();
+			pSubMenu = &m_themeMenu;
 			break;
 		case ID_SUBMENU_VIDEOFRAME:
 			pSubMenu = m_VideoFrameMenu.GetSubMenu(0);
@@ -11372,6 +11377,10 @@ void CMainFrame::ToggleFullscreen(bool fToNearest, bool fSwitchScreenResWhenHasT
 
 	UpdateThumbarButton();
 	UpdateThumbnailClip();
+
+	if (m_bFullScreen && !s.bFullscreenBarOnClick) {
+		m_wndFullscreenBar.Show();
+	}
 }
 
 void CMainFrame::ToggleD3DFullscreen(bool fSwitchScreenResWhenHasTo)
@@ -15414,6 +15423,22 @@ void CMainFrame::SetupLanguageMenu()
 	}
 }
 
+void CMainFrame::SetupThemeMenu()
+{
+	CMenu& submenu = m_themeMenu;
+	MakeEmptySubMenu(submenu);
+
+	const int current = AfxGetAppSettings().bUseDarkTheme ? GetThemePreset() : -1;
+
+	for (int i = 0; i < THEME_PRESET_COUNT; i++) {
+		UINT uFlags = MF_BYCOMMAND | MF_STRING | MF_ENABLED;
+		if (i == current) {
+			uFlags |= MF_CHECKED | MFT_RADIOCHECK;
+		}
+		submenu.AppendMenuW(uFlags, ID_THEME_START + i, ResStr(g_ThemePresets[i].nameID));
+	}
+}
+
 void CMainFrame::SetupAudioSubMenu()
 {
 	SetupAudioTracksSubMenu();
@@ -18487,6 +18512,25 @@ afx_msg void CMainFrame::OnSubtitleDelay(UINT nID)
 	}
 }
 
+void CMainFrame::OnThemePreset(UINT nID)
+{
+	const int index = nID - ID_THEME_START;
+	if (index >= THEME_PRESET_COUNT) {
+		return;
+	}
+
+	auto& s = AfxGetAppSettings();
+	const bool bWasDark = s.bUseDarkTheme;
+	s.bUseDarkTheme = true;
+	SetThemePreset(index);
+
+	if (!bWasDark && ::IsWindow(m_hWnd_toolbar)) {
+		::PostMessageW(m_hWnd_toolbar, WM_SIZE, SIZE_RESTORED, MAKELPARAM(320, 240));
+	}
+	RefreshTheme();
+	RedrawWindow(nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
+}
+
 afx_msg void CMainFrame::OnLanguage(UINT nID)
 {
 	nID -= ID_LANGUAGE_ENGLISH; // resource ID to index
@@ -18510,6 +18554,7 @@ afx_msg void CMainFrame::OnLanguage(UINT nID)
 	m_shadersMenu.DestroyMenu();
 	m_recentfilesMenu.DestroyMenu();
 	m_languageMenu.DestroyMenu();
+	m_themeMenu.DestroyMenu();
 	m_RButtonMenu.DestroyMenu();
 
 	m_popupMenu.DestroyMenu();
@@ -20984,6 +21029,35 @@ void CMainFrame::OnMeasureItem(int nIDCtl, LPMEASUREITEMSTRUCT lpMeasureItemStru
 	__super::OnMeasureItem(nIDCtl, lpMeasureItemStruct);
 }
 
+void CMainFrame::RefreshTheme()
+{
+	const auto& s = AfxGetAppSettings();
+
+	// Update every docking bar's dark-frame flag (not just the playlist bar) so the Shader Editor,
+	// Capture, Navigation and Subresync bar frames follow the theme toggle too, then repaint them.
+	for (const auto& pDockingBar : m_dockingbars) {
+		pDockingBar->m_bUseDarkTheme = (pDockingBar == &m_wndPlaylistBar) ? s.bUseDarkTheme : DarkTheme::IsActive();
+		// The frame flag above doesn't reach what the bar hosts: the Shader editor and Capture
+		// dialogs and the Subresync list are created once at startup and themed then, so a dialog
+		// created with the option off stayed light inside a dark frame after turning it on (and the
+		// list stayed dark after turning it off). Re-apply or strip to match.
+		if (auto* pPlayerBar = dynamic_cast<CPlayerBar*>(pDockingBar)) {
+			pPlayerBar->RefreshDarkTheme();
+		}
+		if (pDockingBar->IsWindowVisible()) {
+			pDockingBar->SendMessageW(WM_NCPAINT, 1, NULL);
+			pDockingBar->RedrawWindow(nullptr, nullptr, RDW_ERASE | RDW_INVALIDATE);
+			pDockingBar->Invalidate();
+		}
+	}
+	SetColor();
+	SetColorTitle();
+
+	ResetMenu();
+	m_wndStatusBar.SetMenu();
+	Invalidate();
+}
+
 void CMainFrame::ResetMenu()
 {
 	// DarkTheme <-> WhiteTheme
@@ -21000,6 +21074,7 @@ void CMainFrame::ResetMenu()
 	m_shadersMenu.DestroyMenu();
 	m_recentfilesMenu.DestroyMenu();
 	m_languageMenu.DestroyMenu();
+	m_themeMenu.DestroyMenu();
 	m_RButtonMenu.DestroyMenu();
 
 	m_popupMenu.DestroyMenu();
