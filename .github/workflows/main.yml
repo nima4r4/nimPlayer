@@ -64,7 +64,7 @@ jobs:
           choco install ffmpeg -y --no-progress | Select-Object -Last 3
           $env:Path += ';C:\ProgramData\chocolatey\bin'
           New-Item -ItemType Directory -Force shots | Out-Null
-          ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc2=size=1280x720:rate=25 -f lavfi -i sine=frequency=440 -t 120 -c:v mpeg4 -q:v 5 -c:a pcm_s16le shots\test.avi
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc2=size=1280x720:rate=25 -t 120 -c:v mpeg4 -q:v 5 shots\test.avi
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           function Save-Screen($name) {
             $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -130,7 +130,8 @@ jobs:
           foreach ($page in @(@('player', 10101), @('tasten', 10103), @('maus', 10104), @('interface', 10106), @('video', 10114), @('vollbild', 10117))) {
             Stop-Process -Name mpc-be64 -Force -ErrorAction SilentlyContinue
             Start-Sleep 1
-            Set-ItemProperty $key LastUsedPage $page[1]
+            New-Item -Force 'HKCU:\Software\MPC-BE\Dialogs\Options' | Out-Null
+            Set-ItemProperty 'HKCU:\Software\MPC-BE\Dialogs\Options' LastUsedPage $page[1] -Type DWord
             $p = Start-Process $exe.FullName -PassThru
             Start-Sleep 5; $p.Refresh()
             [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]815, [IntPtr]0) | Out-Null
