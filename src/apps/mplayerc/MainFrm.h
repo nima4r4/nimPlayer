@@ -25,6 +25,7 @@
 #include "PlayerChildView.h"
 #include "PlayerPreView.h"
 #include "PlayerFlyBar.h"
+#include "PlayerFullscreenBar.h"
 #include "PlayerSeekBar.h"
 #include "PlayerToolBar.h"
 #include "PlayerInfoBar.h"
@@ -140,6 +141,7 @@ class CMainFrame : public CFrameWnd, public CDropTarget, public CDPI
 	friend class CPPageInterface;
 	friend class CMPlayerCApp;
 	friend class CPlayerPlaylistBar;
+	friend class CFullscreenBar;
 	friend class CPPageSync;
 	friend class CPPageVideo;
 	friend class CMediaControls;
@@ -1176,6 +1178,7 @@ public:
 	CPlayerToolBar		m_wndToolBar;
 	CPlayerPlaylistBar	m_wndPlaylistBar;
 	CFlyBar				m_wndFlyBar;
+	CFullscreenBar		m_wndFullscreenBar;
 	CPreView			m_wndPreView; // SmartSeek
 	bool				m_bWndPreViewOn = false;
 
@@ -1238,6 +1241,7 @@ public:
 	void		SendAudioTracksToApi();
 	void		SendPlaylistToApi();
 	afx_msg void OnFileOpenDirectory();
+	bool SelectDirectory(std::list<CString>& paths); // shows a dialog, the list includes the subdirectories if selected
 
 	void		SendCurrentPositionToApi(bool fNotifySeek = false);
 	void		ShowOSDCustomMessageApi(MPC_OSDDATA *osdData);

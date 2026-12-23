@@ -85,6 +85,8 @@ jobs:
             [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
             [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
             [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+            [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, IntPtr e);
           "@
           $exe = Get-ChildItem _bin -Recurse -Filter mpc-be64.exe | Select-Object -First 1
           $key = 'HKCU:\Software\MPC-BE\Settings'
@@ -96,6 +98,23 @@ jobs:
           Start-Sleep 20; Save-Screen 'wiedergabe'; Write-Picture 'wiedergabe'
           $p = Get-Process mpc-be64 | Select-Object -First 1
           [Native.Win]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
+
+          # fullscreen: click at the bottom edge, then the playlist button of the bar
+          function Click($x, $y) {
+            [Native.Win]::SetCursorPos($x, $y) | Out-Null; Start-Sleep 1
+            [Native.Win]::mouse_event(2, 0, 0, 0, [IntPtr]0); [Native.Win]::mouse_event(4, 0, 0, 0, [IntPtr]0); Start-Sleep 2
+          }
+          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]830, [IntPtr]0) | Out-Null
+          Start-Sleep 3
+          Click ($screen.Width / 2) ($screen.Height - 20)
+          Save-Screen 'vollbild'; Write-Picture 'vollbild'
+          Click ($screen.Width - 105) ($screen.Height - 24)
+          Save-Screen 'vollbild-playlist'; Write-Picture 'vollbild-playlist'
+          [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]830, [IntPtr]0) | Out-Null
+          Start-Sleep 3
+          Save-Screen 'nach-vollbild'; Write-Picture 'nach-vollbild'
+
           [System.Windows.Forms.SendKeys]::SendWait('{DEL}')
           Start-Sleep 2; Save-Screen 'loeschen'; Write-Picture 'loeschen'
           [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
@@ -108,7 +127,7 @@ jobs:
           Get-ChildItem $env:APPDATA\MPC-BE, $exe.DirectoryName -Filter *.mpcpl -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName; Get-Content $_.FullName }
 
           # options
-          foreach ($page in @(@('player', 10101), @('tasten', 10103), @('maus', 10104), @('interface', 10106), @('video', 10114))) {
+          foreach ($page in @(@('player', 10101), @('tasten', 10103), @('maus', 10104), @('interface', 10106), @('video', 10114), @('vollbild', 10117))) {
             Stop-Process -Name mpc-be64 -Force -ErrorAction SilentlyContinue
             Start-Sleep 1
             Set-ItemProperty $key LastUsedPage $page[1]

@@ -173,6 +173,11 @@ private:
 	int m_tab_idx = -1;
 	int m_button_idx = -1;
 
+	CToolTipCtrl m_buttonToolTip;
+	CBitmap m_buttonIcons; // premultiplied alpha
+	int m_buttonIconSize       = 0;
+	COLORREF m_buttonIconColor = CLR_INVALID;
+
 #define WIDTH_TABBUTTON 20
 	enum PLAYLIST_TYPE : int {
 		PL_BASIC,
@@ -222,6 +227,8 @@ private:
 	enum {
 		LEFT,
 		RIGHT,
+		ADD_FOLDER,
+		CLEAR,
 		MENU
 	};
 	struct tab_button_t {
@@ -229,9 +236,11 @@ private:
 		CRect r;
 		bool bVisible = false;
 	};
-	tab_button_t m_tab_buttons[3] = {
+	tab_button_t m_tab_buttons[5] = {
 		{L"<"},
 		{L">"},
+		{L"", {}, true},
+		{L"", {}, true},
 		{L"::", {}, true}
 	};
 
@@ -248,6 +257,10 @@ private:
 	std::map<CString, HICONPtr> m_icons_large;
 
 	void TDrawBar();
+	void TDrawButtonIcon(CDC& dc, const CRect& rect, const int index);
+	void TUpdateToolTips();
+	void OnAddFolder();
+	void OnClear();
 	void TDrawSearchBar();
 	void TCalcLayout();
 	void TCalcREdit();

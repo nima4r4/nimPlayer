@@ -278,7 +278,7 @@ BEGIN DIALOGEX IDD_PPAGEFORMATS LINES 25
 24		"Dateien"
 END
 
-BEGIN DIALOGEX IDD_PPAGEFULLSCREEN LINES 34
+BEGIN DIALOGEX IDD_PPAGEFULLSCREEN LINES 46
 5		"Dateien im V&ollbild öffnen"
 6		"Bedienelemente im &Vollbild anzeigen für"
 9		"Sek."
@@ -296,6 +296,11 @@ BEGIN DIALOGEX IDD_PPAGEFULLSCREEN LINES 34
 28		"Anzeigemodus vor Start der Wiedergabe ändern"
 30		"Standard-Anzeigemodus nach Beenden des Vollbilds verwenden"
 32		"Ursprüngliche Auflösung beim Schließen der App wiederherstellen"
+35		"Leiste bei Klick am unteren Rand anzeigen"
+36		"Höhe:"
+39		"Deckkraft, %:"
+42		"Ausblenden nach"
+45		"Sek. (0: bleibt bis zum Ende des Vollbilds)"
 END
 
 BEGIN DIALOGEX IDD_PPAGEINTERFACE LINES 47
@@ -1529,6 +1534,8 @@ STRING IDS_FRONT_LEFT		"Vorne Links"
 STRING IDS_FRONT_LEFT_OF_CENTER		"Frontseite links der Mitte"
 STRING IDS_FRONT_RIGHT		"Vorne Rechts"
 STRING IDS_FRONT_RIGHT_OF_CENTER		"Frontseite rechts der Mitte"
+STRING IDS_FULLSCREENBAR_PLAYLIST		"Playlist ein-/ausblenden"
+STRING IDS_FULLSCREENBAR_START		"Zum Anfang"
 STRING IDS_FULLSCREENMONITOR_CURRENT		"Aktueller Bildschirm"
 STRING IDS_GAIN_OSD		"Gain: %+.1f dB"
 STRING IDS_GOTO_ERROR_INVALID_TIME		"Die eingegebene Zeit überschreitet die Dauer der Datei!"
@@ -1838,10 +1845,13 @@ STRING IDS_PIXELSHADERCOMPILER_0		"Kann D3DX9_xx.dll nicht laden, Pixel-Shader b
 STRING IDS_PIXELSHADERCOMPILER_1		"Kann benötigte Funktionen in der D3DX9_xx.dll Library nicht\nfinden (evtl. falsche Version), Pixel-Shader bleiben inaktiv."
 STRING IDS_PLAYLIST_ADD		"&Hinzufügen"
 STRING IDS_PLAYLIST_ADD_EXPLORER		"Explorer"
+STRING IDS_PLAYLIST_ADD_FOLDER		"Ordner hinzufügen"
 STRING IDS_PLAYLIST_ADD_NEW		"Wiedergabeliste hinzufügen"
 STRING IDS_PLAYLIST_ADD_PLAYLIST		"Wiedergabeliste"
 STRING IDS_PLAYLIST_CAPTION		"Wiedergabeliste"
 STRING IDS_PLAYLIST_CLEAR		"Wiedergabeliste &leeren"
+STRING IDS_PLAYLIST_CLEAR_ASK		"Alle Einträge aus dieser Playlist entfernen?\nDie Dateien selbst werden nicht gelöscht."
+STRING IDS_PLAYLIST_CLEAR_TIP		"Playlist leeren"
 STRING IDS_PLAYLIST_COPYTOCLIPBOARD		"In die Zwischenablage &kopieren"
 STRING IDS_PLAYLIST_DELETE		"In den &Papierkorb verschieben"
 STRING IDS_PLAYLIST_DELETE_CURRENT		"Wiedergabeliste löschen"

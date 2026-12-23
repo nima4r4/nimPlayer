@@ -66,6 +66,13 @@ void CPPageFullscreen::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_SPIN2, m_spnDMChangeDelay);
 	DDX_Check(pDX, IDC_CHECK3, m_bSetDefault);
 	DDX_Check(pDX, IDC_RESTORERESCHECK, m_bRestoreResAfterExit);
+	DDX_Check(pDX, IDC_FSBAR_ENABLE, m_bFullscreenBar);
+	DDX_Control(pDX, IDC_FSBAR_SIZE, m_edtBarSize);
+	DDX_Control(pDX, IDC_FSBAR_SIZE_SPIN, m_spnBarSize);
+	DDX_Control(pDX, IDC_FSBAR_OPACITY, m_edtBarOpacity);
+	DDX_Control(pDX, IDC_FSBAR_OPACITY_SPIN, m_spnBarOpacity);
+	DDX_Control(pDX, IDC_FSBAR_HIDE, m_edtBarHide);
+	DDX_Control(pDX, IDC_FSBAR_HIDE_SPIN, m_spnBarHide);
 }
 
 BEGIN_MESSAGE_MAP(CPPageFullscreen, CPPageBase)
@@ -89,6 +96,13 @@ BEGIN_MESSAGE_MAP(CPPageFullscreen, CPPageBase)
 
 	ON_UPDATE_COMMAND_UI(IDC_STATIC1, OnUpdateStatic1)
 	ON_UPDATE_COMMAND_UI(IDC_STATIC2, OnUpdateStatic2)
+
+	ON_UPDATE_COMMAND_UI(IDC_FSBAR_SIZE, OnUpdateFullscreenBar)
+	ON_UPDATE_COMMAND_UI(IDC_FSBAR_SIZE_SPIN, OnUpdateFullscreenBar)
+	ON_UPDATE_COMMAND_UI(IDC_FSBAR_OPACITY, OnUpdateFullscreenBar)
+	ON_UPDATE_COMMAND_UI(IDC_FSBAR_OPACITY_SPIN, OnUpdateFullscreenBar)
+	ON_UPDATE_COMMAND_UI(IDC_FSBAR_HIDE, OnUpdateFullscreenBar)
+	ON_UPDATE_COMMAND_UI(IDC_FSBAR_HIDE_SPIN, OnUpdateFullscreenBar)
 
 	ON_UPDATE_COMMAND_UI(IDC_SPIN1, OnUpdateTimeout)
 	ON_UPDATE_COMMAND_UI(IDC_EDIT1, OnUpdateTimeout)
@@ -123,6 +137,16 @@ BOOL CPPageFullscreen::OnInitDialog()
 	m_edtTimeOut						= s.nShowBarsWhenFullScreenTimeOut;
 	m_edtTimeOut.SetRange(-1, 10);
 	m_nTimeOutCtrl.SetRange(-1, 10);
+	m_bFullscreenBar					= s.bFullscreenBar;
+	m_edtBarSize						= s.iFullscreenBarSize;
+	m_edtBarSize.SetRange(24, 80);
+	m_spnBarSize.SetRange(24, 80);
+	m_edtBarOpacity						= s.iFullscreenBarOpacity;
+	m_edtBarOpacity.SetRange(30, 100);
+	m_spnBarOpacity.SetRange(30, 100);
+	m_edtBarHide						= s.iFullscreenBarHideSec;
+	m_edtBarHide.SetRange(0, 60);
+	m_spnBarHide.SetRange(0, 60);
 	m_bExitFullScreenAtTheEnd			= s.fExitFullScreenAtTheEnd;
 	m_bExitFullScreenAtFocusLost		= s.fExitFullScreenAtFocusLost;
 	m_edDMChangeDelay					= s.iDMChangeDelay;
@@ -337,6 +361,10 @@ BOOL CPPageFullscreen::OnApply()
 
 	s.fShowBarsWhenFullScreen			= !!m_bShowBarsWhenFullScreen;
 	s.nShowBarsWhenFullScreenTimeOut	= m_edtTimeOut;
+	s.bFullscreenBar					= !!m_bFullscreenBar;
+	s.iFullscreenBarSize				= std::clamp((int)m_edtBarSize, 24, 80);
+	s.iFullscreenBarOpacity				= std::clamp((int)m_edtBarOpacity, 30, 100);
+	s.iFullscreenBarHideSec				= std::clamp((int)m_edtBarHide, 0, 60);
 	s.fExitFullScreenAtTheEnd			= !!m_bExitFullScreenAtTheEnd;
 	s.fExitFullScreenAtFocusLost		= !!m_bExitFullScreenAtFocusLost;
 	s.fRestoreResAfterExit				= !!m_bRestoreResAfterExit;
@@ -490,22 +518,27 @@ void CPPageFullscreen::UpdateListLockState()
 
 void CPPageFullscreen::OnUpdateShowBarsWhenFullScreen(CCmdUI* pCmdUI)
 {
-	pCmdUI->Enable(!AfxGetAppSettings().ExclusiveFSAllowed());
+	pCmdUI->Enable(!AfxGetAppSettings().ExclusiveFSAllowed() && !IsDlgButtonChecked(IDC_FSBAR_ENABLE));
 }
 
 void CPPageFullscreen::OnUpdateShowBarsWhenFullScreenTimeOut(CCmdUI* pCmdUI)
 {
-	pCmdUI->Enable(!AfxGetAppSettings().ExclusiveFSAllowed());
+	pCmdUI->Enable(!AfxGetAppSettings().ExclusiveFSAllowed() && !IsDlgButtonChecked(IDC_FSBAR_ENABLE));
 }
 
 void CPPageFullscreen::OnUpdateStatic1(CCmdUI* pCmdUI)
 {
-	pCmdUI->Enable(!AfxGetAppSettings().ExclusiveFSAllowed());
+	pCmdUI->Enable(!AfxGetAppSettings().ExclusiveFSAllowed() && !IsDlgButtonChecked(IDC_FSBAR_ENABLE));
 }
 
 void CPPageFullscreen::OnUpdateStatic2(CCmdUI* pCmdUI)
 {
-	pCmdUI->Enable(!AfxGetAppSettings().ExclusiveFSAllowed());
+	pCmdUI->Enable(!AfxGetAppSettings().ExclusiveFSAllowed() && !IsDlgButtonChecked(IDC_FSBAR_ENABLE));
+}
+
+void CPPageFullscreen::OnUpdateFullscreenBar(CCmdUI* pCmdUI)
+{
+	pCmdUI->Enable(IsDlgButtonChecked(IDC_FSBAR_ENABLE));
 }
 
 void CPPageFullscreen::OnUpdateFullScrCombo()
@@ -517,7 +550,7 @@ void CPPageFullscreen::OnUpdateFullScrCombo()
 void CPPageFullscreen::OnUpdateTimeout(CCmdUI* pCmdUI)
 {
 	UpdateData();
-	pCmdUI->Enable(m_bShowBarsWhenFullScreen);
+	pCmdUI->Enable(m_bShowBarsWhenFullScreen && !m_bFullscreenBar);
 }
 
 void CPPageFullscreen::ModesUpdate()

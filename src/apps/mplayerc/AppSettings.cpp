@@ -522,6 +522,10 @@ void CAppSettings::ResetSettings()
 	iOnTop = 0;
 	fShowBarsWhenFullScreen = true;
 	nShowBarsWhenFullScreenTimeOut = 0;
+	bFullscreenBar = true;
+	iFullscreenBarSize = 36;
+	iFullscreenBarOpacity = 90;
+	iFullscreenBarHideSec = 0;
 
 	//Multi-monitor code
 	strFullScreenMonitor.Empty();
@@ -1338,6 +1342,10 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_LAUNCHFULLSCREEN, fLaunchfullscreen);
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_FULLSCREENCTRLS, fShowBarsWhenFullScreen);
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_FULLSCREENCTRLSTIMEOUT, nShowBarsWhenFullScreenTimeOut, -1, 10);
+	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_FULLSCREENBAR, bFullscreenBar);
+	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_FULLSCREENBAR_SIZE, iFullscreenBarSize, 24, 80);
+	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_FULLSCREENBAR_OPACITY, iFullscreenBarOpacity, 30, 100);
+	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_FULLSCREENBAR_HIDE, iFullscreenBarHideSec, 0, 60);
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_EXITFULLSCREENATTHEEND, fExitFullScreenAtTheEnd);
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_EXITFULLSCREENATFOCUSLOST, fExitFullScreenAtFocusLost);
 	//Multi-monitor code
@@ -1972,6 +1980,10 @@ void CAppSettings::SaveSettings()
 	profile.WriteBool(IDS_R_SETTINGS, IDS_RS_LAUNCHFULLSCREEN, fLaunchfullscreen);
 	profile.WriteBool(IDS_R_SETTINGS, IDS_RS_FULLSCREENCTRLS, fShowBarsWhenFullScreen);
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_FULLSCREENCTRLSTIMEOUT, nShowBarsWhenFullScreenTimeOut);
+	profile.WriteBool(IDS_R_SETTINGS, IDS_RS_FULLSCREENBAR, bFullscreenBar);
+	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_FULLSCREENBAR_SIZE, iFullscreenBarSize);
+	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_FULLSCREENBAR_OPACITY, iFullscreenBarOpacity);
+	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_FULLSCREENBAR_HIDE, iFullscreenBarHideSec);
 	profile.WriteBool(IDS_R_SETTINGS, IDS_RS_EXITFULLSCREENATTHEEND, fExitFullScreenAtTheEnd);
 	profile.WriteBool(IDS_R_SETTINGS, IDS_RS_EXITFULLSCREENATFOCUSLOST, fExitFullScreenAtFocusLost);
 	// Multi-monitor code

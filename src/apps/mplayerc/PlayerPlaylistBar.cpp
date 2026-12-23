@@ -837,6 +837,11 @@ BOOL CPlayerPlaylistBar::Create(CWnd* pParentWnd, UINT defDockBarID)
 		}
 	}
 
+	m_buttonToolTip.Create(this, TTS_ALWAYSTIP);
+	m_buttonToolTip.AddTool(this, L"", CRect(0, 0, 0, 0), ADD_FOLDER + 1);
+	m_buttonToolTip.AddTool(this, L"", CRect(0, 0, 0, 0), CLEAR + 1);
+	m_buttonToolTip.Activate(TRUE);
+
 	m_bFixedFloat = TRUE;
 	TCalcLayout();
 	TCalcREdit();
@@ -953,6 +958,10 @@ BOOL CPlayerPlaylistBar::PreCreateWindow(CREATESTRUCT& cs)
 
 BOOL CPlayerPlaylistBar::PreTranslateMessage(MSG* pMsg)
 {
+	if (m_buttonToolTip.m_hWnd && pMsg->hwnd == m_hWnd) {
+		m_buttonToolTip.RelayEvent(pMsg);
+	}
+
 	if (pMsg->message == WM_MOUSEWHEEL) {
 		const POINT point = { GET_X_LPARAM(pMsg->lParam), GET_Y_LPARAM(pMsg->lParam) };
 		CRect rect;
@@ -3460,6 +3469,14 @@ void CPlayerPlaylistBar::OnLButtonDown(UINT nFlags, CPoint point)
 	if (m_tab_buttons[MENU].r.PtInRect(point)) {
 		TOnMenu();
 		return;
+	} else if (m_tab_buttons[ADD_FOLDER].r.PtInRect(point)) {
+		OnAddFolder();
+		return;
+	} else if (m_tab_buttons[CLEAR].r.PtInRect(point)) {
+		if (m_tab_buttons[CLEAR].bVisible) {
+			OnClear();
+		}
+		return;
 	} else if (point.x < m_tab_buttons[MENU].r.left) {
 		if (m_tab_buttons[RIGHT].bVisible && m_tab_buttons[RIGHT].r.PtInRect(point)) {
 			TSetOffset();
@@ -4254,8 +4271,10 @@ void CPlayerPlaylistBar::TCalcLayout()
 
 	const int wSysButton = rcTabBar.Height();
 
+	const int wButtons = wSysButton * 3; // add folder, clear, menu
+
 	m_rcTPage = rcTabBar;
-	m_rcTPage.right = rcTabBar.right - wSysButton;
+	m_rcTPage.right = rcTabBar.right - wButtons;
 
 	m_tab_buttons[RIGHT].bVisible = false;
 	m_tab_buttons[LEFT].bVisible = false;
@@ -4264,25 +4283,27 @@ void CPlayerPlaylistBar::TCalcLayout()
 	for (size_t i = 0; i < m_tabs.size(); i++) {
 		wTsSize += mdc.GetTextExtent(m_tabs[i].name).cx + WIDTH_TABBUTTON;
 	}
-	m_tab_buttons[MENU].r = rcTabBar;
-	m_tab_buttons[MENU].r.left = rcTabBar.right - wSysButton;
-	m_tab_buttons[MENU].r.right = m_tab_buttons[MENU].r.left + wSysButton;
+	for (int i = MENU, right = rcTabBar.right; i >= ADD_FOLDER; i--, right -= wSysButton) {
+		m_tab_buttons[i].r.SetRect(right - wSysButton, rcTabBar.top, right, rcTabBar.bottom);
+	}
+	// the content of a folder tab cannot be cleared
+	m_tab_buttons[CLEAR].bVisible = m_nCurPlayListIndex < m_tabs.size() && GetCurTab().type == PL_BASIC;
+	TUpdateToolTips();
 
-
-	if (wTsSize > rcTabBar.right - wSysButton || m_cntOffset > 0) {
+	if (wTsSize > rcTabBar.right - wButtons || m_cntOffset > 0) {
 		m_rcTPage.left = rcTabBar.left + wSysButton;
-		m_rcTPage.right = rcTabBar.right - wSysButton * 2 - 3;
+		m_rcTPage.right = rcTabBar.right - wButtons - wSysButton - 3;
 		m_tab_buttons[LEFT].r = rcTabBar;
 		m_tab_buttons[RIGHT].r = rcTabBar;
 		m_tab_buttons[LEFT].bVisible = true;
 		m_tab_buttons[RIGHT].bVisible = true;
-		m_tab_buttons[RIGHT].r.left = rcTabBar.right - wSysButton * 2;
+		m_tab_buttons[RIGHT].r.left = rcTabBar.right - wButtons - wSysButton;
 		m_tab_buttons[RIGHT].r.right = m_tab_buttons[RIGHT].r.left + wSysButton;
 		m_tab_buttons[LEFT].r.left = rcTabBar.left;
 		m_tab_buttons[LEFT].r.right = m_tab_buttons[LEFT].r.left + wSysButton;
 
 	}
-	else if (wTsSize <= rcTabBar.right - wSysButton) {
+	else if (wTsSize <= rcTabBar.right - wButtons) {
 		m_rcTPage.left = rcTabBar.left;
 	}
 
@@ -4306,7 +4327,7 @@ void CPlayerPlaylistBar::TCalcLayout()
 	CRect rcWindow, rcClient;
 	GetWindowRect(&rcWindow);
 	GetClientRect(&rcClient);
-	const int width = wSysButton * (m_tabs.size() > 1 ? 3 : 1) + m_tabs[0].r.Width() + (rcWindow.Width() - rcClient.Width()) * 2 - 3;
+	const int width = wSysButton * (m_tabs.size() > 1 ? 5 : 3) + m_tabs[0].r.Width() + (rcWindow.Width() - rcClient.Width()) * 2 - 3;
 	const CSize cz(width + (SysVersion::IsWin8orLater() ? m_pMainFrame->GetSystemMetricsDPI(SM_CXVSCROLL) : SM_CXVSCROLL),
 				   rcTabBar.Height() * 3 + (AfxGetAppSettings().bShowPlaylistSearchBar ? m_nSearchBarHeight * 2 : 0));
 	m_szMinFloat = m_szMinHorz = m_szMinVert = m_szFixedFloat = cz;
@@ -4376,6 +4397,7 @@ void CPlayerPlaylistBar::TDrawBar()
 				mdc.Draw3dRect(button.r, m_crBNL, m_crBND);
 				mdc.SetTextColor(m_crTN);
 				mdc.DrawText(button.name, button.name.GetLength(), &button.r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+				TDrawButtonIcon(mdc, button.r, i);
 
 				// Highlighted Buttons
 				if (i == m_button_idx) {
@@ -4383,6 +4405,7 @@ void CPlayerPlaylistBar::TDrawBar()
 					mdc.FillSolidRect(button.r, m_crBH);
 					mdc.Draw3dRect(button.r, m_crBHL, m_crBHD);
 					mdc.DrawText(button.name, button.name.GetLength(), &button.r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+					TDrawButtonIcon(mdc, button.r, i);
 				}
 			}
 		}
@@ -4429,6 +4452,70 @@ void CPlayerPlaylistBar::TDrawBar()
 		bm.DeleteObject();
 		mdc.DeleteDC();
 		DeleteObject(hRgnExclude);
+	}
+}
+
+void CPlayerPlaylistBar::TDrawButtonIcon(CDC& dc, const CRect& rect, const int index)
+{
+	if (index != ADD_FOLDER && index != CLEAR) {
+		return;
+	}
+
+	const int size = rect.Height() - 2;
+	if (m_buttonIconSize != size || m_buttonIconColor != m_crTN) {
+		m_buttonIcons.DeleteObject();
+		m_buttonIconSize  = size;
+		m_buttonIconColor = m_crTN;
+
+		CSvgImage svgImage;
+		int w = 0;
+		int h = size;
+		if (svgImage.Load(IDF_SVG_FULLSCREENBAR, m_crTN, m_crTN)) {
+			if (HBITMAP hBitmap = svgImage.RasterizePremultiplied(w, h)) {
+				m_buttonIcons.Attach(hBitmap);
+			}
+		}
+	}
+
+	if (m_buttonIcons.GetSafeHandle()) {
+		const int image = (index == ADD_FOLDER) ? 9 : 10; // position in fullscreenbar.svg
+
+		CDC memdc;
+		memdc.CreateCompatibleDC(&dc);
+		CBitmap* pOldBitmap = memdc.SelectObject(&m_buttonIcons);
+		const BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
+		dc.AlphaBlend(rect.left + (rect.Width() - size) / 2, rect.top + 1, size, size, &memdc, image * size, 0, size, size, bf);
+		memdc.SelectObject(pOldBitmap);
+	}
+}
+
+void CPlayerPlaylistBar::TUpdateToolTips()
+{
+	if (m_buttonToolTip.m_hWnd) {
+		m_buttonToolTip.UpdateTipText(ResStr(IDS_PLAYLIST_ADD_FOLDER), this, ADD_FOLDER + 1);
+		m_buttonToolTip.SetToolRect(this, ADD_FOLDER + 1, m_tab_buttons[ADD_FOLDER].r);
+		m_buttonToolTip.UpdateTipText(ResStr(IDS_PLAYLIST_CLEAR_TIP), this, CLEAR + 1);
+		m_buttonToolTip.SetToolRect(this, CLEAR + 1, m_tab_buttons[CLEAR].bVisible ? m_tab_buttons[CLEAR].r : CRect(0, 0, 0, 0));
+	}
+}
+
+void CPlayerPlaylistBar::OnAddFolder()
+{
+	std::list<CString> paths;
+	if (m_pMainFrame->SelectDirectory(paths)) {
+		Append(paths, true);
+	}
+}
+
+void CPlayerPlaylistBar::OnClear()
+{
+	if (curPlayList.IsEmpty()
+			|| AfxMessageBox(ResStr(IDS_PLAYLIST_CLEAR_ASK), MB_ICONQUESTION | MB_YESNO | MB_DEFBUTTON2) != IDYES) {
+		return;
+	}
+
+	if (Empty()) {
+		CloseMedia();
 	}
 }
 

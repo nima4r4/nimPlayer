@@ -201,6 +201,9 @@
     <ClCompile Include="PlayerFlyBar.cpp">
       <Filter>Toolbars</Filter>
     </ClCompile>
+    <ClCompile Include="PlayerFullscreenBar.cpp">
+      <Filter>Toolbars</Filter>
+    </ClCompile>
     <ClCompile Include="PlayerInfoBar.cpp">
       <Filter>Toolbars</Filter>
     </ClCompile>
@@ -678,6 +681,9 @@
       <Filter>Online</Filter>
     </ClInclude>
     <ClInclude Include="PlayerFlyBar.h">
+      <Filter>Toolbars</Filter>
+    </ClInclude>
+    <ClInclude Include="PlayerFullscreenBar.h">
       <Filter>Toolbars</Filter>
     </ClInclude>
     <ClInclude Include="PlayerInfoBar.h">

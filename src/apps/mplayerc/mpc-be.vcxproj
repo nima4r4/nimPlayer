@@ -122,6 +122,7 @@
     <ClCompile Include="OSD.cpp" />
     <ClCompile Include="PlayerCaptureDialog.cpp" />
     <ClCompile Include="PlayerFlyBar.cpp" />
+    <ClCompile Include="PlayerFullscreenBar.cpp" />
     <ClCompile Include="PlayerYouTube.cpp" />
     <ClCompile Include="PlayerYtDlp.cpp" />
     <ClCompile Include="PlaylistNameDlg.cpp" />
@@ -261,6 +262,7 @@
     <ClInclude Include="OSD.h" />
     <ClInclude Include="PlayerCaptureDialog.h" />
     <ClInclude Include="PlayerFlyBar.h" />
+    <ClInclude Include="PlayerFullscreenBar.h" />
     <ClInclude Include="PlayerYouTube.h" />
     <ClInclude Include="PlayerYtDlp.h" />
     <ClInclude Include="PlaylistNameDlg.h" />

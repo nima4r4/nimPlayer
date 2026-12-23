@@ -647,6 +647,7 @@ CMainFrame::CMainFrame() :
 	m_wndStatsBar(this),
 	m_wndStatusBar(this),
 	m_wndFlyBar(this),
+	m_wndFullscreenBar(this),
 	m_wndPreView(this),
 	m_wndPlaylistBar(this),
 	m_wndCaptureBar(this),
@@ -1024,6 +1025,7 @@ void CMainFrame::OnClose()
 	KillTimer(TIMER_FLYBARWINDOWHIDER);
 	DestroyOSDBar();
 	DestroyFlyBar();
+	m_wndFullscreenBar.DestroyWindow();
 
 	CAppSettings& s = AfxGetAppSettings();
 
@@ -3843,6 +3845,14 @@ void CMainFrame::OnLButtonDown(UINT nFlags, CPoint point)
 		}
 	}
 
+	if (m_bFullScreen) {
+		CPoint screenPoint(point);
+		ClientToScreen(&screenPoint);
+		if (m_wndFullscreenBar.OnFrameClick(screenPoint)) {
+			return;
+		}
+	}
+
 	m_bLeftMouseDown = TRUE;
 	BeginLeftLongPressSpeed(nFlags, point);
 
@@ -4138,7 +4148,7 @@ void CMainFrame::OnMouseMove(UINT nFlags, CPoint point)
 
 			if (nTimeOut < 0) {
 				m_bHideCursor = false;
-				if (s.fShowBarsWhenFullScreen) {
+				if (s.ShowBarsInFullscreen()) {
 					ShowControls(s.nCS);
 					if (GetPlaybackMode() == PM_CAPTURE && !s.fHideNavigation && s.iDefaultCaptureDevice == 1) {
 						m_wndNavigationBar.m_navdlg.UpdateElementList();
@@ -4172,11 +4182,11 @@ void CMainFrame::OnMouseMove(UINT nFlags, CPoint point)
 				m_bHideCursor = false;
 
 				if (r.PtInRect(point)) {
-					if (s.fShowBarsWhenFullScreen) {
+					if (s.ShowBarsInFullscreen()) {
 						ShowControls(s.nCS);
 					}
 				} else {
-					if (s.fShowBarsWhenFullScreen) {
+					if (s.ShowBarsInFullscreen()) {
 						ShowControls(CS_NONE, false);
 					}
 				}
@@ -4206,7 +4216,7 @@ void CMainFrame::OnMouseMove(UINT nFlags, CPoint point)
 				SetTimer(TIMER_MOUSEHIDER, 2000, nullptr);
 			} else {
 				m_bHideCursor = false;
-				if (s.fShowBarsWhenFullScreen) {
+				if (s.ShowBarsInFullscreen()) {
 					ShowControls(s.nCS);
 				}
 
@@ -4958,6 +4968,7 @@ void CMainFrame::OnFilePostCloseMedia()
 
 void CMainFrame::OnBossKey()
 {
+	m_wndFullscreenBar.Hide();
 	if (m_wndFlyBar && m_wndFlyBar.IsWindowVisible()) {
 		m_wndFlyBar.ShowWindow(SW_HIDE);
 	}
@@ -11238,6 +11249,10 @@ void CMainFrame::ToggleFullscreen(bool fToNearest, bool fSwitchScreenResWhenHasT
 
 	m_bFullScreen = !m_bFullScreen;
 
+	if (!m_bFullScreen) {
+		m_wndFullscreenBar.Hide();
+	}
+
 	ModifyStyle(dwRemove, dwAdd, SWP_NOZORDER);
 
 	static bool bChangeMonitor = false;
@@ -11261,7 +11276,7 @@ void CMainFrame::ToggleFullscreen(bool fToNearest, bool fSwitchScreenResWhenHasT
 
 	if (m_bFullScreen) {
 		m_bHideCursor = true;
-		if (s.fShowBarsWhenFullScreen) {
+		if (s.ShowBarsInFullscreen()) {
 			int nTimeOut = s.nShowBarsWhenFullScreenTimeOut;
 			if (nTimeOut == 0) {
 				ShowControls(CS_NONE, false);
@@ -19198,12 +19213,8 @@ void CMainFrame::JumpOfNSeconds(int nSeconds)
 	}
 }
 
-void CMainFrame::OnFileOpenDirectory()
+bool CMainFrame::SelectDirectory(std::list<CString>& paths)
 {
-	if (m_eMediaLoadState == MLS_LOADING || !IsWindow(m_wndPlaylistBar)) {
-		return;
-	}
-
 	CAppSettings& s = AfxGetAppSettings();
 	CString path;
 	BOOL recur = TRUE;
@@ -19224,7 +19235,7 @@ void CMainFrame::OnFileOpenDirectory()
 			hr = openDlgPtr->Show(m_hWnd);
 		}
 		if (FAILED(hr)) {
-			return;
+			return false;
 		}
 
 		if (SUCCEEDED(openDlgPtr->GetResult(&psiFolder))) {
@@ -19243,12 +19254,26 @@ void CMainFrame::OnFileOpenDirectory()
 		s.strLastOpenDir = path;
 		AfxGetProfile().WriteString(IDS_R_SETTINGS, IDS_RS_LAST_OPEN_DIR, s.strLastOpenDir);
 
-		std::list<CString> sl;
-		sl.emplace_back(path);
+		paths.clear();
+		paths.emplace_back(path);
 		if (recur) {
-			RecurseAddDir(path, sl);
+			RecurseAddDir(path, paths);
 		}
 
+		return true;
+	}
+
+	return false;
+}
+
+void CMainFrame::OnFileOpenDirectory()
+{
+	if (m_eMediaLoadState == MLS_LOADING || !IsWindow(m_wndPlaylistBar)) {
+		return;
+	}
+
+	std::list<CString> sl;
+	if (SelectDirectory(sl)) {
 		m_wndPlaylistBar.Open(sl, true);
 		OpenCurPlaylistItem();
 	}

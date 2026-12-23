@@ -40,6 +40,7 @@ public:
 	bool Load(UINT resid, const COLORREF clrMain, const COLORREF clrAccent);
 	bool GetOriginalSize(int& w, int& h);
 	HBITMAP Rasterize(int& w, int& h); // if the dimension is zero, then it will be set automatically
+	HBITMAP RasterizePremultiplied(int& w, int& h); // for AlphaBlend with AC_SRC_ALPHA
 	bool Rasterize(CBitmap& bitmap, int& w, int& h); // if the dimension is zero, then it will be set automatically
 
 	bool IsLoad() { return m_pSvgImage && m_pRasterizer; }

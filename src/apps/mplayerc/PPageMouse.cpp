@@ -54,22 +54,12 @@ bool COptionsPicture::Create(CWnd* pParent, const CRect& rect, const UINT resid)
 		w = 0;
 	}
 
-	HBITMAP hBitmap = svgImage.Rasterize(w, h);
+	HBITMAP hBitmap = svgImage.RasterizePremultiplied(w, h);
 	if (!hBitmap) {
 		return false;
 	}
 	m_bitmap.Attach(hBitmap);
 	m_size.SetSize(w, h);
-
-	std::vector<RGBQUAD> pixels((size_t)w * h);
-	const DWORD bytes = (DWORD)(pixels.size() * sizeof(RGBQUAD));
-	m_bitmap.GetBitmapBits(bytes, pixels.data());
-	for (auto& pixel : pixels) {
-		pixel.rgbRed   = pixel.rgbRed   * pixel.rgbReserved / 255;
-		pixel.rgbGreen = pixel.rgbGreen * pixel.rgbReserved / 255;
-		pixel.rgbBlue  = pixel.rgbBlue  * pixel.rgbReserved / 255;
-	}
-	m_bitmap.SetBitmapBits(bytes, pixels.data());
 
 	const CRect rc(CPoint(rect.CenterPoint().x - w / 2, rect.CenterPoint().y - h / 2), m_size);
 	return !!CWnd::Create(AfxRegisterWndClass(0, ::LoadCursorW(nullptr, IDC_ARROW)), L"", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS, rc, pParent, 0xFFFF);

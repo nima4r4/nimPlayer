@@ -181,6 +181,24 @@ HBITMAP CSvgImage::Rasterize(int& w, int& h)
 	return hBitmap;
 }
 
+HBITMAP CSvgImage::RasterizePremultiplied(int& w, int& h)
+{
+	HBITMAP hBitmap = Rasterize(w, h);
+	if (hBitmap) {
+		std::vector<RGBQUAD> pixels((size_t)w * h);
+		const LONG bytes = (LONG)(pixels.size() * sizeof(RGBQUAD));
+		::GetBitmapBits(hBitmap, bytes, pixels.data());
+		for (auto& pixel : pixels) {
+			pixel.rgbRed   = pixel.rgbRed   * pixel.rgbReserved / 255;
+			pixel.rgbGreen = pixel.rgbGreen * pixel.rgbReserved / 255;
+			pixel.rgbBlue  = pixel.rgbBlue  * pixel.rgbReserved / 255;
+		}
+		::SetBitmapBits(hBitmap, bytes, pixels.data());
+	}
+
+	return hBitmap;
+}
+
 bool CSvgImage::Rasterize(CBitmap& bitmap, int& w, int& h) // not tested
 {
 	if (m_pSvgImage && m_pRasterizer) {

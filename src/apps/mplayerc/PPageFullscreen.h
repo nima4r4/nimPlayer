@@ -68,6 +68,13 @@ private:
 	BOOL m_bExitFullScreenAtFocusLost = FALSE;
 	CIntEdit m_edtTimeOut;
 	CSpinButtonCtrl m_nTimeOutCtrl;
+	BOOL m_bFullscreenBar = TRUE;
+	CIntEdit m_edtBarSize;
+	CSpinButtonCtrl m_spnBarSize;
+	CIntEdit m_edtBarOpacity;
+	CSpinButtonCtrl m_spnBarOpacity;
+	CIntEdit m_edtBarHide;
+	CSpinButtonCtrl m_spnBarHide;
 	CIntEdit m_edDMChangeDelay;
 	CSpinButtonCtrl m_spnDMChangeDelay;
 
@@ -103,6 +110,7 @@ public:
 	afx_msg void OnUpdateShowBarsWhenFullScreenTimeOut(CCmdUI* pCmdUI);
 	afx_msg void OnUpdateStatic1(CCmdUI* pCmdUI);
 	afx_msg void OnUpdateStatic2(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateFullscreenBar(CCmdUI* pCmdUI);
 
 	afx_msg void OnUpdateFullScrCombo();
 	afx_msg void OnUpdateTimeout(CCmdUI* pCmdUI);

@@ -628,6 +628,11 @@ public:
 	bool			fLaunchfullscreen;
 	bool			fShowBarsWhenFullScreen;
 	int				nShowBarsWhenFullScreenTimeOut;
+	bool			bFullscreenBar;        // bar opened by a click at the bottom edge, replaces the normal bars in fullscreen
+	int				iFullscreenBarSize;    // height for 96 DPI
+	int				iFullscreenBarOpacity; // percent
+	int				iFullscreenBarHideSec; // 0 - stays until fullscreen ends
+	bool			ShowBarsInFullscreen() const { return fShowBarsWhenFullScreen && !bFullscreenBar; }
 	bool			fExitFullScreenAtTheEnd;
 	bool			fExitFullScreenAtFocusLost;
 	CStringW		strFullScreenMonitor;

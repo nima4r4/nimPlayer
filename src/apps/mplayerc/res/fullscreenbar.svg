@@ -1,0 +1,13 @@
+<svg width="264" height="24" xmlns="http://www.w3.org/2000/svg">
+<g transform="translate(0,0)"><path fill="#E6E9EB" d="M4,9.5 h3.5 l4.5,-4 v13 l-4.5,-4 h-3.5 z"/><path fill="none" stroke="#E6E9EB" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M15,9 a4.5,4.5 0 0,1 0,6 M17.5,6.5 a8,8 0 0,1 0,11"/></g>
+<g transform="translate(24,0)"><path fill="#E6E9EB" d="M4,9.5 h3.5 l4.5,-4 v13 l-4.5,-4 h-3.5 z"/><path fill="none" stroke="#E6E9EB" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M15.5,9.5 l5,5 M20.5,9.5 l-5,5"/></g>
+<g transform="translate(48,0)"><path fill="none" stroke="#E6E9EB" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4,11.5 l8,-7 l8,7 M6.5,10 v9.5 h11 v-9.5 M12,19.5 v-5"/></g>
+<g transform="translate(72,0)"><path fill="#E6E9EB" d="M18,5.5 v13 l-9.5,-6.5 z"/><path fill="none" stroke="#E6E9EB" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M6.5,6 v12"/></g>
+<g transform="translate(96,0)"><path fill="#E6E9EB" d="M6,5.5 v13 l9.5,-6.5 z"/><path fill="none" stroke="#E6E9EB" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M17.5,6 v12"/></g>
+<g transform="translate(120,0)"><path fill="none" stroke="#E6E9EB" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M3.5,18.5 v-13 h5.5 l2,2.5 h7.5 v3 M3.5,18.5 l3,-7.5 h15 l-3,7.5 z"/></g>
+<g transform="translate(144,0)"><path fill="none" stroke="#E6E9EB" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4,6.5 h16 M4,12 h9 M4,17.5 h9"/><path fill="#E6E9EB" d="M16,11 v8.5 l6,-4.25 z"/></g>
+<g transform="translate(168,0)"><path fill="none" stroke="#E6E9EB" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M9.5,4 v5.5 h-5.5 M14.5,4 v5.5 h5.5 M9.5,20 v-5.5 h-5.5 M14.5,20 v-5.5 h5.5"/></g>
+<g transform="translate(192,0)"><path fill="none" stroke="#E6E9EB" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M7,7 l10,10 M17,7 l-10,10"/></g>
+<g transform="translate(216,0)"><path fill="none" stroke="#E6E9EB" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M3.5,18.5 v-13 h5.5 l2,2.5 h9.5 v10.5 z M12,10.5 v6 M9,13.5 h6"/></g>
+<g transform="translate(240,0)"><path fill="none" stroke="#E6E9EB" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4,6.5 h16 M4,12 h8 M4,17.5 h8 M15.5,13 l5.5,5.5 M21,13 l-5.5,5.5"/></g>
+</svg>
