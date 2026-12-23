@@ -1762,6 +1762,7 @@ STRING IDS_NO_MORE_MEDIA		"Keine weiteren abspielbaren Medien im aktuellen Ordne
 STRING IDS_OPENING_YOUTUBE		"YouTube wird geöffnet ..."
 STRING IDS_OPEN_WITH_MPC		"Wiedergabe mit MPC-BE"
 STRING IDS_OPTIONS_CAPTION		"Optionen"
+STRING IDS_OPTIONS_SEARCH		"Einstellung suchen"
 STRING IDS_OSD_AUTOVOLUMECONTROL_OFF		"Automatische Verstärkungsregelung: aus"
 STRING IDS_OSD_AUTOVOLUMECONTROL_ON		"Automatische Verstärkungsregelung: ein"
 STRING IDS_OSD_BRIGHTNESS		"Helligkeit: %s"

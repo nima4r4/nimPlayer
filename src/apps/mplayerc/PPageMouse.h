@@ -23,6 +23,22 @@
 #include "PPageBase.h"
 
 
+// COptionsPicture - transparent picture from an SVG resource
+
+class COptionsPicture : public CWnd
+{
+	CBitmap m_bitmap; // with premultiplied alpha
+	CSize m_size;
+
+public:
+	bool Create(CWnd* pParent, const CRect& rect, const UINT resid);
+
+protected:
+	DECLARE_MESSAGE_MAP()
+	afx_msg void OnPaint();
+	afx_msg BOOL OnEraseBkgnd(CDC* pDC) { return TRUE; }
+};
+
 // CPPageMouse dialog
 
 class CPPageMouse : public CPPageBase
@@ -38,6 +54,8 @@ class CPPageMouse : public CPPageBase
 	CButton m_chkMouseLeftClickOpenRecent;
 	CButton m_chkMouseEasyMove;
 	CButton m_chkMouseLongPressLeftSpeed;
+
+	COptionsPicture m_picture;
 
 	CPlayerListCtrl m_list;
 	enum {

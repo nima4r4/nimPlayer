@@ -48,6 +48,7 @@
 #include "PPageMisc.h"
 #include "PPageCapture.h"
 #include <ExtLib/ui/TreePropSheet/TreePropSheet.h>
+#include <ExtLib/ui/TreePropSheet/PropPageFrameDefault.h>
 
 // CTreePropSheetTreeCtrl
 
@@ -62,6 +63,21 @@ public:
 protected:
 	DECLARE_MESSAGE_MAP()
 	virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
+};
+
+class CPPageSheet;
+
+// COptionsPageFrame - page header with the icon of the page
+
+class COptionsPageFrame : public TreePropSheet::CPropPageFrameDefault
+{
+	CPPageSheet* m_pSheet;
+
+public:
+	COptionsPageFrame(CPPageSheet* pSheet) : m_pSheet(pSheet) {}
+
+protected:
+	virtual void DrawCaption(CDC* pDc, CRect rect, LPCTSTR lpszCaption, HICON hIcon);
 };
 
 // CPPageSheet
@@ -101,6 +117,28 @@ private:
 	CPPageMisc            m_misc;
 
 	CTreeCtrl* CreatePageTreeObject();
+	TreePropSheet::CPropPageFrame* CreatePageFrame();
+
+	// larger font for the sheet and its pages
+	static int s_nFontPercent;
+	static PFNPROPSHEETCALLBACK s_pfnCallback;
+	static int CALLBACK SheetCallback(HWND hWnd, UINT uMsg, LPARAM lParam);
+	std::vector<std::vector<BYTE>> m_pageTemplates;
+	virtual void BuildPropPageArray();
+
+	// the first half of the images has the text color, the second one the accent color
+	CImageList m_pageImages;
+	int m_nIconSize = 18;
+	void CreatePageImages();
+	void SetTreeImages(HTREEITEM hItem, const bool bTopLevel);
+
+	CEdit m_edSearch;
+	CFont m_fontTree;
+	std::vector<CStringW> m_pageTexts; // lower case texts of the pages for the search
+	std::vector<HTREEITEM> m_foundItems;
+	void LoadPageTexts();
+	void Search();
+	void SelectFoundItem(const bool bNext);
 
 public:
 	CPPageSheet(LPCWSTR pszCaption, CWnd* pParentWnd, UINT idPage = 0);
@@ -108,10 +146,14 @@ public:
 	afx_msg void OnContextMenu(CWnd *pWnd, CPoint point);
 
 	void LockPage() {m_bLockPage = true;};
+	bool DrawPageIcon(CDC* pDC, const CPoint& pt);
+	int GetIconSize() const { return m_nIconSize; }
 protected:
 	DECLARE_MESSAGE_MAP()
 public:
 	virtual BOOL OnInitDialog();
+	virtual BOOL PreTranslateMessage(MSG* pMsg);
+	afx_msg void OnSearchChange();
 	afx_msg HBRUSH OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor);
 	afx_msg BOOL OnEraseBkgnd(CDC* pDC);
 };

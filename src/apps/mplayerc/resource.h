@@ -27,6 +27,8 @@
 #define IDF_SVG_FLYBAR                  223
 #define IDF_SVG_TASKBAR_BUTTONS         224
 #define IDF_SVG_TASKBAR_STATE_ICONS     225
+#define IDF_SVG_OPTIONS                 226
+#define IDF_SVG_OPTIONS_MOUSE           227
 
 #define IDI_DVD                         302
 #define IDI_AUDIOCD                     303
@@ -859,6 +861,7 @@
 #define IDC_BUTTON_ACCENT_GREEN         10876
 #define IDC_BUTTON_ACCENT_BLUE          10877
 #define IDC_BUTTON_CLRACCENT            10878
+#define IDC_OPTIONS_SEARCH              10879
 //
 // 11000...13999 are reserved
 //
@@ -1826,12 +1829,13 @@
 #define IDS_MOUSE_WHEEL_DOWN_2          44109
 #define IDS_MOUSE_GESTURE_LEFT          44110
 #define IDS_MOUSE_GESTURE_RIGHT         44111
+#define IDS_OPTIONS_SEARCH              44112
 
 // Next default values for new objects
 //
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        44112
+#define _APS_NEXT_RESOURCE_VALUE        44113
 #define _APS_NEXT_COMMAND_VALUE         1204
 #define _APS_NEXT_CONTROL_VALUE         22054
 #define _APS_NEXT_SYMED_VALUE           24044

@@ -23,6 +23,77 @@
 #include "DSUtil/std_helper.h"
 #include "AddCommandDlg.h"
 #include "PPageMouse.h"
+#include "SvgHelper.h"
+#include "controls/DarkTheme.h"
+#include <uxtheme.h>
+
+// COptionsPicture
+
+BEGIN_MESSAGE_MAP(COptionsPicture, CWnd)
+	ON_WM_PAINT()
+	ON_WM_ERASEBKGND()
+END_MESSAGE_MAP()
+
+bool COptionsPicture::Create(CWnd* pParent, const CRect& rect, const UINT resid)
+{
+	const COLORREF clrText = DarkTheme::IsActive() ? DarkTheme::TextColor() : GetSysColor(COLOR_BTNTEXT);
+
+	CSvgImage svgImage;
+	int w = 0;
+	int h = 0;
+	if (!svgImage.Load(resid, clrText, AfxGetAppSettings().clrAccent) || !svgImage.GetOriginalSize(w, h) || !w || !h) {
+		return false;
+	}
+
+	// fit into the rectangle
+	if (rect.Width() * h < rect.Height() * w) {
+		h = h * rect.Width() / w;
+		w = 0;
+	} else {
+		h = rect.Height();
+		w = 0;
+	}
+
+	HBITMAP hBitmap = svgImage.Rasterize(w, h);
+	if (!hBitmap) {
+		return false;
+	}
+	m_bitmap.Attach(hBitmap);
+	m_size.SetSize(w, h);
+
+	std::vector<RGBQUAD> pixels((size_t)w * h);
+	const DWORD bytes = (DWORD)(pixels.size() * sizeof(RGBQUAD));
+	m_bitmap.GetBitmapBits(bytes, pixels.data());
+	for (auto& pixel : pixels) {
+		pixel.rgbRed   = pixel.rgbRed   * pixel.rgbReserved / 255;
+		pixel.rgbGreen = pixel.rgbGreen * pixel.rgbReserved / 255;
+		pixel.rgbBlue  = pixel.rgbBlue  * pixel.rgbReserved / 255;
+	}
+	m_bitmap.SetBitmapBits(bytes, pixels.data());
+
+	const CRect rc(CPoint(rect.CenterPoint().x - w / 2, rect.CenterPoint().y - h / 2), m_size);
+	return !!CWnd::Create(AfxRegisterWndClass(0, ::LoadCursorW(nullptr, IDC_ARROW)), L"", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS, rc, pParent, 0xFFFF);
+}
+
+void COptionsPicture::OnPaint()
+{
+	CPaintDC dc(this);
+	CRect r;
+	GetClientRect(&r);
+
+	if (DarkTheme::IsActive()) {
+		dc.FillSolidRect(r, DarkTheme::FaceColor());
+	} else {
+		::DrawThemeParentBackground(m_hWnd, dc.GetSafeHdc(), &r);
+	}
+
+	CDC memdc;
+	memdc.CreateCompatibleDC(&dc);
+	CBitmap* pOldBitmap = memdc.SelectObject(&m_bitmap);
+	const BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
+	dc.AlphaBlend(0, 0, m_size.cx, m_size.cy, &memdc, 0, 0, m_size.cx, m_size.cy, bf);
+	memdc.SelectObject(pOldBitmap);
+}
 
 // CPPageMouse dialog
 
@@ -121,6 +192,11 @@ BOOL CPPageMouse::OnInitDialog()
 	__super::OnInitDialog();
 
 	SetCursor(m_hWnd, IDC_COMBO1, IDC_HAND);
+
+	// in the free space beside the settings of the left button
+	CRect rcPicture(240, 16, 287, 122);
+	MapDialogRect(&rcPicture);
+	m_picture.Create(this, rcPicture, IDF_SVG_OPTIONS_MOUSE);
 
 	CAppSettings& s = AfxGetAppSettings();
 

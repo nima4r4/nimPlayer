@@ -72,13 +72,54 @@ jobs:
             [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0, 0, 0, 0, $bmp.Size)
             $bmp.Save("$PWD\shots\$name.png")
           }
+          # Print a reduced picture into the log, so that it can be checked without downloading the artifact.
+          function Write-Picture($name) {
+            ffmpeg -hide_banner -loglevel error -y -i "shots\$name.png" -vf "scale='min(1024,iw)':-2" -q:v 5 "shots\$name.jpg"
+            $t = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\shots\$name.jpg"))
+            Write-Output "PICTURE-BEGIN $name"
+            for ($i = 0; $i -lt $t.Length; $i += 4000) { Write-Output $t.Substring($i, [Math]::Min(4000, $t.Length - $i)) }
+            Write-Output "PICTURE-END $name"
+            Remove-Item "shots\$name.jpg"
+          }
+          Add-Type -Namespace Native -Name Win -MemberDefinition @"
+            [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+          "@
           $exe = Get-ChildItem _bin -Recurse -Filter mpc-be64.exe | Select-Object -First 1
-          $p = Start-Process $exe.FullName -PassThru
-          Start-Sleep 10; Save-Screen 'leer'
+          $key = 'HKCU:\Software\MPC-BE\Settings'
+          New-Item -Force $key | Out-Null
+          Set-ItemProperty $key Language 'de'
+
+          # playback
           Start-Process $exe.FullName -ArgumentList "`"$PWD\shots\test.avi`"", '/play'
-          Start-Sleep 12; Save-Screen 'wiedergabe'
+          Start-Sleep 20; Save-Screen 'wiedergabe'; Write-Picture 'wiedergabe'
+          $p = Get-Process mpc-be64 | Select-Object -First 1
+          [Native.Win]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
+          [System.Windows.Forms.SendKeys]::SendWait('{DEL}')
+          Start-Sleep 2; Save-Screen 'loeschen'; Write-Picture 'loeschen'
+          [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+          [System.Windows.Forms.SendKeys]::SendWait('n')
+          Start-Sleep 1
+          Write-Output "test file still exists: $(Test-Path shots\test.avi)"
+          $p.CloseMainWindow() | Out-Null
+          Start-Sleep 5
+          Write-Output 'saved playlist:'
+          Get-ChildItem $env:APPDATA\MPC-BE, $exe.DirectoryName -Filter *.mpcpl -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName; Get-Content $_.FullName }
+
+          # options
+          foreach ($page in @(@('player', 10101), @('tasten', 10103), @('maus', 10104), @('interface', 10106), @('video', 10114))) {
+            Stop-Process -Name mpc-be64 -Force -ErrorAction SilentlyContinue
+            Start-Sleep 1
+            Set-ItemProperty $key LastUsedPage $page[1]
+            $p = Start-Process $exe.FullName -PassThru
+            Start-Sleep 5; $p.Refresh()
+            [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]815, [IntPtr]0) | Out-Null
+            Start-Sleep 4
+            Save-Screen "optionen-$($page[0])"; Write-Picture "optionen-$($page[0])"
+          }
           Stop-Process -Name mpc-be64 -Force -ErrorAction SilentlyContinue
-          Remove-Item shots\test.avi
+          Remove-Item shots\test.avi -ErrorAction SilentlyContinue
 
       - name: Upload screenshots
         if: always()

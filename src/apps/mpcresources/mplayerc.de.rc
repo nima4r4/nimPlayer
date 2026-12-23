@@ -2978,6 +2978,7 @@ BEGIN
     IDS_MOUSE_WHEEL_DOWN_2 "Mausrad nach unten (2. Belegung)"
     IDS_MOUSE_GESTURE_LEFT "Rechte Taste halten, nach links ziehen"
     IDS_MOUSE_GESTURE_RIGHT "Rechte Taste halten, nach rechts ziehen"
+    IDS_OPTIONS_SEARCH "Einstellung suchen"
 END
 
 STRINGTABLE

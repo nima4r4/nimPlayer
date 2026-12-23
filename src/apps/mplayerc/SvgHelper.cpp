@@ -133,6 +133,24 @@ bool CSvgImage::Load(UINT resid)
 	return false;
 }
 
+bool CSvgImage::Load(UINT resid, const COLORREF clrMain, const COLORREF clrAccent)
+{
+	CStringA svgData;
+	if (LoadResource(resid, svgData, L"FILE")) {
+		auto ToHex = [](const COLORREF color) {
+			CStringA str;
+			str.Format("#%02x%02x%02x", GetRValue(color), GetGValue(color), GetBValue(color));
+			return str;
+		};
+		svgData.Replace("#E6E9EB", ToHex(clrMain));
+		svgData.Replace("#3DDC84", ToHex(clrAccent));
+
+		return Load(svgData.GetBuffer());
+	}
+
+	return false;
+}
+
 bool CSvgImage::GetOriginalSize(int& w, int& h)
 {
 	if (m_pSvgImage) {

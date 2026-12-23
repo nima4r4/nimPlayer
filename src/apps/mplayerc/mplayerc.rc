@@ -2991,6 +2991,7 @@ BEGIN
     IDS_MOUSE_WHEEL_DOWN_2 "Wheel Down (2nd set)"
     IDS_MOUSE_GESTURE_LEFT "Right button drag left"
     IDS_MOUSE_GESTURE_RIGHT "Right button drag right"
+    IDS_OPTIONS_SEARCH "Search settings"
 END
 
 STRINGTABLE

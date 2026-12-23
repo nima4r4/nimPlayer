@@ -36,6 +36,8 @@ public:
 	bool Load(char* svgData);
 	bool Load(const wchar_t* filename);
 	bool Load(UINT resid);
+	// Loads an image drawn with #E6E9EB and #3DDC84 and replaces these colors.
+	bool Load(UINT resid, const COLORREF clrMain, const COLORREF clrAccent);
 	bool GetOriginalSize(int& w, int& h);
 	HBITMAP Rasterize(int& w, int& h); // if the dimension is zero, then it will be set automatically
 	bool Rasterize(CBitmap& bitmap, int& w, int& h); // if the dimension is zero, then it will be set automatically
