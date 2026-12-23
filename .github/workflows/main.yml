@@ -37,15 +37,74 @@ jobs:
           .\\update_gcc.bat
         shell: pwsh
 
-      - name: Clean
+      # Reuse the object files of the last build, so that only changed files are compiled again.
+      - name: Compiler cache key
+        id: image
         run: |
-          .\\build.bat Clean x64 NoWait
+          "version=$env:ImageVersion" >> $env:GITHUB_OUTPUT
+        shell: pwsh
+
+      - name: Restore object files
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            _obj
+            _bin/lib
+            _bin/obj
+            _bin/shaders
+          key: obj-x64-${{ steps.image.outputs.version }}-${{ github.sha }}
+          restore-keys: |
+            obj-x64-${{ steps.image.outputs.version }}-
+
+      # A checkout gives every file the current time, which would rebuild everything.
+      # Files that did not change since the cached build get an old time instead.
+      - name: Mark changed files
+        run: |
+          $commitFile = '_obj\source-commit.txt'
+          $changed = $null
+          if (Test-Path $commitFile) {
+            $commit = (Get-Content $commitFile).Trim()
+            $changed = git -c core.quotepath=false diff --name-only $commit HEAD
+            if ($LASTEXITCODE -ne 0) {
+              Remove-Item _obj, _bin -Recurse -Force -ErrorAction SilentlyContinue
+              $changed = $null
+              $global:LASTEXITCODE = 0
+            } else {
+              Write-Host "Cached build: $commit, changed files: $(@($changed).Count)"
+              $changed
+            }
+          }
+          $old = [DateTime]::new(2001, 1, 1, 0, 0, 0, [DateTimeKind]::Utc)
+          $root = (Get-Location).Path
+          foreach ($file in git -c core.quotepath=false ls-files --recurse-submodules) {
+            $path = Join-Path $root $file
+            if ([IO.File]::Exists($path)) { [IO.File]::SetLastWriteTimeUtc($path, $old) }
+          }
+          foreach ($file in $changed) {
+            # a changed submodule is listed as a folder
+            if (Test-Path -LiteralPath $file) {
+              Get-ChildItem -LiteralPath $file -Recurse -File | ForEach-Object { $_.LastWriteTimeUtc = [DateTime]::UtcNow }
+            }
+          }
+          New-Item -ItemType Directory -Force _obj | Out-Null
+          git rev-parse HEAD | Set-Content $commitFile
         shell: pwsh
 
       - name: Build MPC-BE
         run: |
           .\\build.bat Build x64 Zip NoWait
         shell: pwsh
+
+      - name: Save object files
+        uses: actions/cache/save@v5
+        continue-on-error: true
+        with:
+          path: |
+            _obj
+            _bin/lib
+            _bin/obj
+            _bin/shaders
+          key: obj-x64-${{ steps.image.outputs.version }}-${{ github.sha }}
 
       # GitHub packs the download itself, so upload the unpacked files.
       - name: Unpack x64
