@@ -100,7 +100,7 @@ private:
 	void SetMute(bool fMute = true);
 	int getHitButtonIdx(CPoint point);
 	void TintPlayIcons(HBITMAP hBitmap, const int width, const int height, const COLORREF color);
-	void DrawButtonFace(CDC& dc, CRect r, const bool bPressed);
+	void DrawButtonFace(CDC& dc, CRect r, const UINT itemState);
 	CRect GetDisplayRect();
 	void DrawDisplay(CDC& dc);
 

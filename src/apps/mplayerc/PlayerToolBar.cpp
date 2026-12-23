@@ -542,17 +542,18 @@ void CPlayerToolBar::TintPlayIcons(HBITMAP hBitmap, const int width, const int h
 	::SetBitmapBits(hBitmap, bytes, pixels.get());
 }
 
-void CPlayerToolBar::DrawButtonFace(CDC& dc, CRect r, const bool bPressed)
+void CPlayerToolBar::DrawButtonFace(CDC& dc, CRect r, const UINT itemState)
 {
-	r.DeflateRect(1, 1);
-	if (r.Width() < 4 || r.Height() < 4) {
+	// flat buttons, only the hovered or pressed one is filled
+	if (itemState & CDIS_DISABLED) {
 		return;
 	}
 
-	dc.FillSolidRect(r, bPressed ? ThemeRGB(18, 22, 26) : ThemeRGB(40, 46, 52));
-	dc.Draw3dRect(r, ThemeRGB(0, 0, 0), ThemeRGB(0, 0, 0));
-	if (!bPressed) {
-		dc.FillSolidRect(r.left + 1, r.top + 1, r.Width() - 2, 1, ThemeRGB(75, 83, 91));
+	r.DeflateRect(1, 1);
+	if (itemState & CDIS_SELECTED) {
+		dc.FillSolidRect(r, ThemeRGB(70, 78, 86));
+	} else if (itemState & CDIS_HOT) {
+		dc.FillSolidRect(r, ThemeRGB(45, 52, 59));
 	}
 }
 
@@ -592,7 +593,6 @@ void CPlayerToolBar::DrawDisplay(CDC& dc)
 	CBitmap* pOldBitmap = memdc.SelectObject(&bitmap);
 
 	memdc.FillSolidRect(0, 0, cx, cy, RGB(12, 15, 17));
-	memdc.Draw3dRect(0, 0, cx, cy, RGB(0, 0, 0), ThemeRGB(60, 66, 72));
 	memdc.SetBkMode(TRANSPARENT);
 	memdc.SetTextColor(AfxGetAppSettings().clrAccent);
 
@@ -738,7 +738,7 @@ void CPlayerToolBar::OnCustomDraw(NMHDR *pNMHDR, LRESULT *pResult)
 			if (pTBCD->nmcd.dwItemSpec) { // not a separator
 				CDC dc;
 				dc.Attach(pTBCD->nmcd.hdc);
-				DrawButtonFace(dc, pTBCD->nmcd.rc, !!(pTBCD->nmcd.uItemState & CDIS_SELECTED));
+				DrawButtonFace(dc, pTBCD->nmcd.rc, pTBCD->nmcd.uItemState);
 				dc.Detach();
 			}
 
@@ -755,42 +755,6 @@ void CPlayerToolBar::OnCustomDraw(NMHDR *pNMHDR, LRESULT *pResult)
 			dc.Attach(pTBCD->nmcd.hdc);
 
 			CRect r(pTBCD->nmcd.rc);
-
-			if (CDIS_HOT == pTBCD->nmcd.uItemState || CDIS_CHECKED + CDIS_HOT == pTBCD->nmcd.uItemState) {
-				const int gWidth  = 8;
-				const int gHeight = 8;
-
-				CDC memdc;
-				memdc.CreateCompatibleDC(&dc);
-
-				CBitmap *bmOld, bmGlassLike;
-				bmGlassLike.CreateCompatibleBitmap(&dc, gWidth, gHeight);
-				bmOld = memdc.SelectObject(&bmGlassLike);
-
-				TRIVERTEX tv[2] = {
-					{0, 0, 255 * 256, 255 * 256, 255 * 256, 255 * 256},
-					{gWidth, gHeight, 0, 0, 0, 0},
-				};
-				memdc.GradientFill(tv, 2, &gr, 1, GRADIENT_FILL_RECT_V);
-
-				BLENDFUNCTION bf;
-				bf.AlphaFormat         = AC_SRC_ALPHA;
-				bf.BlendFlags          = 0;
-				bf.BlendOp             = AC_SRC_OVER;
-				bf.SourceConstantAlpha = 90;
-
-				CBrush* brushSaved = (CBrush*)dc.SelectStockObject(NULL_BRUSH);
-				CPen* penSaved = dc.SelectObject(&m_penFrHot);
-
-				dc.RoundRect(r.left + 1, r.top + 1, r.right - 2, r.bottom - 1, 6, 4);
-				AlphaBlend(dc.m_hDC, r.left + 2, r.top + 2, r.Width() - 4, 0.7 * r.Height() - 2, memdc, 0, 0, gWidth, gHeight, bf);
-
-				dc.SelectObject(&penSaved);
-				dc.SelectObject(&brushSaved);
-
-				DeleteObject(memdc.SelectObject(bmOld));
-				memdc.DeleteDC();
-			}
 
 			for (size_t j = 0; j < std::size(sep); j++) {
 				GetItemRect(sep[j], &r);
