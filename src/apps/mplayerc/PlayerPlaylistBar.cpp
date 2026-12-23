@@ -5466,7 +5466,8 @@ int CPlayerPlaylistBar::TGetFocusedElement() const
 void CPlayerPlaylistBar::CloseMedia() const
 {
 	if (m_nCurPlaybackListId == m_tabs[m_nCurPlayListIndex].id) {
-		m_pMainFrame->SendMessageW(WM_COMMAND, ID_FILE_CLOSEPLAYLIST);
+		// not ID_FILE_CLOSEPLAYLIST, which leaves fullscreen and can reset the window size
+		m_pMainFrame->SendMessageW(WM_COMMAND, ID_FILE_CLOSEMEDIA);
 	}
 }
 

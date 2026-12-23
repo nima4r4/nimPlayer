@@ -208,6 +208,17 @@ jobs:
           Write-Output 'saved playlist:'
           Get-ChildItem $env:APPDATA\MPC-BE, $exe.DirectoryName -Filter *.mpcpl -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName; Get-Content $_.FullName }
 
+          # clearing the playlist must not leave fullscreen
+          $p = Start-Process $exe.FullName -ArgumentList "`"$PWD\shots\test.avi`"", '/play' -PassThru
+          Start-Sleep 8; $p.Refresh()
+          [Native.Win]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
+          [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]830, [IntPtr]0) | Out-Null
+          Start-Sleep 3
+          Click ($screen.Width - 44) 31
+          Save-Screen 'leeren-frage'; Write-Picture 'leeren-frage'
+          [System.Windows.Forms.SendKeys]::SendWait('y')
+          Start-Sleep 3; Save-Screen 'geleert'; Write-Picture 'geleert'
+
           # options, with the default theme again
           Remove-Item 'HKCU:\Software\MPC-BE\Theme' -Recurse -ErrorAction SilentlyContinue
           foreach ($page in @(@('player', 10101), @('tasten', 10103), @('maus', 10104), @('interface', 10106), @('video', 10114), @('vollbild', 10117))) {
