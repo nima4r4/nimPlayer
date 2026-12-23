@@ -193,7 +193,7 @@ CAppSettings::CAppSettings()
 void CAppSettings::CreateCommands()
 {
 	wmcmds.clear();
-	wmcmds.reserve(189);
+	wmcmds.reserve(191);
 
 	auto addcmd = [&](auto... args) {
 		wmcmds.emplace_back(args...);
@@ -410,6 +410,8 @@ void CAppSettings::CreateCommands()
 	addcmd(ID_MOVEWINDOWBYVIDEO_ONOFF, IDS_MOVEWINDOWBYVIDEO_ONOFF);
 
 	addcmd(ID_PLAYLIST_OPENFOLDER, IDS_PLAYLIST_OPENFOLDER);
+	addcmd(ID_MOUSE_WHEEL_SWITCH, IDS_AG_MOUSE_WHEEL_SWITCH);
+	addcmd(ID_FILE_RECYCLE, IDS_AG_FILE_RECYCLE, VK_DELETE);
 
 	addcmd(ID_FILE_LOAD_AUDIO, IDS_AG_LOAD_AUDIO);
 }
@@ -654,13 +656,17 @@ void CAppSettings::ResetSettings()
 	nMouseLeftClick     = ID_PLAY_PLAYPAUSE;
 	nMouseLeftDblClick  = ID_VIEW_FULLSCREEN;
 	nMouseRightClick    = 0;
-	MouseMiddleClick    = { 0, 0, 0, 0 };
+	MouseMiddleClick    = { ID_MOUSE_WHEEL_SWITCH, 0, 0, 0 };
 	MouseX1Click        = { ID_NAVIGATE_SKIPBACK, 0, 0, 0 };
 	MouseX2Click        = { ID_NAVIGATE_SKIPFORWARD, 0, 0, 0 };
 	MouseWheelUp        = { ID_VOLUME_UP, 0, 0, 0 };
 	MouseWheelDown      = { ID_VOLUME_DOWN, 0, 0, 0 };
 	MouseWheelLeft      = { 0, 0, 0, 0 };
 	MouseWheelRight     = { 0, 0, 0, 0 };
+	MouseWheelUp2       = { ID_PLAY_SEEKFORWARDMED, 0, 0, 0 };
+	MouseWheelDown2     = { ID_PLAY_SEEKBACKWARDMED, 0, 0, 0 };
+	MouseGestureLeft    = { ID_NAVIGATE_SKIPBACKFILE, 0, 0, 0 };
+	MouseGestureRight   = { ID_NAVIGATE_SKIPFORWARDFILE, 0, 0, 0 };
 	bMouseLeftClickOpenRecent = false;
 	bMouseEasyMove      = true;
 	bMouseLeftLongPressSpeed      = false;
@@ -1264,6 +1270,21 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	}
 	if (profile.ReadString(IDS_R_MOUSE, IDS_RS_MOUSE_WHEEL_RIGHT, str)) {
 		swscanf_s(str, L"%u;%u;%u;%u", &MouseWheelRight.normal, &MouseWheelRight.ctrl, &MouseWheelRight.shift, &MouseWheelRight.rbtn);
+	}
+	if (profile.ReadString(IDS_R_MOUSE, IDS_RS_MOUSE_WHEEL_UP_2, str)) {
+		swscanf_s(str, L"%u;%u;%u;%u", &MouseWheelUp2.normal, &MouseWheelUp2.ctrl, &MouseWheelUp2.shift, &MouseWheelUp2.rbtn);
+	} else if (!MouseMiddleClick.normal) {
+		// settings from a version without the second wheel set
+		MouseMiddleClick.normal = ID_MOUSE_WHEEL_SWITCH;
+	}
+	if (profile.ReadString(IDS_R_MOUSE, IDS_RS_MOUSE_WHEEL_DOWN_2, str)) {
+		swscanf_s(str, L"%u;%u;%u;%u", &MouseWheelDown2.normal, &MouseWheelDown2.ctrl, &MouseWheelDown2.shift, &MouseWheelDown2.rbtn);
+	}
+	if (profile.ReadString(IDS_R_MOUSE, IDS_RS_MOUSE_GESTURE_LEFT, str)) {
+		swscanf_s(str, L"%u;%u;%u;%u", &MouseGestureLeft.normal, &MouseGestureLeft.ctrl, &MouseGestureLeft.shift, &MouseGestureLeft.rbtn);
+	}
+	if (profile.ReadString(IDS_R_MOUSE, IDS_RS_MOUSE_GESTURE_RIGHT, str)) {
+		swscanf_s(str, L"%u;%u;%u;%u", &MouseGestureRight.normal, &MouseGestureRight.ctrl, &MouseGestureRight.shift, &MouseGestureRight.rbtn);
 	}
 	profile.ReadBool(IDS_R_MOUSE, IDS_RS_MOUSE_BTN_LEFT_OPENRECENT, bMouseLeftClickOpenRecent);
 	profile.ReadBool(IDS_R_MOUSE, IDS_RS_MOUSE_EASYMOVE, bMouseEasyMove);
@@ -1898,6 +1919,14 @@ void CAppSettings::SaveSettings()
 	profile.WriteString(IDS_R_MOUSE, IDS_RS_MOUSE_WHEEL_LEFT, str);
 	str.Format(L"%u;%u;%u;%u", MouseWheelRight.normal, MouseWheelRight.ctrl, MouseWheelRight.shift, MouseWheelRight.rbtn);
 	profile.WriteString(IDS_R_MOUSE, IDS_RS_MOUSE_WHEEL_RIGHT, str);
+	str.Format(L"%u;%u;%u;%u", MouseWheelUp2.normal, MouseWheelUp2.ctrl, MouseWheelUp2.shift, MouseWheelUp2.rbtn);
+	profile.WriteString(IDS_R_MOUSE, IDS_RS_MOUSE_WHEEL_UP_2, str);
+	str.Format(L"%u;%u;%u;%u", MouseWheelDown2.normal, MouseWheelDown2.ctrl, MouseWheelDown2.shift, MouseWheelDown2.rbtn);
+	profile.WriteString(IDS_R_MOUSE, IDS_RS_MOUSE_WHEEL_DOWN_2, str);
+	str.Format(L"%u;%u;%u;%u", MouseGestureLeft.normal, MouseGestureLeft.ctrl, MouseGestureLeft.shift, MouseGestureLeft.rbtn);
+	profile.WriteString(IDS_R_MOUSE, IDS_RS_MOUSE_GESTURE_LEFT, str);
+	str.Format(L"%u;%u;%u;%u", MouseGestureRight.normal, MouseGestureRight.ctrl, MouseGestureRight.shift, MouseGestureRight.rbtn);
+	profile.WriteString(IDS_R_MOUSE, IDS_RS_MOUSE_GESTURE_RIGHT, str);
 	profile.WriteBool(IDS_R_MOUSE, IDS_RS_MOUSE_BTN_LEFT_OPENRECENT, bMouseLeftClickOpenRecent);
 	profile.WriteBool(IDS_R_MOUSE, IDS_RS_MOUSE_EASYMOVE, bMouseEasyMove);
 	profile.WriteBool(IDS_R_MOUSE, IDS_RS_MOUSE_LONGPRESS_LEFT_SPEED, bMouseLeftLongPressSpeed);

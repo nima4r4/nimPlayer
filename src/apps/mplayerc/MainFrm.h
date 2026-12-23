@@ -1155,6 +1155,8 @@ public:
 	afx_msg void OnChangeMouseEasyMove();
 
 	afx_msg void OnPlaylistOpenFolder();
+	afx_msg void OnMouseWheelSwitch();
+	afx_msg void OnFileRecycle();
 
 	afx_msg void OnClose();
 
@@ -1342,6 +1344,7 @@ private:
 	CPoint		m_leftLongPressSpeedPoint;
 	double		m_leftLongPressSpeedPreviousRate = 1.0;
 	bool		m_bWaitingRButtonUp = false;
+	CPoint		m_rButtonDownPoint;
 
 	int			m_nAudioTrackStored    = -1;
 	int			m_nSubtitleTrackStored = -1;
@@ -1412,6 +1415,8 @@ private:
 	bool m_bIsLiveOnline = false;
 
 	void SaveHistory();
+	UINT GetPlayingItemId() const;
+	void StorePlaylistPosition();
 
 	void Run();
 	void Pause();

@@ -29,6 +29,7 @@ public:
 	CSubtitleItemList subs;
 
 	BOOL bAddRecent = TRUE;
+	UINT playlistItemId = UINT_MAX; // CPlaylistItem::m_id, if opened directly from the playlist
 };
 
 class OpenFileData : public OpenMediaData
@@ -43,6 +44,7 @@ public:
 		title.Empty();
 		subs.clear();
 		bAddRecent = TRUE;
+		playlistItemId = UINT_MAX;
 		fi.Clear();
 		auds.clear();
 		rtStart = INVALID_TIME;

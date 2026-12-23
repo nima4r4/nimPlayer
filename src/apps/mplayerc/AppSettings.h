@@ -543,6 +543,11 @@ public:
 	MOUSE_ASSIGNMENT MouseWheelDown;
 	MOUSE_ASSIGNMENT MouseWheelLeft;
 	MOUSE_ASSIGNMENT MouseWheelRight;
+	MOUSE_ASSIGNMENT MouseWheelUp2;     // second set, see ID_MOUSE_WHEEL_SWITCH
+	MOUSE_ASSIGNMENT MouseWheelDown2;
+	MOUSE_ASSIGNMENT MouseGestureLeft;  // drag with the right button held
+	MOUSE_ASSIGNMENT MouseGestureRight;
+	bool			bMouseWheelSecondSet = false; // not saved
 
 	// Logo
 	int				nLogoId;

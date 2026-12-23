@@ -46,8 +46,12 @@ class CPPageMouse : public CPPageBase
 		ROW_BTN_X2,
 		ROW_WHL_U,
 		ROW_WHL_D,
+		ROW_WHL_U2,
+		ROW_WHL_D2,
 		ROW_WHL_L,
 		ROW_WHL_R,
+		ROW_GST_L,
+		ROW_GST_R,
 		ROW_COUNT
 	};
 	enum {
@@ -106,8 +110,12 @@ class CPPageMouse : public CPPageBase
 		{nullptr, &m_comands_X, &m_comands_X, &m_comands_X, &m_comands_X}, // ROW_BTN_X2
 		{nullptr, &m_comands_W, &m_comands_W, &m_comands_W, &m_comands_W}, // ROW_WHL_U
 		{nullptr, &m_comands_W, &m_comands_W, &m_comands_W, &m_comands_W}, // ROW_WHL_D
+		{nullptr, &m_comands_W, &m_comands_W, &m_comands_W, &m_comands_W}, // ROW_WHL_U2
+		{nullptr, &m_comands_W, &m_comands_W, &m_comands_W, &m_comands_W}, // ROW_WHL_D2
 		{nullptr, &m_comands_W, &m_comands_W, &m_comands_W, &m_comands_W}, // ROW_WHL_L
 		{nullptr, &m_comands_W, &m_comands_W, &m_comands_W, &m_comands_W}, // ROW_WHL_R
+		{nullptr, &m_comands_X, &m_comands_X, &m_comands_X, nullptr},      // ROW_GST_L
+		{nullptr, &m_comands_X, &m_comands_X, &m_comands_X, nullptr},      // ROW_GST_R
 	};
 
 	LPCWSTR GetCmdString(MOUSE_COMMANDS* mouse_cmds, const WORD id);

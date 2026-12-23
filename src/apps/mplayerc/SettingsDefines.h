@@ -133,6 +133,10 @@
 #define IDS_RS_MOUSE_WHEEL_DOWN				L"WheelDown"
 #define IDS_RS_MOUSE_WHEEL_LEFT				L"WheelLeft"
 #define IDS_RS_MOUSE_WHEEL_RIGHT			L"WheelRight"
+#define IDS_RS_MOUSE_WHEEL_UP_2				L"WheelUp2"
+#define IDS_RS_MOUSE_WHEEL_DOWN_2			L"WheelDown2"
+#define IDS_RS_MOUSE_GESTURE_LEFT			L"GestureLeft"
+#define IDS_RS_MOUSE_GESTURE_RIGHT			L"GestureRight"
 
 // WebServer
 #define IDS_R_WEBSERVER						L"WebServer"

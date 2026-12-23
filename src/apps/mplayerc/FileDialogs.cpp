@@ -39,6 +39,9 @@ COpenFileDialog::COpenFileDialog(
 	CStringW path(lpszFileName);
 	if (s.bKeepHistory && (path.IsEmpty() || ::PathIsURLW(path))) {
 		path = s.strLastOpenFile;
+		if (path.IsEmpty() && ::PathIsDirectoryW(s.strLastOpenDir) && !::PathIsRootW(s.strLastOpenDir)) {
+			path = s.strLastOpenDir;
+		}
 	}
 
 	m_strInitialDir = ::GetFolderPath(path);
@@ -100,6 +103,79 @@ void COpenFileDialog::GetFilePaths(std::list<CStringW>& filepaths)
 			}
 		}
 	}
+}
+
+//
+// CFolderPreselect
+//
+
+CFolderPreselect::CFolderPreselect(IFileDialog* pDialog, CStringW folder)
+	: m_pDialog(pDialog)
+{
+	// the folder may have been removed, use the nearest existing parent then
+	while (!folder.IsEmpty() && !::PathIsDirectoryW(folder)) {
+		folder.TrimRight(L'\\');
+		const int pos = folder.ReverseFind(L'\\');
+		folder.Truncate(pos < 0 ? 0 : pos + 1);
+	}
+	if (folder.IsEmpty() || FAILED(SHCreateItemFromParsingName(folder, nullptr, IID_PPV_ARGS(&m_pFolder)))) {
+		return;
+	}
+
+	CComPtr<IShellItem> pParent;
+	if (FAILED(m_pFolder->GetParent(&pParent)) || FAILED(m_pDialog->SetFolder(pParent))) {
+		m_pDialog->SetFolder(m_pFolder);
+		return;
+	}
+
+	if (!::PathIsRootW(folder)) {
+		LPWSTR pszName = nullptr;
+		if (SUCCEEDED(m_pFolder->GetDisplayName(SIGDN_PARENTRELATIVEPARSING, &pszName))) {
+			m_pDialog->SetFileName(pszName);
+			CoTaskMemFree(pszName);
+		}
+	}
+
+	m_bAdvised = SUCCEEDED(m_pDialog->Advise(this, &m_dwCookie));
+}
+
+CFolderPreselect::~CFolderPreselect()
+{
+	if (m_bAdvised) {
+		m_pDialog->Unadvise(m_dwCookie);
+	}
+}
+
+STDMETHODIMP CFolderPreselect::QueryInterface(REFIID riid, void** ppv)
+{
+	if (!ppv) {
+		return E_POINTER;
+	}
+	if (riid == __uuidof(IUnknown) || riid == __uuidof(IFileDialogEvents)) {
+		*ppv = static_cast<IFileDialogEvents*>(this);
+		return S_OK;
+	}
+	*ppv = nullptr;
+	return E_NOINTERFACE;
+}
+
+STDMETHODIMP CFolderPreselect::OnFolderChange(IFileDialog* pfd)
+{
+	if (m_bSelected) {
+		return S_OK;
+	}
+	m_bSelected = true;
+
+	CComPtr<IShellView> pShellView;
+	if (SUCCEEDED(IUnknown_QueryService(pfd, SID_SFolderView, IID_PPV_ARGS(&pShellView)))) {
+		PIDLIST_ABSOLUTE pidl = nullptr;
+		if (SUCCEEDED(SHGetIDListFromObject(m_pFolder, &pidl))) {
+			pShellView->SelectItem(ILFindLastID(pidl), SVSI_SELECT | SVSI_DESELECTOTHERS | SVSI_ENSUREVISIBLE | SVSI_FOCUSED);
+			CoTaskMemFree(pidl);
+		}
+	}
+
+	return S_OK;
 }
 
 //

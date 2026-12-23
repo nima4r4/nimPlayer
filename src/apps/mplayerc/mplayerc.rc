@@ -2984,6 +2984,13 @@ BEGIN
     IDS_AG_WINDOW_TO_PRIMARYSCREEN "Move Window to PrimaryScreen"
     IDS_EXTERNAL            "external"
     IDS_SUB_SAVE_EXTERNAL_STYLE_FILE "Save custom style"
+    IDS_AG_MOUSE_WHEEL_SWITCH "Mouse wheel: switch between the two function sets"
+    IDS_AG_FILE_RECYCLE "Move the current file to the Recycle Bin"
+    IDS_OSD_MOUSE_WHEEL "Mouse wheel: %s / %s"
+    IDS_MOUSE_WHEEL_UP_2 "Wheel Up (2nd set)"
+    IDS_MOUSE_WHEEL_DOWN_2 "Wheel Down (2nd set)"
+    IDS_MOUSE_GESTURE_LEFT "Right button drag left"
+    IDS_MOUSE_GESTURE_RIGHT "Right button drag right"
 END
 
 STRINGTABLE

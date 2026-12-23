@@ -44,6 +44,7 @@ public:
 		device
 	} m_type = file;
 	REFERENCE_TIME m_duration = 0;
+	REFERENCE_TIME m_position = 0; // where the playback was left, 0 - start from the beginning
 	int m_vinput   = -1;
 	int m_vchannel = -1;
 	int m_ainput   = -1;
@@ -134,7 +135,10 @@ private:
 	void ResolveLinkFiles(std::list<CString> &fns);
 
 	bool ParseMPCPlayList(const CString& fn);
-	bool SaveMPCPlayList(const CString& fn, const UINT e, const bool bRemovePath);
+	POSITION FindItemById(const UINT id, size_t& index);
+	void SavePlaylist(const size_t index);
+	static void CollectFiles(const CPlaylistItem& item, std::list<CString>& fns);
+	bool SaveMPCPlayList(const CString& fn, const UINT e, const bool bRemovePath, const bool bSavePositions = false);
 
 	bool ParseM3UPlayList(CString fn);
 	bool ParseCUEPlayList(CString fn);
@@ -358,6 +362,12 @@ public:
 	bool Empty();
 	void RemoveMissingFiles();
 	void Remove(const std::vector<int>& items, const bool bDelete);
+
+	// the item is looked up by CPlaylistItem::m_id in all playlists
+	std::list<CString> GetItemFiles(const UINT id);
+	void SetItemPosition(const UINT id, const REFERENCE_TIME rt);
+	bool RemoveItem(const UINT id); // returns true if the shown playlist has a new current item
+	static bool ConfirmRecycle(CWnd* pWnd, const std::list<CString>& fns);
 
 	void Open(const CString& fn);
 	void Open(std::list<CString>& fns, const bool bMulti, CSubtitleItemList* subs = nullptr, bool bCheck = true);

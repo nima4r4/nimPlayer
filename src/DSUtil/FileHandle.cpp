@@ -452,7 +452,7 @@ void AddExistDirPaths(const CStringW& curentdir, const CStringW& str, std::vecto
 
 /////
 
-HRESULT FileOperationDelete(const CStringW& path)
+HRESULT FileOperationDelete(const CStringW& path, HWND hWndOwner/* = nullptr*/)
 {
 	CComPtr<IFileOperation> pFileOperation;
 	CComPtr<IShellItem> psiItem;
@@ -466,7 +466,10 @@ HRESULT FileOperationDelete(const CStringW& path)
 		hr = SHCreateItemFromParsingName(path, nullptr, IID_PPV_ARGS(&psiItem));
 	}
 	if (SUCCEEDED(hr)) {
-		hr = pFileOperation->SetOperationFlags(FOF_NOCONFIRMATION | FOF_SILENT | FOF_ALLOWUNDO);
+		hr = pFileOperation->SetOperationFlags(FOF_NOCONFIRMATION | FOF_SILENT | FOF_ALLOWUNDO | FOF_WANTNUKEWARNING);
+	}
+	if (SUCCEEDED(hr) && hWndOwner) {
+		hr = pFileOperation->SetOwnerWindow(hWndOwner);
 	}
 	if (SUCCEEDED(hr)) {
 		hr = pFileOperation->DeleteItem(psiItem, nullptr);

@@ -54,6 +54,42 @@ public:
 };
 
 //
+// CFolderPreselect
+//
+// Lets a folder dialog start in the parent of the given folder with this folder selected.
+// Must exist while the dialog is shown.
+//
+
+class CFolderPreselect : public IFileDialogEvents
+{
+	CComPtr<IFileDialog> m_pDialog;
+	CComPtr<IShellItem> m_pFolder;
+	DWORD m_dwCookie = 0;
+	bool m_bAdvised  = false;
+	bool m_bSelected = false;
+
+public:
+	CFolderPreselect(IFileDialog* pDialog, CStringW folder);
+	~CFolderPreselect();
+	CFolderPreselect(const CFolderPreselect&) = delete;
+	CFolderPreselect& operator=(const CFolderPreselect&) = delete;
+
+	// IUnknown, the lifetime is not controlled by references
+	STDMETHODIMP QueryInterface(REFIID riid, void** ppv) override;
+	STDMETHODIMP_(ULONG) AddRef() override { return 2; }
+	STDMETHODIMP_(ULONG) Release() override { return 1; }
+
+	// IFileDialogEvents
+	STDMETHODIMP OnFileOk(IFileDialog*) override { return S_OK; }
+	STDMETHODIMP OnFolderChanging(IFileDialog*, IShellItem*) override { return S_OK; }
+	STDMETHODIMP OnFolderChange(IFileDialog* pfd) override;
+	STDMETHODIMP OnSelectionChange(IFileDialog*) override { return S_OK; }
+	STDMETHODIMP OnShareViolation(IFileDialog*, IShellItem*, FDE_SHAREVIOLATION_RESPONSE*) override { return E_NOTIMPL; }
+	STDMETHODIMP OnTypeChange(IFileDialog*) override { return S_OK; }
+	STDMETHODIMP OnOverwrite(IFileDialog*, IShellItem*, FDE_OVERWRITE_RESPONSE*) override { return E_NOTIMPL; }
+};
+
+//
 // CSaveFileDialog
 //
 

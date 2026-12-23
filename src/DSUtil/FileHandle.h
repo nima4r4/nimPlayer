@@ -91,7 +91,8 @@ void AddExistDirPaths(const CStringW& curentdir, const CStringW& str, std::vecto
 
 /////
 
-HRESULT FileOperationDelete(const CStringW& path);
+// Moves the file to the Recycle Bin. Windows asks first if the file could only be deleted permanently.
+HRESULT FileOperationDelete(const CStringW& path, HWND hWndOwner = nullptr);
 
 // Copy or move file.
 // 'func' can be FO_MOVE or FO_COPY

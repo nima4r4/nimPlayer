@@ -493,6 +493,8 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_COMMAND(ID_MOVEWINDOWBYVIDEO_ONOFF, OnChangeMouseEasyMove)
 
 	ON_COMMAND(ID_PLAYLIST_OPENFOLDER, OnPlaylistOpenFolder)
+	ON_COMMAND(ID_MOUSE_WHEEL_SWITCH, OnMouseWheelSwitch)
+	ON_COMMAND(ID_FILE_RECYCLE, OnFileRecycle)
 
 	ON_WM_WTSSESSION_CHANGE()
 
@@ -1031,6 +1033,7 @@ void CMainFrame::OnClose()
 	s.dZoomX = m_ZoomX;
 	s.dZoomY = m_ZoomY;
 
+	StorePlaylistPosition();
 	m_wndPlaylistBar.SavePlaylist();
 
 	if (!s.bResetSettings) {
@@ -3955,6 +3958,7 @@ void CMainFrame::OnRButtonDown(UINT nFlags, CPoint point)
 	CancelLeftLongPressSpeed(true);
 	m_bLeftLongPressSpeedDelayedClick = false;
 	m_bWaitingRButtonUp = true;
+	m_rButtonDownPoint = point;
 
 	__super::OnRButtonDown(nFlags, point);
 }
@@ -3963,6 +3967,17 @@ void CMainFrame::OnRButtonUp(UINT nFlags, CPoint point)
 {
 	if (m_bWaitingRButtonUp) {
 		m_bWaitingRButtonUp = false;
+
+		// horizontal drag with the right button held
+		const CSize delta = point - m_rButtonDownPoint;
+		if (abs(delta.cx) >= ScaleX(40) && abs(delta.cx) > 2 * abs(delta.cy)) {
+			const UINT gesture = delta.cx < 0 ? MOUSE_GESTURE_LEFT : MOUSE_GESTURE_RIGHT;
+			if (AssignedMouseToCmd(gesture, nFlags)) {
+				MouseMessage(gesture, nFlags, m_rButtonDownPoint);
+				return;
+			}
+		}
+
 		SetFocus();
 
 		UINT cmd = AfxGetAppSettings().nMouseRightClick;
@@ -5457,6 +5472,10 @@ void CMainFrame::OnFileOpenQuick()
 	fd.GetFilePaths(fns);
 
 	bool bMultipleFiles = false;
+
+	if (s.bKeepHistory && !fns.empty()) {
+		s.strLastOpenDir = GetAddSlash(GetFolderPath(fns.front()));
+	}
 
 	if (fns.size() > 1
 			|| fns.size() == 1
@@ -10801,6 +10820,63 @@ void CMainFrame::OnPlaylistOpenFolder()
 	CPlaylistItem pli;
 	if (m_wndPlaylistBar.GetCur(pli) && pli.m_fi.Valid()) {
 		ShellExecuteW(nullptr, nullptr, L"explorer.exe", L"/select,\"" + pli.m_fi.GetPath() + L"\"", nullptr, SW_SHOWNORMAL);
+	}
+}
+
+void CMainFrame::OnMouseWheelSwitch()
+{
+	CAppSettings& s = AfxGetAppSettings();
+	s.bMouseWheelSecondSet = !s.bMouseWheelSecondSet;
+
+	auto GetCmdName = [&s](const UINT cmd) {
+		for (const auto& wc : s.wmcmds) {
+			if (cmd && wc.cmd == cmd) {
+				return ResStr(wc.dwname);
+			}
+		}
+		return CStringW(L"-");
+	};
+
+	CString msg;
+	msg.Format(ResStr(IDS_OSD_MOUSE_WHEEL),
+		GetCmdName(AssignedMouseToCmd(MOUSE_WHEEL_UP, 0)).GetString(),
+		GetCmdName(AssignedMouseToCmd(MOUSE_WHEEL_DOWN, 0)).GetString());
+	m_OSD.DisplayMessage(OSD_TOPLEFT, msg);
+}
+
+void CMainFrame::OnFileRecycle()
+{
+	const UINT id = GetPlayingItemId();
+	if (id == UINT_MAX || !CanShowDialog()) {
+		return;
+	}
+
+	const auto fns = m_wndPlaylistBar.GetItemFiles(id);
+	if (fns.empty() || !CPlayerPlaylistBar::ConfirmRecycle(this, fns)) {
+		return;
+	}
+
+	bool bOpenNext = false;
+
+	// the playback may have moved on while the question was shown
+	if (GetPlayingItemId() != id) {
+		m_wndPlaylistBar.RemoveItem(id);
+	}
+	else if (m_wndPlaylistBar.GetCount() == 1 && !AfxGetAppSettings().fDontUseSearchInFolder
+			&& (SearchInDir(true) > 1 || SearchInDir(false) > 1)) {
+		// a neighbouring file from the folder has been opened instead
+	}
+	else {
+		bOpenNext = m_wndPlaylistBar.RemoveItem(id);
+		CloseMedia(bOpenNext);
+	}
+
+	for (const auto& fn : fns) {
+		FileOperationDelete(fn, GetSafeHwnd());
+	}
+
+	if (bOpenNext) {
+		OpenCurPlaylistItem();
 	}
 }
 
@@ -17829,6 +17905,14 @@ BOOL CMainFrame::OpenCurPlaylistItem(REFERENCE_TIME rtStart/* = INVALID_TIME*/, 
 	std::unique_ptr<OpenMediaData> p(m_wndPlaylistBar.GetCurOMD(rtStart));
 	if (p) {
 		p->bAddRecent = bAddRecent;
+		p->playlistItemId = pli.m_id;
+
+		// continue where the playback of this playlist item was left
+		auto pFileData = dynamic_cast<OpenFileData*>(p.get());
+		if (pFileData && rtStart == INVALID_TIME && pli.m_position > 0 && GetPlayingItemId() != pli.m_id) {
+			pFileData->rtStart = pli.m_position;
+		}
+
 		OpenMedia(std::move(p));
 	}
 
@@ -17950,6 +18034,8 @@ void CMainFrame::CloseMedia(BOOL bNextIsOpened/* = FALSE*/)
 	}
 
 	DLog(L"CMainFrame::CloseMedia() : start");
+
+	StorePlaylistPosition();
 
 	if (m_pFilterPropSheet) {
 		m_pFilterPropSheet->EndDialog(0);
@@ -19116,17 +19202,20 @@ void CMainFrame::OnFileOpenDirectory()
 	CComPtr<IFileOpenDialog> openDlgPtr = dlg.GetIFileOpenDialog();
 	if (openDlgPtr != nullptr) {
 		CComPtr<IShellItem> psiFolder;
-		if (SUCCEEDED(afxGlobalData.ShellCreateItemFromParsingName(s.strLastOpenDir, nullptr, IID_PPV_ARGS(&psiFolder)))) {
-			openDlgPtr->SetFolder(psiFolder);
-		}
 
 		openDlgPtr->SetTitle(ResStr(IDS_MAINFRM_DIR_TITLE));
 		openDlgPtr->SetOptions(FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
-		if (FAILED(openDlgPtr->Show(m_hWnd))) {
+
+		HRESULT hr = S_OK;
+		{
+			// show the last opened folder selected in its parent folder
+			CFolderPreselect preselect(openDlgPtr, s.strLastOpenDir);
+			hr = openDlgPtr->Show(m_hWnd);
+		}
+		if (FAILED(hr)) {
 			return;
 		}
 
-		psiFolder.Release();
 		if (SUCCEEDED(openDlgPtr->GetResult(&psiFolder))) {
 			LPWSTR folderpath = nullptr;
 			if(SUCCEEDED(psiFolder->GetDisplayName(SIGDN_FILESYSPATH, &folderpath))) {
@@ -19141,6 +19230,7 @@ void CMainFrame::OnFileOpenDirectory()
 	if (!path.IsEmpty()) {
 		AddSlash(path);
 		s.strLastOpenDir = path;
+		AfxGetProfile().WriteString(IDS_R_SETTINGS, IDS_RS_LAST_OPEN_DIR, s.strLastOpenDir);
 
 		std::list<CString> sl;
 		sl.emplace_back(path);
@@ -21161,6 +21251,31 @@ void CMainFrame::OnUpdateRepeatForever(CCmdUI* pCmdUI)
 	if (pCmdUI->m_pMenu) {
 		pCmdUI->m_pMenu->CheckMenuItem(ID_REPEAT_FOREVER, MF_BYCOMMAND | (s.fLoopForever ? MF_CHECKED : MF_UNCHECKED));
 	}
+}
+
+UINT CMainFrame::GetPlayingItemId() const
+{
+	return (m_eMediaLoadState == MLS_LOADED && GetPlaybackMode() == PM_FILE && m_lastOMD) ? m_lastOMD->playlistItemId : UINT_MAX;
+}
+
+void CMainFrame::StorePlaylistPosition()
+{
+	const UINT id = GetPlayingItemId();
+	if (id == UINT_MAX || !m_pMS) {
+		return;
+	}
+
+	REFERENCE_TIME rtDur = 0;
+	REFERENCE_TIME rtNow = 0;
+	m_pMS->GetDuration(&rtDur);
+	m_pMS->GetCurrentPosition(&rtNow);
+
+	// short, just started and finished files start from the beginning
+	if (m_bGraphEventComplete || rtDur <= 30 * UNITS || rtNow < 5 * UNITS || rtNow > rtDur - 5 * UNITS) {
+		rtNow = 0;
+	}
+
+	m_wndPlaylistBar.SetItemPosition(id, rtNow);
 }
 
 void CMainFrame::SaveHistory()

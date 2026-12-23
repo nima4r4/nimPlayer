@@ -32,6 +32,7 @@ CPPageMouse::CPPageMouse()
 	, m_list(0)
 {
 	m_comands_M.Add(0);
+	m_comands_M.Add(ID_MOUSE_WHEEL_SWITCH);
 	m_comands_M.Add(ID_PLAY_PLAYPAUSE);
 	m_comands_M.Add(ID_VIEW_FULLSCREEN);
 	m_comands_M.Add(ID_VIEW_FULLSCREEN_2);
@@ -47,6 +48,7 @@ CPPageMouse::CPPageMouse()
 	m_comands_X.Add(ID_PLAY_SEEKBACKWARDMED);
 	m_comands_X.Add(ID_PLAY_SEEKFORWARDMED);
 	m_comands_X.Add(ID_FILE_CLOSEPLAYLIST);
+	m_comands_X.Add(ID_MOUSE_WHEEL_SWITCH);
 	m_comands_X.AddEllipsisEnd();
 
 	m_comands_W.Add(0);
@@ -103,6 +105,9 @@ void CPPageMouse::SyncList()
 	for (int j = COL_CMD; j < COL_COUNT; j++) {
 		for (int i = 0; i < ROW_COUNT; i++) {
 			MOUSE_COMMANDS* mouse_cmds = m_table_comands[i][j];
+			if (!mouse_cmds) {
+				continue;
+			}
 			WORD id = m_table_values[i][j];
 			m_list.SetItemText(i, j, GetCmdString(mouse_cmds, id));
 		}
@@ -181,6 +186,22 @@ BOOL CPPageMouse::OnInitDialog()
 	m_table_values[ROW_WHL_R][COL_CTRL]   = s.MouseWheelRight.ctrl;
 	m_table_values[ROW_WHL_R][COL_SHIFT]  = s.MouseWheelRight.shift;
 	m_table_values[ROW_WHL_R][COL_RBTN]   = s.MouseWheelRight.rbtn;
+	m_table_values[ROW_WHL_U2][COL_CMD]   = s.MouseWheelUp2.normal;
+	m_table_values[ROW_WHL_U2][COL_CTRL]  = s.MouseWheelUp2.ctrl;
+	m_table_values[ROW_WHL_U2][COL_SHIFT] = s.MouseWheelUp2.shift;
+	m_table_values[ROW_WHL_U2][COL_RBTN]  = s.MouseWheelUp2.rbtn;
+	m_table_values[ROW_WHL_D2][COL_CMD]   = s.MouseWheelDown2.normal;
+	m_table_values[ROW_WHL_D2][COL_CTRL]  = s.MouseWheelDown2.ctrl;
+	m_table_values[ROW_WHL_D2][COL_SHIFT] = s.MouseWheelDown2.shift;
+	m_table_values[ROW_WHL_D2][COL_RBTN]  = s.MouseWheelDown2.rbtn;
+	m_table_values[ROW_GST_L][COL_CMD]    = s.MouseGestureLeft.normal;
+	m_table_values[ROW_GST_L][COL_CTRL]   = s.MouseGestureLeft.ctrl;
+	m_table_values[ROW_GST_L][COL_SHIFT]  = s.MouseGestureLeft.shift;
+	m_table_values[ROW_GST_L][COL_RBTN]   = s.MouseGestureLeft.rbtn;
+	m_table_values[ROW_GST_R][COL_CMD]    = s.MouseGestureRight.normal;
+	m_table_values[ROW_GST_R][COL_CTRL]   = s.MouseGestureRight.ctrl;
+	m_table_values[ROW_GST_R][COL_SHIFT]  = s.MouseGestureRight.shift;
+	m_table_values[ROW_GST_R][COL_RBTN]   = s.MouseGestureRight.rbtn;
 
 	for (int i = ROW_BTN_M; i < ROW_COUNT; i++) {
 		for (int j = COL_CMD; j < COL_COUNT; j++) {
@@ -206,8 +227,12 @@ BOOL CPPageMouse::OnInitDialog()
 	m_list.InsertItem(ROW_BTN_X2, ResStr(IDS_MOUSE_CLICK_X2));
 	m_list.InsertItem(ROW_WHL_U,  ResStr(IDS_MOUSE_WHEEL_UP));
 	m_list.InsertItem(ROW_WHL_D,  ResStr(IDS_MOUSE_WHEEL_DOWN));
+	m_list.InsertItem(ROW_WHL_U2, ResStr(IDS_MOUSE_WHEEL_UP_2));
+	m_list.InsertItem(ROW_WHL_D2, ResStr(IDS_MOUSE_WHEEL_DOWN_2));
 	m_list.InsertItem(ROW_WHL_L,  ResStr(IDS_MOUSE_WHEEL_LEFT));
 	m_list.InsertItem(ROW_WHL_R,  ResStr(IDS_MOUSE_WHEEL_RIGHT));
+	m_list.InsertItem(ROW_GST_L,  ResStr(IDS_MOUSE_GESTURE_LEFT));
+	m_list.InsertItem(ROW_GST_R,  ResStr(IDS_MOUSE_GESTURE_RIGHT));
 
 	for (int nCol = COL_ACTION; nCol < COL_COUNT; nCol++) {
 		m_list.SetColumnWidth(nCol, LVSCW_AUTOSIZE_USEHEADER);
@@ -270,6 +295,22 @@ BOOL CPPageMouse::OnApply()
 	s.MouseWheelRight.ctrl    = m_table_values[ROW_WHL_R][COL_CTRL];
 	s.MouseWheelRight.shift   = m_table_values[ROW_WHL_R][COL_SHIFT];
 	s.MouseWheelRight.rbtn    = m_table_values[ROW_WHL_R][COL_RBTN];
+	s.MouseWheelUp2.normal    = m_table_values[ROW_WHL_U2][COL_CMD];
+	s.MouseWheelUp2.ctrl      = m_table_values[ROW_WHL_U2][COL_CTRL];
+	s.MouseWheelUp2.shift     = m_table_values[ROW_WHL_U2][COL_SHIFT];
+	s.MouseWheelUp2.rbtn      = m_table_values[ROW_WHL_U2][COL_RBTN];
+	s.MouseWheelDown2.normal  = m_table_values[ROW_WHL_D2][COL_CMD];
+	s.MouseWheelDown2.ctrl    = m_table_values[ROW_WHL_D2][COL_CTRL];
+	s.MouseWheelDown2.shift   = m_table_values[ROW_WHL_D2][COL_SHIFT];
+	s.MouseWheelDown2.rbtn    = m_table_values[ROW_WHL_D2][COL_RBTN];
+	s.MouseGestureLeft.normal = m_table_values[ROW_GST_L][COL_CMD];
+	s.MouseGestureLeft.ctrl   = m_table_values[ROW_GST_L][COL_CTRL];
+	s.MouseGestureLeft.shift  = m_table_values[ROW_GST_L][COL_SHIFT];
+	s.MouseGestureLeft.rbtn   = m_table_values[ROW_GST_L][COL_RBTN];
+	s.MouseGestureRight.normal = m_table_values[ROW_GST_R][COL_CMD];
+	s.MouseGestureRight.ctrl  = m_table_values[ROW_GST_R][COL_CTRL];
+	s.MouseGestureRight.shift = m_table_values[ROW_GST_R][COL_SHIFT];
+	s.MouseGestureRight.rbtn  = m_table_values[ROW_GST_R][COL_RBTN];
 
 	return __super::OnApply();
 }
@@ -410,7 +451,7 @@ void CPPageMouse::OnBnClickedReset()
 	m_cmbMouseLongPressLeftSpeedRate.EnableWindow(TRUE);
 	m_cmbMouseLongPressLeftSpeedDelay.EnableWindow(TRUE);
 
-	m_table_values[ROW_BTN_M][COL_CMD]    = 0;
+	m_table_values[ROW_BTN_M][COL_CMD]    = ID_MOUSE_WHEEL_SWITCH;
 	m_table_values[ROW_BTN_M][COL_CTRL]   = 0;
 	m_table_values[ROW_BTN_M][COL_SHIFT]  = 0;
 	m_table_values[ROW_BTN_M][COL_RBTN]   = 0;
@@ -438,6 +479,22 @@ void CPPageMouse::OnBnClickedReset()
 	m_table_values[ROW_WHL_R][COL_CTRL]   = 0;
 	m_table_values[ROW_WHL_R][COL_SHIFT]  = 0;
 	m_table_values[ROW_WHL_R][COL_RBTN]   = 0;
+	m_table_values[ROW_WHL_U2][COL_CMD]   = ID_PLAY_SEEKFORWARDMED;
+	m_table_values[ROW_WHL_U2][COL_CTRL]  = 0;
+	m_table_values[ROW_WHL_U2][COL_SHIFT] = 0;
+	m_table_values[ROW_WHL_U2][COL_RBTN]  = 0;
+	m_table_values[ROW_WHL_D2][COL_CMD]   = ID_PLAY_SEEKBACKWARDMED;
+	m_table_values[ROW_WHL_D2][COL_CTRL]  = 0;
+	m_table_values[ROW_WHL_D2][COL_SHIFT] = 0;
+	m_table_values[ROW_WHL_D2][COL_RBTN]  = 0;
+	m_table_values[ROW_GST_L][COL_CMD]    = ID_NAVIGATE_SKIPBACKFILE;
+	m_table_values[ROW_GST_L][COL_CTRL]   = 0;
+	m_table_values[ROW_GST_L][COL_SHIFT]  = 0;
+	m_table_values[ROW_GST_L][COL_RBTN]   = 0;
+	m_table_values[ROW_GST_R][COL_CMD]    = ID_NAVIGATE_SKIPFORWARDFILE;
+	m_table_values[ROW_GST_R][COL_CTRL]   = 0;
+	m_table_values[ROW_GST_R][COL_SHIFT]  = 0;
+	m_table_values[ROW_GST_R][COL_RBTN]   = 0;
 
 	SyncList();
 	OnLongPressLeftSpeedChange();

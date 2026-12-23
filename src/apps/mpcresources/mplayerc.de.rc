@@ -2971,6 +2971,13 @@ BEGIN
     IDS_AG_WINDOW_TO_PRIMARYSCREEN "Fenster auf den Hauptbildschirm verschieben"
     IDS_EXTERNAL            "extern"
     IDS_SUB_SAVE_EXTERNAL_STYLE_FILE "Benutzerdefinierten Stil speichern"
+    IDS_AG_MOUSE_WHEEL_SWITCH "Mausrad: zwischen den beiden Belegungen umschalten"
+    IDS_AG_FILE_RECYCLE "Aktuelle Datei in den Papierkorb verschieben"
+    IDS_OSD_MOUSE_WHEEL "Mausrad: %s / %s"
+    IDS_MOUSE_WHEEL_UP_2 "Mausrad nach oben (2. Belegung)"
+    IDS_MOUSE_WHEEL_DOWN_2 "Mausrad nach unten (2. Belegung)"
+    IDS_MOUSE_GESTURE_LEFT "Rechte Taste halten, nach links ziehen"
+    IDS_MOUSE_GESTURE_RIGHT "Rechte Taste halten, nach rechts ziehen"
 END
 
 STRINGTABLE

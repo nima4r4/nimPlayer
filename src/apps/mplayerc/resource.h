@@ -373,6 +373,8 @@
 #define ID_ADDTOPLAYLISTROMCLIPBOARD    1210
 #define ID_MOVEWINDOWBYVIDEO_ONOFF      1211
 #define ID_PLAYLIST_OPENFOLDER          1212
+#define ID_MOUSE_WHEEL_SWITCH           1213
+#define ID_FILE_RECYCLE                 1214
 //
 #define ID_SUBMENU_OPENDISC             1900
 #define ID_SUBMENU_RECENTFILES          1901
@@ -1817,12 +1819,19 @@
 #define IDS_AG_WINDOW_TO_PRIMARYSCREEN  44102
 #define IDS_EXTERNAL                    44103
 #define IDS_SUB_SAVE_EXTERNAL_STYLE_FILE 44104
+#define IDS_AG_MOUSE_WHEEL_SWITCH       44105
+#define IDS_AG_FILE_RECYCLE             44106
+#define IDS_OSD_MOUSE_WHEEL             44107
+#define IDS_MOUSE_WHEEL_UP_2            44108
+#define IDS_MOUSE_WHEEL_DOWN_2          44109
+#define IDS_MOUSE_GESTURE_LEFT          44110
+#define IDS_MOUSE_GESTURE_RIGHT         44111
 
 // Next default values for new objects
 //
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        44105
+#define _APS_NEXT_RESOURCE_VALUE        44112
 #define _APS_NEXT_COMMAND_VALUE         1204
 #define _APS_NEXT_CONTROL_VALUE         22054
 #define _APS_NEXT_SYMED_VALUE           24044
