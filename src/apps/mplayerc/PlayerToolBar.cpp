@@ -168,6 +168,12 @@ void CPlayerToolBar::SwitchTheme()
 			SetButtonStyle(i, styles[i] | TBBS_DISABLED);
 		}
 
+		// The audio language button is replaced by the playlist button.
+		UINT nID, nStyle;
+		int iImage;
+		GetButtonInfo(8, nID, nStyle, iImage);
+		SetButtonInfo(8, ID_VIEW_PLAYLIST, TBBS_CHECKBOX, iImage);
+
 		m_nUseDarkTheme = (int)s.bUseDarkTheme;
 	}
 
@@ -669,16 +675,10 @@ BEGIN_MESSAGE_MAP(CPlayerToolBar, CToolBar)
 	ON_NOTIFY_EX_RANGE(TTN_NEEDTEXTW, 0, 0xFFFF, OnToolTipNotify)
 	ON_WM_MOUSEMOVE()
 
-	ON_UPDATE_COMMAND_UI(ID_NAVIGATE_AUDIO, OnUpdateAudio)
 	ON_UPDATE_COMMAND_UI(ID_NAVIGATE_SUBTITLES, OnUpdateSubtitle)
 END_MESSAGE_MAP()
 
 // CPlayerToolBar message handlers
-
-void CPlayerToolBar::OnUpdateAudio(CCmdUI* pCmdUI)
-{
-	pCmdUI->Enable(m_bAudioEnable);
-}
 
 void CPlayerToolBar::OnUpdateSubtitle(CCmdUI* pCmdUI)
 {
@@ -739,6 +739,13 @@ void CPlayerToolBar::OnCustomDraw(NMHDR *pNMHDR, LRESULT *pResult)
 				CDC dc;
 				dc.Attach(pTBCD->nmcd.hdc);
 				DrawButtonFace(dc, pTBCD->nmcd.rc, pTBCD->nmcd.uItemState);
+				if (pTBCD->nmcd.dwItemSpec == ID_VIEW_PLAYLIST && (pTBCD->nmcd.uItemState & CDIS_CHECKED)) {
+					// the playlist is switched on
+					CRect r(pTBCD->nmcd.rc);
+					r.DeflateRect(r.Width() / 4, 0);
+					r.top = r.bottom - std::max(2, r.Height() / 14);
+					dc.FillSolidRect(r, s.clrAccent);
+				}
 				dc.Detach();
 			}
 
@@ -948,7 +955,7 @@ void CPlayerToolBar::OnMouseMove(UINT nFlags, CPoint point)
 
 	if (i == -1 || (GetButtonStyle(i) & (TBBS_SEPARATOR | TBBS_DISABLED))) {
 	} else {
-		if (i > 10 || i < 2 || i == 6 || (i < 10 && (m_pMainFrame->IsSomethingLoaded() || m_pMainFrame->IsD3DFullScreenMode()))) {
+		if (i > 10 || i < 2 || i == 6 || i == 8 || (i < 10 && (m_pMainFrame->IsSomethingLoaded() || m_pMainFrame->IsD3DFullScreenMode()))) {
 			::SetCursor(AfxGetApp()->LoadStandardCursor(IDC_HAND));
 		}
 	}
@@ -1090,8 +1097,8 @@ BOOL CPlayerToolBar::OnToolTipNotify(UINT id, NMHDR* pNMHDR, LRESULT* pResult)
 	case ID_NAVIGATE_SUBTITLES:
 		s_strTipText = ResStr(IDS_AG_SUBTITLELANG) + L" | " + ResStr(IDS_AG_OPTIONS);
 		break;
-	case ID_NAVIGATE_AUDIO:
-		s_strTipText = ResStr(IDS_AG_AUDIOLANG) + L" | " + ResStr(IDS_AG_OPTIONS);
+	case ID_VIEW_PLAYLIST:
+		s_strTipText = ResStr(IDS_FULLSCREENBAR_PLAYLIST);
 		break;
 	case ID_GPU:
 		s_strTipText = DXVAState::GetDescription();
@@ -1120,8 +1127,6 @@ void CPlayerToolBar::OnRButtonDown(UINT nFlags, CPoint point)
 		m_pMainFrame->OnMenuNavJumpTo();
 	} else if (Idx == 6) {
 		m_pMainFrame->OnMenuRecentFiles();
-	} else if (Idx == 8) {
-		m_pMainFrame->OnMenuNavAudioOptions();
 	} else if (Idx == 9) {
 		m_pMainFrame->OnMenuNavSubtitleOptions();
 	}

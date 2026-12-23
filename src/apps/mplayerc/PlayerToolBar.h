@@ -127,7 +127,6 @@ protected:
 	afx_msg BOOL OnToolTipNotify(UINT id, NMHDR* pNMHDR, LRESULT* pResult);
 	afx_msg void OnMouseMove(UINT nFlags, CPoint point);
 
-	afx_msg void OnUpdateAudio(CCmdUI* pCmdUI);
 	afx_msg void OnUpdateSubtitle(CCmdUI* pCmdUI);
 
 	virtual INT_PTR OnToolHitTest(CPoint point, TOOLINFO* pTI) const override;

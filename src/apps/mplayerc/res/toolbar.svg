@@ -7,8 +7,8 @@
 <path fill="#E6E9EB" d="M631,32 v56 l45,-28 z M680,32 h9 v56 h-9 z"/>
 <path fill="#E6E9EB" d="M752,32 h10 v56 h-10 z M774,32 v56 l45,-28 z"/>
 <path fill="#E6E9EB" d="M870,68 l30,-38 l30,38 z M870,77 h60 v12 h-60 z"/>
-<path fill="none" stroke="#E6E9EB" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" d="M1122,82 v-44 l40,-8 v44"/>
-<path fill="#E6E9EB" d="M1097,82 a12.5,11 0 1,0 25,0 a12.5,11 0 1,0 -25,0 z M1137,74 a12.5,11 0 1,0 25,0 a12.5,11 0 1,0 -25,0 z"/>
+<path fill="none" stroke="#E6E9EB" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" d="M1104,38 h70 M1104,60 h36 M1104,82 h36"/>
+<path fill="#E6E9EB" d="M1152,54 v38 l28,-19 z"/>
 <path fill="none" stroke="#E6E9EB" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" d="M1227,34 h66 v52 h-66 z M1240,72 h22 M1275,72 h5 M1240,57 h8 M1261,57 h19"/>
 <path fill="#E6E9EB" d="M1500,25 v70 l-22.5,-22.5 h-17.5 v-25 h17.5 z"/>
 <path fill="none" stroke="#E6E9EB" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" d="M1514,46 a22,22 0 0,1 0,28 M1526,34 a40,40 0 0,1 0,52"/>
