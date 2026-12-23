@@ -58,7 +58,7 @@ jobs:
       # Start the player with a test video, so that changes to the interface can be checked.
       - name: Take screenshots
         continue-on-error: true
-        timeout-minutes: 8
+        timeout-minutes: 12
         shell: pwsh
         run: |
           choco install ffmpeg -y --no-progress | Select-Object -Last 3
