@@ -54,3 +54,35 @@ jobs:
           path: _bin/Packages/**/MPC-BE*.x64.7z
           if-no-files-found: error
           compression-level: 0
+
+      # Start the player with a test video, so that changes to the interface can be checked.
+      - name: Take screenshots
+        continue-on-error: true
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          choco install ffmpeg -y --no-progress | Select-Object -Last 3
+          $env:Path += ';C:\ProgramData\chocolatey\bin'
+          New-Item -ItemType Directory -Force shots | Out-Null
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc2=size=1280x720:rate=25 -f lavfi -i sine=frequency=440 -t 120 -c:v mpeg4 -q:v 5 -c:a pcm_s16le shots\test.avi
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Save-Screen($name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0, 0, 0, 0, $bmp.Size)
+            $bmp.Save("$PWD\shots\$name.png")
+          }
+          $exe = Get-ChildItem _bin -Recurse -Filter mpc-be64.exe | Select-Object -First 1
+          $p = Start-Process $exe.FullName -PassThru
+          Start-Sleep 10; Save-Screen 'leer'
+          Start-Process $exe.FullName -ArgumentList "`"$PWD\shots\test.avi`"", '/play'
+          Start-Sleep 12; Save-Screen 'wiedergabe'
+          Stop-Process -Name mpc-be64 -Force -ErrorAction SilentlyContinue
+          Remove-Item shots\test.avi
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: "Screenshots"
+          path: shots/*.png
