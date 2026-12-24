@@ -2991,7 +2991,7 @@ void CPlayerPlaylistBar::SetSelIdx(int i, bool bUpdatePos/* = false*/)
 	POSITION pos = bUpdatePos ? FindByOrder(i) : curPlayList.FindIndex(i);
 	curPlayList.SetPos(pos);
 	if (bUpdatePos) {
-		EnsureVisible(pos, false);
+		ShowFollowing(pos);
 	}
 }
 
@@ -3069,7 +3069,7 @@ bool CPlayerPlaylistBar::SetPrev()
 		break;
 	}
 	curPlayList.SetPos(pos);
-	EnsureVisible(pos);
+	ShowFollowing(pos);
 
 	return (pos != org);
 }
@@ -3092,7 +3092,12 @@ void CPlayerPlaylistBar::SetFirstSelected()
 		}
 	}
 	curPlayList.SetPos(pos);
-	EnsureVisible(pos);
+	const int index = pos ? FindItem(pos) : -1;
+	if (index >= 0 && index < m_list.GetTopIndex() + m_list.GetCountPerPage() - 2) {
+		EnsureVisible(pos); // do not move the list under the mouse
+	} else {
+		ShowFollowing(pos);
+	}
 }
 
 void CPlayerPlaylistBar::SetFirst()
@@ -3106,7 +3111,7 @@ void CPlayerPlaylistBar::SetFirst()
 		break;
 	}
 	curPlayList.SetPos(pos);
-	EnsureVisible(pos);
+	ShowFollowing(pos);
 }
 
 void CPlayerPlaylistBar::SetLast()
@@ -3120,7 +3125,7 @@ void CPlayerPlaylistBar::SetLast()
 		break;
 	}
 	curPlayList.SetPos(pos);
-	EnsureVisible(pos);
+	ShowFollowing(pos);
 }
 
 void CPlayerPlaylistBar::SetCurValid(const bool bValid)
