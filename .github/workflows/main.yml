@@ -408,6 +408,19 @@ jobs:
             Show-State "round $round"
           }
           Save-Screen 'dauertest'; Write-Picture 'dauertest'
+          # the current file must be at the top of the playlist after a change to the next one and after deleting
+          New-Item -ItemType Directory -Force filme\Liste | Out-Null
+          ffmpeg -hide_banner -loglevel error -y -i shots\test.avi -t 20 -c copy filme\Liste\Nummer-1.avi
+          foreach ($i in 2..40) { Copy-Item filme\Liste\Nummer-1.avi "filme\Liste\Nummer-$i.avi" }
+          Start-Process $exe.FullName -ArgumentList "`"$PWD\filme\Liste`"", '/play'; Start-Sleep 5
+          [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]824, [IntPtr]0) | Out-Null; Start-Sleep 1
+          foreach ($i in 1..11) { [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]920, [IntPtr]0) | Out-Null; Start-Sleep -Milliseconds 900 }
+          Save-Screen 'liste-weiter'; Write-Picture 'liste-weiter'
+          [Native.Win]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
+          [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]1214, [IntPtr]0) | Out-Null; Start-Sleep 1
+          [System.Windows.Forms.SendKeys]::SendWait('y'); Start-Sleep 3
+          Save-Screen 'liste-geloescht'; Write-Picture 'liste-geloescht'
+          Write-Output "playlist: files left $((Get-ChildItem filme\Liste).Count) of 40"
           # the large folder
           $time = Get-Date
           $q = Start-Process $exe.FullName -ArgumentList "`"$PWD\filme`"", '/play' -PassThru
