@@ -3570,18 +3570,22 @@ void CPlayerPlaylistBar::DrawGroupHeader(CDC& dc, const CRect& rcItem, const int
 
 	const bool bSelected  = !!m_list.GetItemState(nItem, LVIS_SELECTED);
 	const bool bCollapsed = m_collapsedGroups.count(index) > 0;
-	const COLORREF text   = s.bUseDarkTheme ? s.clrAccent : ::GetSysColor(COLOR_HOTLIGHT);
-	COLORREF back         = s.bUseDarkTheme ? m_crBackground : ::GetSysColor(COLOR_WINDOW);
-	const COLORREF white  = s.bUseDarkTheme ? RGB(255, 255, 255) : ::GetSysColor(COLOR_WINDOWTEXT);
-	if (bSelected) {
-		back = BlendColor(back, text, 14);
-	}
+	// each group has its own color, neighbours differ clearly
+	static const COLORREF colors[] = {
+		RGB(255, 155, 61), RGB(255, 111, 156), RGB(176, 131, 255), RGB(79, 180, 255),
+		RGB(53, 219, 160), RGB(240, 208, 70), RGB(255, 125, 105), RGB(70, 214, 224),
+	};
+	const COLORREF color  = colors[index % std::size(colors)];
+	const COLORREF base   = s.bUseDarkTheme ? m_crBackground : ::GetSysColor(COLOR_WINDOW);
+	const COLORREF text   = s.bUseDarkTheme ? color : BlendColor(color, RGB(0, 0, 0), 50);
+	const COLORREF back   = BlendColor(base, color, bSelected ? 40 : 27);
 
 	const int saved = dc.SaveDC();
 	dc.IntersectClipRect(rcItem);
 	dc.SetBkMode(TRANSPARENT);
 	dc.FillSolidRect(rcItem, back);
-	dc.FillSolidRect(rcItem.left, rcItem.bottom - 1, rcItem.Width(), 1, BlendColor(back, text, 40));
+	dc.FillSolidRect(rcItem.left, rcItem.bottom - 1, rcItem.Width(), 1, base); // a gap between collapsed groups
+	dc.FillSolidRect(rcItem.left, rcItem.top, std::max(m_pMainFrame->ScaleX(4), 2), rcItem.Height() - 1, color);
 
 	// arrow
 	const int size = std::max(m_pMainFrame->ScaleY(4), 3);
@@ -3614,7 +3618,7 @@ void CPlayerPlaylistBar::DrawGroupHeader(CDC& dc, const CRect& rcItem, const int
 	if (rcName.left + dc.GetTextExtent(name).cx + padding <= rcInfo.left) {
 		rcName.right = rcInfo.left - padding;
 		dc.SelectObject(&m_font);
-		dc.SetTextColor(BlendColor(white, back, 45));
+		dc.SetTextColor(BlendColor(text, back, 15));
 		dc.DrawTextW(info, &rcInfo, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 		dc.SelectObject(&m_titleFont);
 	}
