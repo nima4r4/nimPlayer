@@ -1035,9 +1035,9 @@ BOOL CMPlayerCApp::InitInstance()
 			const HWND hWnd = ::FindWindowW(MPC_WND_CLASS_NAMEW, nullptr);
 			if (hWnd) {
 				DWORD_PTR dwResult;
-				if (!::SendMessageTimeoutW(hWnd, WM_NULL, 0, 0, SMTO_NORMAL, 5000, &dwResult) && ::IsWindow(hWnd)) {
+				if ((::IsHungAppWindow(hWnd) || !::SendMessageTimeoutW(hWnd, WM_NULL, 0, 0, SMTO_NORMAL, 5000, &dwResult)) && ::IsWindow(hWnd)) {
 					// the running player hangs, it would swallow each new start
-					if (MessageBoxW(nullptr, ResStr(IDS_NOT_RESPONDING), L"MPC-BE", MB_ICONQUESTION | MB_YESNO | MB_SETFOREGROUND) != IDYES) {
+					if (MessageBoxW(nullptr, ResStr(IDS_NOT_RESPONDING), L"MPC-BE", MB_ICONQUESTION | MB_YESNO | MB_SETFOREGROUND | MB_TOPMOST) != IDYES) {
 						m_mutexOneInstance.Close();
 						return FALSE;
 					}

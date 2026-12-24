@@ -135,7 +135,7 @@ jobs:
       # Start the player with a test video, so that changes to the interface can be checked.
       - name: Take screenshots
         continue-on-error: true
-        timeout-minutes: 28
+        timeout-minutes: 32
         shell: pwsh
         run: |
           choco install ffmpeg -y --no-progress | Select-Object -Last 3
@@ -413,7 +413,6 @@ jobs:
           ffmpeg -hide_banner -loglevel error -y -i shots\test.avi -t 20 -c copy filme\Liste\Nummer-1.avi
           foreach ($i in 2..40) { Copy-Item filme\Liste\Nummer-1.avi "filme\Liste\Nummer-$i.avi" }
           Start-Process $exe.FullName -ArgumentList "`"$PWD\filme\Liste`"", '/play'; Start-Sleep 5
-          [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]824, [IntPtr]0) | Out-Null; Start-Sleep 1
           foreach ($i in 1..11) { [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]920, [IntPtr]0) | Out-Null; Start-Sleep -Milliseconds 900 }
           Show-State 'next file'
           # the next file while the last one is still loading
@@ -438,7 +437,11 @@ jobs:
           function Find-List($parent) {
             $child = [IntPtr]0
             while (($child = [Native.Win]::FindWindowEx($parent, $child, [NullString]::Value, [NullString]::Value)) -ne [IntPtr]0) {
-              if ([Native.Win]::FindWindowEx($child, [IntPtr]0, 'SysListView32', [NullString]::Value) -ne [IntPtr]0) { return [Native.Win]::FindWindowEx($child, [IntPtr]0, 'SysListView32', [NullString]::Value) }
+              $view = [IntPtr]0
+              while (($view = [Native.Win]::FindWindowEx($child, $view, 'SysListView32', [NullString]::Value)) -ne [IntPtr]0) {
+                $size = [int[]]::new(4); [Native.Win]::GetWindowRect($view, $size) | Out-Null
+                if ($size[2] - $size[0] -gt 100 -and $size[3] - $size[1] -gt 60) { return $view }
+              }
               $found = Find-List $child
               if ($found) { return $found }
             }
@@ -449,6 +452,7 @@ jobs:
             Set-ItemProperty 'HKCU:\Software\MPC-BE\Playlist' PlaylistGroup $mode -Type DWord
             $p = Start-Process $exe.FullName -ArgumentList "`"$PWD\filme\Groessen\Video 2.avi`"", '/play' -PassThru
             Start-Sleep 6; $p.Refresh()
+            [Native.Win]::MoveWindow($p.MainWindowHandle, 60, 20, 900, 660, $true) | Out-Null
             Start-Process $exe.FullName -ArgumentList "`"$PWD\filme\Groessen`"", '/add'; Start-Sleep 5
             Save-Screen "gruppen-$mode"; Write-Picture "gruppen-$mode"
             $list = Find-List $p.MainWindowHandle
@@ -462,6 +466,33 @@ jobs:
             }
             Show-State "groups $mode"
           }
+          # which part keeps handles after each change of the file
+          ffmpeg -hide_banner -loglevel error -y -i filme\Liste\Nummer-1.avi -an -c copy filme\Bild.avi
+          ffmpeg -hide_banner -loglevel error -y -i filme\Liste\Nummer-1.avi -vn filme\Ton.wav
+          New-Item -ItemType Directory -Force filme\M1, filme\M2, filme\M3, original | Out-Null
+          foreach ($i in 1..30) { Copy-Item filme\Liste\Nummer-1.avi "filme\M1\$i.avi"; Copy-Item filme\Bild.avi "filme\M2\$i.avi"; Copy-Item filme\Ton.wav "filme\M3\$i.wav" }
+          $original = $null
+          try {
+            $assets = (Invoke-RestMethod https://api.github.com/repos/Aleksoid1978/MPC-BE/releases/latest).assets
+            $asset = $assets | Where-Object { $_.name -match 'x64' -and $_.name -match '\.(7z|zip)$' -and $_.name -notmatch 'installer|pdb' } | Select-Object -First 1
+            Invoke-WebRequest $asset.browser_download_url -OutFile original\original.7z
+            7z x original\original.7z -ooriginal -y | Out-Null
+            $original = Get-ChildItem original -Recurse -Filter mpc-be64.exe | Select-Object -First 1
+            Write-Output "handles: original $($asset.name) $($original.FullName)"
+          } catch { Write-Output "handles: no original, $_" }
+          foreach ($test in @(@('both', $exe, 'M1'), @('video', $exe, 'M2'), @('audio', $exe, 'M3'), @('original', $original, 'M1'))) {
+            if (-not $test[1]) { continue }
+            Stop-Process -Name mpc-be64 -Force -ErrorAction SilentlyContinue; Start-Sleep 1
+            $p = Start-Process $test[1].FullName -ArgumentList "`"$PWD\filme\$($test[2])`"", '/play' -PassThru
+            Start-Sleep 7
+            foreach ($n in 0, 10, 20) {
+              if ($n) { foreach ($i in 1..10) { [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]920, [IntPtr]0) | Out-Null; Start-Sleep -Milliseconds 700 } }
+              Show-State "handles $($test[0]) $n"
+            }
+          }
+          Stop-Process -Name mpc-be64 -Force -ErrorAction SilentlyContinue; Start-Sleep 1
+          $p = Start-Process $exe.FullName -ArgumentList "`"$PWD\filme\Test.avi`"", '/play' -PassThru
+          Start-Sleep 7; $p.Refresh()
           # the large folder
           $time = Get-Date
           $q = Start-Process $exe.FullName -ArgumentList "`"$PWD\filme`"", '/play' -PassThru
