@@ -262,20 +262,39 @@ void CPlayerTileBar::UpdateLayout(CDC& dc)
 	const int tileWidth = std::min(available * 10 / (TILE_COUNT * 10 + 6), Scale(170));
 	const int playWidth = std::min(available - tileWidth * (TILE_COUNT - 1), tileWidth * 16 / 10);
 
-	// all tiles have a text or none
-	m_bLabels = true;
+	int widths[TILE_COUNT];
+	int textWidths[TILE_COUNT];
+	int textTotal = 0;
+	bool bFits = true;
 	for (int i = 0; i < TILE_COUNT; i++) {
-		if (GetTextWidth(dc, m_labels[i], m_fontLabel) > (i == PART_PLAY ? playWidth : tileWidth) - Scale(4)) {
-			m_bLabels = false;
+		widths[i] = i == PART_PLAY ? playWidth : tileWidth;
+		textWidths[i] = GetTextWidth(dc, m_labels[i], m_fontLabel);
+		if (i == PART_PLAY) {
+			// the tiles must not move when the playback is paused
+			textWidths[i] = std::max(GetTextWidth(dc, ResStr(IDS_AG_PLAY), m_fontLabel), GetTextWidth(dc, ResStr(IDS_AG_PAUSE), m_fontLabel));
+		}
+		textTotal += textWidths[i];
+		bFits = bFits && textWidths[i] <= widths[i] - Scale(6);
+	}
+
+	// All tiles have a text or none. In a small window the width of the tiles depends on the texts.
+	const int padding = (available - textTotal) / (TILE_COUNT + 1);
+	m_bLabels = bFits || padding >= Scale(6);
+	if (!bFits && m_bLabels) {
+		for (int i = 0; i < TILE_COUNT; i++) {
+			widths[i] = textWidths[i] + (i == PART_PLAY ? padding * 2 : padding);
 		}
 	}
 
 	const int iconSize = Scale(m_bLabels ? 15 : 22);
 	const int iconTop  = m_bLabels ? top + Scale(3) : middle - iconSize / 2;
 
-	int x = left + (available - tileWidth * (TILE_COUNT - 1) - playWidth) / 2;
+	int x = left;
+	if (bFits) {
+		x += (available - tileWidth * (TILE_COUNT - 1) - playWidth) / 2;
+	}
 	for (int i = 0; i < TILE_COUNT; i++) {
-		const int width = i == PART_PLAY ? playWidth : tileWidth;
+		const int width = widths[i];
 		m_rects[i].SetRect(x, top, x + width, bottom);
 
 		const int iconLeft = x + (width - iconSize) / 2;
@@ -465,6 +484,9 @@ void CPlayerTileBar::OnPaint()
 	const state_t state = GetState();
 	if (state != m_state || !m_bitmap.GetSafeHandle()) {
 		m_state = state;
+		if (rc != CRect(paintDC.m_ps.rcPaint)) {
+			Invalidate(FALSE); // only a part of the bar is painted now
+		}
 		UpdateImage();
 	}
 

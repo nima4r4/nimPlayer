@@ -180,14 +180,14 @@ jobs:
           Save-Screen 'klick-weiter'; Write-Picture 'klick-weiter'
 
           # theme presets
-          foreach ($theme in 1..8) {
+          foreach ($theme in 1..6 + 9, 7, 8) {
             [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr](1230 + $theme), [IntPtr]0) | Out-Null
             Start-Sleep 2; Save-Screen "thema-$theme"; Write-Picture "thema-$theme"
           }
 
           # the tiles of the last two themes: click "Play/Pause", set the volume, open the playlist
-          $toolbar = [Native.Win]::FindWindowEx($p.MainWindowHandle, [IntPtr]0, 'ToolbarWindow32', $null)
-          $tiles = [Native.Win]::FindWindowEx($toolbar, [IntPtr]0, $null, 'TileBar')
+          $toolbar = [Native.Win]::FindWindowEx($p.MainWindowHandle, [IntPtr]0, 'ToolbarWindow32', [NullString]::Value)
+          $tiles = [Native.Win]::FindWindowEx($toolbar, [IntPtr]0, [NullString]::Value, 'TileBar')
           $r = [int[]]::new(4)
           [Native.Win]::GetWindowRect($tiles, $r) | Out-Null
           Write-Output "tile bar: $tiles $r"

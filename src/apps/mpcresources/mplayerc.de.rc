@@ -3013,6 +3013,7 @@ BEGIN
     IDS_THEME_CUSTOM "Eigene Farben"
     IDS_THEME_HEARTBEAT "Herzschlag"
     IDS_THEME_HEARTBEAT_COLORFUL "Herzschlag bunt"
+    IDS_THEME_HEARTBEAT_TURQUOISE "Herzschlag türkis"
     IDS_TILE_PREVIOUS "Zurück"
     IDS_TILE_NEXT "Weiter"
     IDS_TILE_FOLDER "Ordner"

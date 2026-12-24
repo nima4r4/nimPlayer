@@ -3026,6 +3026,7 @@ BEGIN
     IDS_THEME_CUSTOM "Custom"
     IDS_THEME_HEARTBEAT "Heartbeat"
     IDS_THEME_HEARTBEAT_COLORFUL "Heartbeat colorful"
+    IDS_THEME_HEARTBEAT_TURQUOISE "Heartbeat turquoise"
     IDS_TILE_PREVIOUS "Previous"
     IDS_TILE_NEXT "Next"
     IDS_TILE_FOLDER "Folder"

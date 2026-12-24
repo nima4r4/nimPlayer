@@ -364,6 +364,7 @@ void CPlayerSeekBar::PaintHeartbeat(CDC& paintDC)
 	};
 	if (state != m_heartbeatState) {
 		m_heartbeatState = state;
+		Invalidate(FALSE); // maybe only a part of the bar is painted now
 		m_heartbeatBitmap.DeleteObject();
 
 		CStringA svg = MakeHeartbeatSvg(r.Size(), scale, bar);
