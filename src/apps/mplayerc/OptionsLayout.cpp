@@ -147,6 +147,24 @@ void COptionsLayout::FindCuts()
 				break;
 			}
 		}
+		// A label stays together with the control below it.
+		for (const auto& item : m_items) {
+			if (item.kind != KIND_WIDE || item.rect.bottom > y || item.rect.top <= rc.top || (item.rect.left < rc.right && item.rect.right > rc.left)) {
+				continue;
+			}
+			wchar_t cls[64] = {};
+			::GetClassNameW(item.hWnd, cls, std::size(cls));
+			const bool bLast = std::none_of(m_items.cbegin(), m_items.cend(), [&](const item_t& other) {
+				return other.kind != KIND_ELASTIC && other.kind != KIND_FRAME && other.rect.top >= item.rect.bottom && other.rect.bottom <= y;
+			});
+			const bool bFree = std::none_of(m_items.cbegin(), m_items.cend(), [&](const item_t& other) {
+				return other.kind != KIND_ELASTIC && other.kind != KIND_FRAME && item.rect.top > other.rect.top && item.rect.top < other.rect.bottom;
+			});
+			if (_wcsicmp(cls, WC_STATICW) == 0 && bLast && bFree) {
+				y = item.rect.top;
+				break;
+			}
+		}
 		m_cuts.push_back({ y, std::max((int)rc.Height(), 1) });
 	}
 }

@@ -1448,6 +1448,7 @@ namespace DarkTheme
 		bool IsOwnerColorButton(HWND hCtrl) {
 			switch (::GetDlgCtrlID(hCtrl)) {
 				case IDC_BUTTON_CLRFACE:
+				case IDC_BUTTON_CLRACCENT:
 				case IDC_BUTTON_CLROUTLINE:
 				case IDC_BUTTON_CLRFONT:
 				case IDC_BUTTON_CLRGRAD1:

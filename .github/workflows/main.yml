@@ -161,6 +161,9 @@ jobs:
           $key = 'HKCU:\Software\MPC-BE\Settings'
           New-Item -Force $key | Out-Null
           Set-ItemProperty $key Language 'de'
+          # there is no sound device
+          New-Item -Force 'HKCU:\Software\MPC-BE\Audio' | Out-Null
+          Set-ItemProperty 'HKCU:\Software\MPC-BE\Audio' AudioRenderer 'Null Audio Renderer (Any)'
 
           # playback
           Start-Process $exe.FullName -ArgumentList "`"$PWD\shots\test.avi`"", '/play'
