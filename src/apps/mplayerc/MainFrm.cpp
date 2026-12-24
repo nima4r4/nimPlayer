@@ -7638,7 +7638,8 @@ void CMainFrame::ArrangeMainMenu(CMenu& menu)
 			menu.RemoveMenu(helpPos, MF_BYPOSITION); // the submenu still exists
 
 			MENUITEMINFOW mii = { sizeof(mii) };
-			mii.fMask      = MIIM_STRING | MIIM_SUBMENU;
+			mii.fMask      = MIIM_STRING | MIIM_SUBMENU | MIIM_ID;
+			mii.wID        = (UINT)(UINT_PTR)hHelpMenu; // like in a loaded menu, 0 is a separator
 			mii.hSubMenu   = hHelpMenu;
 			mii.dwTypeData = const_cast<LPWSTR>(help.GetString());
 			::InsertMenuItemW(pSubMenu->m_hMenu, k, TRUE, &mii);

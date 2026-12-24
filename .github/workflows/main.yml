@@ -261,6 +261,10 @@ jobs:
           [Native.Win]::SetCursorPos($w[0] + 114, $w[1] + 18) | Out-Null; Start-Sleep 1
           Save-Screen 'titelmenue-weiter'; Write-Picture 'titelmenue-weiter'
           [System.Windows.Forms.SendKeys]::SendWait('{ESC}{ESC}')
+          Start-Sleep 1
+          Click ($w[0] + 380) ($w[1] + 18)
+          Start-Sleep 2; Save-Screen 'titelmenue-optionen'; Write-Picture 'titelmenue-optionen'
+          [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
 
           # drag a file into the window
           @'
