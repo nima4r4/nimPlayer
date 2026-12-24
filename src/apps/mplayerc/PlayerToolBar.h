@@ -75,6 +75,8 @@ private:
 	int			m_nDisplayFontHeight = 0;
 
 public:
+	const CString& GetDisplayTime() const { return m_strDisplayTime; } // "position / duration"
+
 	LONG		m_nButtonHeight;
 	CVolumeCtrl	m_volctrl;
 

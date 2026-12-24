@@ -23,73 +23,59 @@
 class CMainFrame;
 
 // CFlyBar
+// Icons for the window and for the options above the video.
+// In fullscreen mode it is a bar over the whole width with the file name on the left side.
 
 class CFlyBar : public CWnd
 {
-	enum :int {
-		IMG_EXIT = 0,
-		IMG_EXIT_A,
-		IMG_FULSCR,
-		IMG_FULSCR_A,
-		IMG_FULSCR_D,
-		IMG_INFO,
-		IMG_INFO_A,
-		IMG_INFO_D,
-		IMG_LOCK,
-		IMG_LOCK_A,
-		IMG_MAXWND,
-		IMG_MAXWND_A,
-		IMG_MAXWND_D,
-		IMG_MINWND,
-		IMG_MINWND_A,
-		IMG_STDWND,
-		IMG_STDWND_A,
-		IMG_SETS,
-		IMG_SETS_A,
-		IMG_UNLOCK,
-		IMG_UNLOCK_A,
-		IMG_WINDOW,
-		IMG_WINDOW_A,
-		IMG_CLOSE,
-		IMG_CLOSE_A,
-	};
-
 	DECLARE_DYNAMIC(CFlyBar)
 
-private:
+	enum part_t : int {
+		PART_NONE = -1,
+		PART_LOCK,
+		PART_OPTIONS,
+		PART_INFO,
+		PART_FULLSCREEN,
+		PART_MINIMIZE,
+		PART_RESTORE,
+		PART_EXIT,
+		PART_COUNT
+	};
+
 	CMainFrame* m_pMainFrame;
 
-	CRect r_ExitIcon;
-	CRect r_MinIcon;
-	CRect r_RestoreIcon;
-	CRect r_SettingsIcon;
-	CRect r_InfoIcon;
-	CRect r_FSIcon;
-	CRect r_LockIcon;
-
+	CRect        m_rects[PART_COUNT]; // client coordinates
 	CToolTipCtrl m_tooltip;
-	CImageList *m_pButtonImages = nullptr;
+	CFont        m_font;
+	int          m_fontHeight = 0;
+	int          m_opacity    = 0;
 
-	int m_btIdx = 0;
+	part_t       m_hot     = PART_NONE;
+	part_t       m_pressed = PART_NONE;
+	bool         m_bTrackingMouseLeave = false;
+	CString      m_state; // everything that is visible
 
-	bool m_bTrackingMouseLeave = false;
+	int     Scale(const int value) const;
+	bool    IsFullWidth() const;
+	bool    IsPartEnabled(const part_t part) const;
+	part_t  HitTest(const CPoint& point) const;
+	CString GetTitle() const;
+	CString GetState() const;
+	void    CalcButtonsRect();
+	void    UpdateToolTips();
+	void    Execute(const part_t part);
 
 public:
 	CFlyBar(CMainFrame* pMainFrame);
-	~CFlyBar();
 
 	HRESULT Create(CWnd* pWnd);
 
-	int iw = 0;
-
-	void CalcButtonsRect();
-	void Scale();
-	bool UpdateButtonImages();
-
-private:
-	void DrawButton(CDC *pDC, int nImage, int x, int z);
-	void UpdateWnd(CPoint point);
-	void DrawWnd();
+	// Moves the bar to the top of the window with the video.
+	void SetPosition(const CRect& rcView);
+	void Refresh();
+	// Space that is covered by the visible bar.
+	int GetRightSpace() const;
+	int GetTopSpace() const;
 
 protected:
 	DECLARE_MESSAGE_MAP()
@@ -97,10 +83,14 @@ protected:
 	virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
 	virtual BOOL PreTranslateMessage(MSG* pMsg);
 
-	afx_msg int OnCreate(LPCREATESTRUCT lpCreateStruct);
+	afx_msg int OnMouseActivate(CWnd* pDesktopWnd, UINT nHitTest, UINT message);
+	afx_msg void OnLButtonDown(UINT nFlags, CPoint point);
 	afx_msg void OnLButtonUp(UINT nFlags, CPoint point);
 	afx_msg void OnMouseMove(UINT nFlags, CPoint point);
 	afx_msg void OnMouseLeave();
+	afx_msg BOOL OnMouseWheel(UINT nFlags, short zDelta, CPoint point);
+	afx_msg BOOL OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message);
+	afx_msg void OnCaptureChanged(CWnd* pWnd);
 	afx_msg void OnPaint();
-	afx_msg BOOL OnEraseBkgnd(CDC* pDC);
+	afx_msg BOOL OnEraseBkgnd(CDC* pDC) { return TRUE; }
 };

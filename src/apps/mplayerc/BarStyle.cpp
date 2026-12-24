@@ -21,6 +21,7 @@
 #include "stdafx.h"
 #include "AppSettings.h"
 #include "Misc.h"
+#include "SvgHelper.h"
 #include "BarStyle.h"
 
 // Only integers are written to the images because the decimal separator depends on the locale.
@@ -41,7 +42,20 @@ namespace
 		"M4 6v12l8-6zM13 6v12l8-6z",
 		"M6 9l6 6 6-6",
 		"M3 9.5v5h4l5 4v-13l-5 4zM15.5 9a4.5 4.5 0 0 1 0 6M18.5 6a9 9 0 0 1 0 12",
-		"M3 9.5v5h4l5 4v-13l-5 4zM16 9.5l5 5M21 9.5l-5 5"
+		"M3 9.5v5h4l5 4v-13l-5 4zM16 9.5l5 5M21 9.5l-5 5",
+		"M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0 -13M15.5 15.5L20 20",
+		"M3 6h7l2 2h9v11H3zM12 10.5v6M9 13.5h6",
+		"M4 6h16M4 12h10M4 18h7M15 14l5 5M20 14l-5 5",
+		"M4.5 12h1M11.5 12h1M18.5 12h1",
+		"M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3",
+		"M6 11h12v9H6zM8 11V7a4 4 0 0 1 7.5 -2",
+		"M12 6a6 6 0 1 0 0 12a6 6 0 1 0 0 -12M12 10a2 2 0 1 0 0 4a2 2 0 1 0 0 -4M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1",
+		"M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0 -18M12 11v5M12 7v1",
+		"M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5",
+		"M5 18h14",
+		"M4 5h16v14H4zM4 8h16",
+		"M4 9h11v10H4zM8 9V5h12v10h-5",
+		"M6 6l12 12M18 6L6 18"
 	};
 
 	CStringA HexColor(const COLORREF color)
@@ -182,6 +196,16 @@ CStringA MakeTileBarSvg(const CSize& size, const int scale, const COLORREF backg
 	return svg;
 }
 
+void DrawTileIcon(CDC& dc, const CRect& rect, const tile_icon_t icon, const COLORREF color)
+{
+	CStringA svg;
+	svg.Format("<svg width=\"%d\" height=\"%d\" viewBox=\"0 0 %d %d\" xmlns=\"http://www.w3.org/2000/svg\">",
+		rect.Width(), rect.Height(), rect.Width() * 10, rect.Height() * 10);
+	AppendIcon(svg, CRect(CPoint(0, 0), rect.Size()), icon, color);
+	svg.Append("</svg>");
+	DrawSvg(&dc, rect.left, rect.top, svg);
+}
+
 CStringA MakeBeatSvg(const CSize& size, const COLORREF background, const COLORREF ink, const int phase)
 {
 	CStringA svg = BeginSvg(size, background);
@@ -275,12 +299,11 @@ CStringA MakeHeartbeatSvg(const CSize& size, const int scale, const heartbeat_t&
 	const int bottom = bar.rect.bottom * 10;
 	const int left   = bar.rect.left * 10;
 	const int right  = bar.rect.right * 10;
-	const int y      = (top + bottom) / 2;
 
 	auto AppendBar = [&](const int x, const COLORREF color) {
 		if (x - left > radius * 2) {
 			svg.AppendFormat("<path d=\"%s\" fill=\"%s\" stroke=\"%s\" stroke-width=\"%d\" stroke-linejoin=\"round\"/>",
-				SlantedPath(left, top, x, bottom, radius).GetString(), HexColor(color).GetString(), HexColor(color).GetString(), radius * 2);
+				SlantedPath(left, top, x, bottom, radius, 0).GetString(), HexColor(color).GetString(), HexColor(color).GetString(), radius * 2);
 		}
 	};
 
@@ -292,24 +315,147 @@ CStringA MakeHeartbeatSvg(const CSize& size, const int scale, const heartbeat_t&
 	if (bar.position >= 0) {
 		const int x = bar.position * 10;
 		AppendBar(x, bar.accent);
-
-		// a dark line in the played part that ends with a heartbeat, distance to the start and height in 1/10 pixel
-		static const CPoint beat[] = {
-			{40, -30}, {80, 0}, {120, 0}, {180, -95}, {260, 95}, {320, -35}, {350, 0}, {410, 0}
-		};
-		const int beatLeft = x - 51 * scale / 10;
-		if (beatLeft >= left + 8 * scale / 10) {
-			CStringA path;
-			path.Format("M%d %d", bar.lineStart >= 0 ? std::min(bar.lineStart * 10, beatLeft) : beatLeft, y);
-			path.AppendFormat("L%d %d", beatLeft, y);
-			for (const auto& pt : beat) {
-				path.AppendFormat("L%d %d", beatLeft + pt.x * scale / 100, y + pt.y * scale / 100);
-			}
-			svg.AppendFormat("<path d=\"%s\" fill=\"none\" stroke=\"%s\" stroke-width=\"%d\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>",
-				path.GetString(), HexColor(bar.ink).GetString(), 24 * scale / 100);
-		}
 	}
 
 	svg.Append("</svg>");
 	return svg;
+}
+
+// CBeatLine
+
+namespace
+{
+	constexpr int BEAT_SPEED = 90; // pixels per second for 96 dpi
+
+	// distance to the start and height in 1/10 pixel, the highest value is 95
+	const CPoint BeatShape[] = {
+		{0, 0}, {32, -30}, {64, 0}, {96, 0}, {144, -95}, {208, 95}, {256, -35}, {280, 0}, {328, 0}
+	};
+}
+
+void CBeatLine::Advance(const int ms, const int level)
+{
+	for (auto& beat : m_beats) {
+		beat.age += ms;
+	}
+	m_wait += ms;
+
+	const bool bRising = level >= 0 && level > m_peak + 8;
+	m_peak = std::max(m_peak, level < 0 ? 65 : level);
+	// a new beat starts with a loud sound, but the distance must be neither too small nor too large
+	if (m_wait >= 620 || (m_wait >= 400 && bRising)) {
+		m_beats.push_back({ 0, 10 + m_peak * 90 / 100 });
+		m_wait = 0;
+		m_peak = 0;
+	}
+
+	while (!m_beats.empty() && m_beats.front().age > 60000) {
+		m_beats.erase(m_beats.begin());
+	}
+}
+
+void CBeatLine::Draw(CDC& dc, const int scale, const line_t& line) const
+{
+	const int width  = line.rect.Width();
+	const int height = line.rect.Height();
+	if (width < 4 || height < 4) {
+		return;
+	}
+
+	const double unit  = scale / 100.0;
+	const double half  = line.width * unit / 20.0; // half of the thickness
+	const double base  = height * line.baseline / 100.0;
+	const bool   bUp   = line.baseline > 60;
+	const double space = (bUp ? base : height / 2.0) - half - 2.5 * unit;
+
+	struct point_t {
+		double x, y;
+	};
+	std::vector<point_t> points;
+	points.push_back({ -2.0, base });
+	for (const auto& beat : m_beats) {
+		const double start = width - beat.age * BEAT_SPEED * unit / 1000.0;
+		if (start + 40 * unit < 0) {
+			continue;
+		}
+		for (const auto& pt : BeatShape) {
+			const double x = start + pt.x * unit / 10.0;
+			if (x <= points.back().x) {
+				continue;
+			}
+			double y = space * beat.height * pt.y / 9500.0;
+			if (bUp && y > 0) {
+				y = 0;
+			}
+			if (line.space.right > line.space.left) {
+				// flat below the texts
+				const double left  = x - (line.space.left - line.rect.left);
+				const double right = line.space.right - line.rect.left - x;
+				const double inside = std::clamp(std::min(left, right) / (12 * unit), 0.0, 1.0);
+				y *= 0.08 + 0.92 * inside;
+			}
+			points.push_back({ x, base + y });
+		}
+	}
+	points.push_back({ std::max(points.back().x, (double)width) + 2.0, base });
+
+	BITMAPINFO bmi = {};
+	bmi.bmiHeader.biSize     = sizeof(BITMAPINFOHEADER);
+	bmi.bmiHeader.biWidth    = width;
+	bmi.bmiHeader.biHeight   = -height; // top-down
+	bmi.bmiHeader.biPlanes   = 1;
+	bmi.bmiHeader.biBitCount = 32;
+	uint32_t* pixels = nullptr;
+	HBITMAP hBitmap = CreateDIBSection(dc, &bmi, DIB_RGB_COLORS, (void**)&pixels, nullptr, 0);
+	if (!hBitmap) {
+		return;
+	}
+
+	// the coverage of a pixel depends on the distance to the line
+	std::vector<uint8_t> mask((size_t)width * height);
+	for (size_t i = 1; i < points.size(); i++) {
+		const point_t& p1 = points[i - 1];
+		const point_t& p2 = points[i];
+		const int left   = std::max((int)floor(p1.x - half - 1), 0);
+		const int right  = std::min((int)ceil(p2.x + half + 1), width);
+		const int top    = std::max((int)floor(std::min(p1.y, p2.y) - half - 1), 0);
+		const int bottom = std::min((int)ceil(std::max(p1.y, p2.y) + half + 1), height);
+		const double dx = p2.x - p1.x;
+		const double dy = p2.y - p1.y;
+		const double length2 = dx * dx + dy * dy;
+		for (int y = top; y < bottom; y++) {
+			for (int x = left; x < right; x++) {
+				const double px = x + 0.5 - p1.x;
+				const double py = y + 0.5 - p1.y;
+				const double t  = std::clamp((px * dx + py * dy) / length2, 0.0, 1.0);
+				const double distance = hypot(px - t * dx, py - t * dy);
+				const double coverage = std::clamp(half + 0.5 - distance, 0.0, 1.0);
+				uint8_t& value = mask[(size_t)y * width + x];
+				value = std::max(value, (uint8_t)(coverage * 255));
+			}
+		}
+	}
+
+	const uint32_t r = GetRValue(line.color);
+	const uint32_t g = GetGValue(line.color);
+	const uint32_t b = GetBValue(line.color);
+	for (int x = 0; x < width; x++) {
+		const int pos = x * 100 / width;
+		const int opacity = pos < 55 ?
+			line.opacityLeft + (line.opacityMiddle - line.opacityLeft) * pos / 55 :
+			line.opacityMiddle + (line.opacityRight - line.opacityMiddle) * (pos - 55) / 45;
+		for (int y = 0; y < height; y++) {
+			const size_t n = (size_t)y * width + x;
+			const uint32_t a = mask[n] * opacity / 100;
+			pixels[n] = (a << 24) | ((r * a / 255) << 16) | ((g * a / 255) << 8) | (b * a / 255);
+		}
+	}
+
+	CDC memdc;
+	memdc.CreateCompatibleDC(&dc);
+	HGDIOBJ hOldBitmap = memdc.SelectObject(hBitmap);
+	const BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
+	dc.AlphaBlend(line.rect.left, line.rect.top, width, height, &memdc, 0, 0, width, height, bf);
+	memdc.SelectObject(hOldBitmap);
+	DeleteObject(hBitmap);
 }

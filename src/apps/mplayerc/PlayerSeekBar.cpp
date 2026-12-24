@@ -274,6 +274,15 @@ END_MESSAGE_MAP()
 
 // CPlayerSeekBar message handlers
 
+void CPlayerSeekBar::UpdateBeat()
+{
+	if (UseTileBar() && m_bEnabled && m_stop > 0 && IsWindowVisible()) {
+		CRect r = GetChannelRect();
+		r.right = r.left + (int)(m_pos * r.Width() / m_stop) + 1;
+		InvalidateRect(r, FALSE);
+	}
+}
+
 void CPlayerSeekBar::PaintHeartbeat(CDC& paintDC)
 {
 	const CAppSettings& s = AfxGetAppSettings();
@@ -328,7 +337,7 @@ void CPlayerSeekBar::PaintHeartbeat(CDC& paintDC)
 	bar.background = ThemeRGB(10, 10, 14);
 	bar.channel    = ThemeRGB(36, 28, 42);
 	bar.accent     = s.clrAccent;
-	bar.ink        = ContrastTextColor(s.clrAccent);
+	int lineStart = bar.rect.left + m_pMainFrame->ScaleY(4);
 
 	// The text is in the played part as soon as it fits there next to the heartbeat, before that it is in the remaining part.
 	CString text = m_pMainFrame->GetTextForBar(s.iSeekBarTextStyle);
@@ -340,9 +349,7 @@ void CPlayerSeekBar::PaintHeartbeat(CDC& paintDC)
 	rcText.DeflateRect(margin, 0);
 	bool bTextPlayed = false;
 	if (bEnabled) {
-		if (text.IsEmpty()) {
-			bar.lineStart = rcText.left;
-		} else {
+		if (!text.IsEmpty()) {
 			const int textWidth = dc.GetTextExtent(text).cx + m_pMainFrame->ScaleY(4);
 			const int playedRight    = bar.position - GetHeartbeatWidth(scale) - margin / 2;
 			const int remainingLeft  = bar.position + margin;
@@ -351,7 +358,7 @@ void CPlayerSeekBar::PaintHeartbeat(CDC& paintDC)
 			bTextPlayed = playedWidth >= textWidth || playedWidth >= remainingWidth;
 			if (bTextPlayed) {
 				rcText.right  = std::min(playedRight, (int)rcText.left + textWidth);
-				bar.lineStart = rcText.right + margin / 2;
+				lineStart = rcText.right + margin / 2;
 			} else {
 				rcText.left = remainingLeft;
 			}
@@ -359,7 +366,7 @@ void CPlayerSeekBar::PaintHeartbeat(CDC& paintDC)
 	}
 
 	const std::array<int, 12> state = {
-		r.Width(), r.Height(), (int)channelRect.left, (int)channelRect.right, scale, bar.position, bar.buffered, bar.lineStart,
+		r.Width(), r.Height(), (int)channelRect.left, (int)channelRect.right, scale, bar.position, bar.buffered, 0,
 		(int)bar.background, (int)bar.channel, (int)bar.accent, 1
 	};
 	if (state != m_heartbeatState) {
@@ -389,10 +396,15 @@ void CPlayerSeekBar::PaintHeartbeat(CDC& paintDC)
 	}
 
 	if (bEnabled) {
-		// at the bottom of the bar, the slant is taken into account
+		CBeatLine::line_t line;
+		line.rect.SetRect(lineStart, bar.rect.top, bar.position - m_pMainFrame->ScaleY(2), bar.rect.bottom);
+		line.color = ContrastTextColor(s.clrAccent);
+		m_pMainFrame->m_beatLine.Draw(dc, scale, line);
+
+		// at the bottom of the bar
 		auto DrawMark = [&](const REFERENCE_TIME pos, const int height, const int width, const COLORREF color) {
 			if (pos > 0 && pos < m_stop) {
-				const int x = PosToX(pos) - GetTileSlant(bar.rect.Height() - height);
+				const int x = PosToX(pos);
 				dc.FillSolidRect(x - width / 2, bar.rect.bottom - height, width, height, color);
 			}
 		};

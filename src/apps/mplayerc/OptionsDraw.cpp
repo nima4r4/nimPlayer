@@ -158,7 +158,7 @@ void DrawMiniPlayer(CSvgDraw& svg, const int left, const int top, const int widt
 		if (player.bThemeMessage) {
 			const int t = Y(12);
 			const int b = t + unit * 4;
-			svg.Fill(Slanted(X(5), t, X(33), b), player.back, 90);
+			svg.Fill(Slanted(X(5), t, X(33), b), player.back, player.messageOpacity);
 			svg.Fill(Slanted(X(5), t, X(5) + unit * 3 / 2, b), player.accent);
 			svg.Rect(X(14), t + unit * 3 / 2, X(27), b - unit * 3 / 2, unit / 3, RGB(255, 255, 255));
 		} else {
@@ -172,8 +172,8 @@ void DrawMiniPlayer(CSvgDraw& svg, const int left, const int top, const int widt
 	const int seekTop = barTop + unit / 2;
 	const int played  = X(46);
 	if (bTiles) {
-		svg.Fill(Slanted(X(3), seekTop, X(97), seekTop + seekHeight), player.tile);
-		svg.Fill(Slanted(X(3), seekTop, played, seekTop + seekHeight), player.accent);
+		svg.Rect(X(3), seekTop, X(97), seekTop + seekHeight, unit / 5, player.tile);
+		svg.Rect(X(3), seekTop, played, seekTop + seekHeight, unit / 5, player.accent);
 		CStringA beat;
 		const int y = seekTop + seekHeight / 2;
 		beat.Format("M%d %dL%d %dL%d %dL%d %dL%d %dL%d %d", X(22), y, X(31), y, X(33), y - unit * 3 / 4, X(36), y + unit * 3 / 4, X(38), y, X(42), y);

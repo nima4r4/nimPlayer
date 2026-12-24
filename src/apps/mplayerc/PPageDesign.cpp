@@ -36,6 +36,8 @@ namespace
 		ITEM_MESSAGE    = 90,
 		ITEM_MORE       = 91,
 		ITEM_MENU       = 92,
+		ITEM_TRANSPARENCY = 93,
+		ITEM_ROW        = 95, // and the next one
 	};
 
 	const COLORREF AccentColors[] = {
@@ -80,6 +82,7 @@ BOOL CPPageDesign::OnInitDialog()
 	m_nBarSize_Old       = s.nBarSize;
 	m_bOSDThemeStyle_Old = s.bOSDThemeStyle;
 	m_bMenuInCaption_Old = s.bMenuInCaption;
+	m_nPlaylistRowStyle_Old = s.nPlaylistRowStyle;
 
 	CRect rc;
 	GetClientRect(&rc);
@@ -94,6 +97,7 @@ BOOL CPPageDesign::OnApply()
 	m_nBarSize_Old       = s.nBarSize;
 	m_bOSDThemeStyle_Old = s.bOSDThemeStyle;
 	m_bMenuInCaption_Old = s.bMenuInCaption;
+	m_nPlaylistRowStyle_Old = s.nPlaylistRowStyle;
 
 	return __super::OnApply();
 }
@@ -103,6 +107,7 @@ void CPPageDesign::OnCancel()
 	SetBarSize(m_nBarSize_Old);
 	SetMessageStyle(m_bOSDThemeStyle_Old);
 	SetMenuInCaption(m_bMenuInCaption_Old);
+	SetPlaylistRowStyle(m_nPlaylistRowStyle_Old);
 
 	__super::OnCancel();
 }
@@ -128,10 +133,25 @@ void CPPageDesign::SetMenuInCaption(const bool bMenuInCaption)
 	}
 }
 
+void CPPageDesign::SetPlaylistRowStyle(const int style)
+{
+	auto& s = AfxGetAppSettings();
+	if (s.nPlaylistRowStyle != style) {
+		s.nPlaylistRowStyle = std::clamp(style, 0, PLAYLIST_ROW_COUNT - 1);
+		AfxGetMainFrame()->m_wndPlaylistBar.RefreshList();
+	}
+}
+
+CPPageBase* CPPageDesign::GetOSDPage()
+{
+	CPPageBase* pPage = CPPageSheet::FindPage(this, IDD_PPAGEOSD);
+	return pPage && pPage->m_hWnd ? pPage : nullptr;
+}
+
 std::vector<int> CPPageDesign::GetExtraValues()
 {
 	const auto& s = AfxGetAppSettings();
-	return { s.nBarSize, s.bOSDThemeStyle, s.bMenuInCaption };
+	return { s.nBarSize, s.bOSDThemeStyle, s.bMenuInCaption, s.nPlaylistRowStyle };
 }
 
 void CPPageDesign::SetExtraValue(const size_t index, const int value)
@@ -140,8 +160,10 @@ void CPPageDesign::SetExtraValue(const size_t index, const int value)
 		SetBarSize(value);
 	} else if (index == 1) {
 		SetMessageStyle(!!value);
-	} else {
+	} else if (index == 2) {
 		SetMenuInCaption(!!value);
+	} else {
+		SetPlaylistRowStyle(value);
 	}
 	m_canvas.Invalidate();
 }
@@ -154,18 +176,26 @@ void CPPageDesign::ResetPage()
 	SetBarSize(BAR_SIZE_MEDIUM);
 	SetMessageStyle(true);
 	SetMenuInCaption(true);
+	SetPlaylistRowStyle(PLAYLIST_ROW_FILLED);
+	if (auto pPage = GetOSDPage()) {
+		SetPageSlider(pPage, IDC_SLIDER_OSDTRANS, 140);
+	}
 	SetModified();
 	m_canvas.Invalidate();
 }
 
 bool CPPageDesign::CCanvas::IsSlider(const int id) const
 {
-	return id == ITEM_BRIGHTNESS;
+	return id == ITEM_BRIGHTNESS || id == ITEM_TRANSPARENCY;
 }
 
 void CPPageDesign::CCanvas::OnSliderEnd(const int id)
 {
-	if (auto pInterface = m_pPage->GetInterfacePage()) {
+	if (id == ITEM_TRANSPARENCY) {
+		if (auto pPage = m_pPage->GetOSDPage()) {
+			SetPageSlider(pPage, IDC_SLIDER_OSDTRANS, AfxGetAppSettings().nOSDTransparent);
+		}
+	} else if (auto pInterface = m_pPage->GetInterfacePage()) {
 		SetPageSlider(pInterface, IDC_SLIDER1, AfxGetAppSettings().nThemeBrightness);
 		CPPageSheet::RefreshColors(m_pPage);
 	}
@@ -240,16 +270,18 @@ void CPPageDesign::CCanvas::Build(CSvgDraw& svg)
 		AddItem(ITEM_CUSTOM, CRect(x - 140, top - 140, x + 140, top + 140));
 	}
 
-	top += 230;
-	Label(top, IDS_DESIGN_BRIGHTNESS);
-	{
+	auto Slider = [&](const int id, const int value, const int max) {
 		const int y = top + 120;
-		const int x = SLIDER_LEFT + (SLIDER_RIGHT - SLIDER_LEFT) * std::clamp(s.nThemeBrightness, 0, 100) / 100;
+		const int x = SLIDER_LEFT + (SLIDER_RIGHT - SLIDER_LEFT) * std::clamp(value, 0, max) / max;
 		svg.Rect(SLIDER_LEFT, y - 18, SLIDER_RIGHT, y + 18, 18, CardHot());
 		svg.Rect(SLIDER_LEFT, y - 18, x, y + 18, 18, Accent());
 		svg.Circle(x, y, 75, Accent());
-		AddItem(ITEM_BRIGHTNESS, CRect(SLIDER_LEFT - 80, y - 120, SLIDER_RIGHT + 80, y + 120));
-	}
+		AddItem(id, CRect(SLIDER_LEFT - 80, y - 120, SLIDER_RIGHT + 80, y + 120));
+	};
+
+	top += 230;
+	Label(top, IDS_DESIGN_BRIGHTNESS);
+	Slider(ITEM_BRIGHTNESS, s.nThemeBrightness, 100);
 
 	top += 310;
 	Label(top, IDS_DESIGN_SIZE);
@@ -278,6 +310,22 @@ void CPPageDesign::CCanvas::Build(CSvgDraw& svg)
 	DrawSwitch(svg, SLIDER_RIGHT - 360, top + 22, 360, 195, s.bMenuInCaption ? SWITCH_ON : SWITCH_OFF, Switch());
 	AddItem(ITEM_MENU, CRect(60, top, SLIDER_RIGHT, top + 240));
 
+	top += 300;
+	Label(top, IDS_DESIGN_TRANSPARENCY);
+	Slider(ITEM_TRANSPARENCY, s.nOSDTransparent, 255);
+
+	top += 310;
+	Label(top, IDS_DESIGN_PLAYLIST_ROW);
+	const UINT rows[] = { IDS_DESIGN_ROW_LINE, IDS_DESIGN_ROW_FILLED };
+	for (int i = 0; i < PLAYLIST_ROW_COUNT; i++) {
+		const int w = (SLIDER_RIGHT - SLIDER_LEFT) / PLAYLIST_ROW_COUNT;
+		const CRect rc(SLIDER_LEFT + w * i, top, SLIDER_LEFT + w * (i + 1) - 40, top + 240);
+		const bool bSelected = s.nPlaylistRowStyle == i;
+		svg.Rect(rc.left, rc.top, rc.right, rc.bottom, 50, bSelected ? Accent() : GetHotItem() == ITEM_ROW + i ? CardHot() : Card());
+		AddText(rc, ResStr(rows[i]), 112, bSelected ? AccentText() : Text(), DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS, bSelected);
+		AddItem(ITEM_ROW + i, rc);
+	}
+
 	// preview
 	const int previewLeft = 2900;
 	Title(previewLeft, 2130, IDS_DESIGN_PREVIEW);
@@ -289,6 +337,7 @@ void CPPageDesign::CCanvas::Build(CSvgDraw& svg)
 	player.barSize  = s.nBarSize;
 	player.bMessage = true;
 	player.bThemeMessage = s.bOSDThemeStyle;
+	player.messageOpacity = std::max(100 - s.nOSDTransparent * 100 / 255, 12);
 	const int previewWidth = std::min(m_width - 60 - previewLeft, 2800);
 	DrawMiniPlayer(svg, previewLeft, 2480, previewWidth, 1620, player);
 
@@ -306,6 +355,15 @@ void CPPageDesign::CCanvas::OnItem(const int id, const CPoint& point)
 		m_pPage->SetModified();
 	} else if (id == ITEM_MENU) {
 		m_pPage->SetMenuInCaption(!AfxGetAppSettings().bMenuInCaption);
+		m_pPage->SetModified();
+	} else if (id == ITEM_TRANSPARENCY) {
+		if (auto pPage = m_pPage->GetOSDPage()) {
+			SetPageSlider(pPage, IDC_SLIDER_OSDTRANS, std::clamp((point.x - SLIDER_LEFT) * 255 / (SLIDER_RIGHT - SLIDER_LEFT), 0L, 255L), false);
+			Invalidate();
+		}
+		return;
+	} else if (id >= ITEM_ROW && id < ITEM_ROW + PLAYLIST_ROW_COUNT) {
+		m_pPage->SetPlaylistRowStyle(id - ITEM_ROW);
 		m_pPage->SetModified();
 	} else if (id >= ITEM_SIZE && id < ITEM_SIZE + BAR_SIZE_COUNT) {
 		m_pPage->SetBarSize(id - ITEM_SIZE);
@@ -329,7 +387,12 @@ void CPPageDesign::CCanvas::OnItem(const int id, const CPoint& point)
 
 void CPPageDesign::CCanvas::OnItemKey(const int id, const int direction)
 {
-	if (auto pInterface = m_pPage->GetInterfacePage()) {
+	if (id == ITEM_TRANSPARENCY) {
+		if (auto pPage = m_pPage->GetOSDPage()) {
+			SetPageSlider(pPage, IDC_SLIDER_OSDTRANS, std::clamp(AfxGetAppSettings().nOSDTransparent + direction * 5, 0, 255));
+			Invalidate();
+		}
+	} else if (auto pInterface = m_pPage->GetInterfacePage()) {
 		SetPageSlider(pInterface, IDC_SLIDER1, std::clamp(AfxGetAppSettings().nThemeBrightness + direction * 2, 0, 100));
 		CPPageSheet::RefreshColors(m_pPage);
 	}

@@ -24,6 +24,7 @@
 #include "Misc.h"
 #include "PlayerChildView.h"
 #include "PlayerPreView.h"
+#include "BarStyle.h"
 #include "PlayerFlyBar.h"
 #include "PlayerFullscreenBar.h"
 #include "PlayerSeekBar.h"
@@ -401,7 +402,8 @@ public:
 		TIMER_FLYBARWINDOWHIDER,
 		TIMER_DM_AUTOCHANGING,
 		TIMER_PAUSE,
-		TIMER_MOUSE_LEFT_LONGPRESS_SPEED
+		TIMER_MOUSE_LEFT_LONGPRESS_SPEED,
+		TIMER_BEATLINE
 	};
 
 	void SetColorMenu();
@@ -991,6 +993,7 @@ public:
 	afx_msg void OnMenuInCaption();
 	void ApplyCaptionMenuMode();
 	DWORD GetMenuBarMode() const;
+	static void ArrangeMainMenu(CMenu& menu);
 	afx_msg void OnViewNavigation();
 	afx_msg void OnUpdateViewCaptionmenu(CCmdUI* pCmdUI);
 	afx_msg void OnUpdateViewNavigation(CCmdUI* pCmdUI);
@@ -1183,6 +1186,7 @@ public:
 	afx_msg void OnBarSize(UINT nID);
 	afx_msg void OnOSDThemeStyle();
 	afx_msg void OnPlayJumpButton(UINT nID);
+	afx_msg void OnPlayJumpSeconds(UINT nID);
 	afx_msg void OnMenuJumpButton();
 	afx_msg void OnJumpButtonSeconds(UINT nID);
 
@@ -1200,6 +1204,8 @@ public:
 	CPlayerToolBar		m_wndToolBar;
 	CPlayerPlaylistBar	m_wndPlaylistBar;
 	CFlyBar				m_wndFlyBar;
+	CBeatLine			m_beatLine;
+	void UpdateBeatLine();
 	CFullscreenBar		m_wndFullscreenBar;
 	CCaptionMenu		m_wndCaptionMenu;
 	CDropHint			m_wndDropHint;

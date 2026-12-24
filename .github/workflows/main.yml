@@ -130,7 +130,7 @@ jobs:
           choco install ffmpeg -y --no-progress | Select-Object -Last 3
           $env:Path += ';C:\ProgramData\chocolatey\bin'
           New-Item -ItemType Directory -Force shots | Out-Null
-          ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc2=size=1280x720:rate=25 -t 120 -c:v mpeg4 -q:v 5 shots\test.avi
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc2=size=1280x720:rate=25 -f lavfi -i "aevalsrc=0.6*sin(880*PI*t)*exp(-6*mod(t\,0.5))*lt(mod(t\,6)\,4):s=48000" -t 120 -c:v mpeg4 -q:v 5 -c:a mp3 shots\test.avi
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           function Save-Screen($name) {
             $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -179,6 +179,17 @@ jobs:
           Save-Screen 'klick-pause'; Write-Picture 'klick-pause'
           Click ($screen.Width / 2) ($screen.Height / 2 - 60)
           Save-Screen 'klick-weiter'; Write-Picture 'klick-weiter'
+
+          # a click on the wheel selects the next set of functions
+          for ($i = 1; $i -le 3; $i++) {
+            [Native.Win]::mouse_event(0x20, 0, 0, 0, [IntPtr]0); [Native.Win]::mouse_event(0x40, 0, 0, 0, [IntPtr]0)
+            Start-Sleep -Milliseconds 800; Save-Screen "rad-$i"; Write-Picture "rad-$i"
+          }
+          [Native.Win]::mouse_event(0x20, 0, 0, 0, [IntPtr]0); [Native.Win]::mouse_event(0x40, 0, 0, 0, [IntPtr]0)
+          Start-Sleep -Milliseconds 300
+          [Native.Win]::mouse_event(0x800, 0, 0, 120, [IntPtr]0)
+          Start-Sleep -Milliseconds 700; Save-Screen 'rad-spulen'; Write-Picture 'rad-spulen'
+          Start-Sleep 2
 
           # theme presets
           foreach ($theme in 1..6 + 9, 7, 8) {
@@ -282,7 +293,7 @@ jobs:
           [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]830, [IntPtr]0) | Out-Null
           Start-Sleep 3
           Save-Screen 'vollbild'; Write-Picture 'vollbild'
-          Click ($screen.Width - 105) ($screen.Height - 24)
+          [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]824, [IntPtr]0) | Out-Null; Start-Sleep 2
           Save-Screen 'vollbild-playlist'; Write-Picture 'vollbild-playlist'
           # the bar must stay when the mouse is moved away and the cursor is hidden
           [Native.Win]::SetCursorPos(300, 200) | Out-Null; Start-Sleep 1
@@ -304,12 +315,13 @@ jobs:
           Get-ChildItem $env:APPDATA\MPC-BE, $exe.DirectoryName -Filter *.mpcpl -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName; Get-Content $_.FullName }
 
           # clearing the playlist must not leave fullscreen
+          Set-ItemProperty 'HKCU:\Software\MPC-BE\Theme' PlaylistRowStyle 0 -Type DWord -ErrorAction SilentlyContinue
           $p = Start-Process $exe.FullName -ArgumentList "`"$PWD\shots\test.avi`"", '/play' -PassThru
           Start-Sleep 8; $p.Refresh()
           [Native.Win]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
           [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]830, [IntPtr]0) | Out-Null
           Start-Sleep 3
-          Click ($screen.Width - 44) 31
+          Click ($screen.Width - 46) ($screen.Height - 14)
           Save-Screen 'leeren-frage'; Write-Picture 'leeren-frage'
           [System.Windows.Forms.SendKeys]::SendWait('y')
           Start-Sleep 3; Save-Screen 'geleert'; Write-Picture 'geleert'

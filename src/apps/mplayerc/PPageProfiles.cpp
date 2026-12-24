@@ -202,7 +202,7 @@ void CPPageProfiles::DeleteProfile(const int index)
 	const profile_t profile = m_profiles[index];
 	CStringW text;
 	text.Format(ResStr(IDS_PROFILE_DELETE), profile.name.GetString());
-	if (MessageBoxW(text, ResStr(IDS_PROFILE_TITLE), MB_ICONQUESTION | MB_YESNO | MB_DEFBUTTON2) == IDYES) {
+	if (MessageBoxW(text, ResStr(IDS_PROFILE_TITLE), MB_ICONQUESTION | MB_YESNO) == IDYES) {
 		::DeleteFileW(profile.path);
 		ReadProfiles();
 	}

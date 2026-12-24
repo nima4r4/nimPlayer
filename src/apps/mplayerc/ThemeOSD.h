@@ -70,6 +70,7 @@ private:
 	CSize      m_size;
 	CBitmap    m_bitmap;
 	int        m_rightSpace = 0;
+	int        m_topSpace = 0;
 	int        m_alpha    = 0;
 	bool       m_bFadeOut = false;
 	std::atomic_bool m_bActive = false;
@@ -91,7 +92,7 @@ public:
 	bool IsActive() const { return m_bActive; }
 
 	// The size of the parent window has changed.
-	void Reposition(const int rightSpace);
+	void Reposition(const int rightSpace, const int topSpace);
 
 protected:
 	DECLARE_MESSAGE_MAP()

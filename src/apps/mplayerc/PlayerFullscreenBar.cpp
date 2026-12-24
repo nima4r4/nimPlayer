@@ -62,6 +62,7 @@ IMPLEMENT_DYNAMIC(CFullscreenBar, CWnd)
 
 CFullscreenBar::CFullscreenBar(CMainFrame* pMainFrame)
 	: m_pMainFrame(pMainFrame)
+	, m_tileBar(pMainFrame)
 {
 }
 
@@ -85,7 +86,7 @@ bool CFullscreenBar::CreateBar()
 	}
 
 	const LPCWSTR className = AfxRegisterWndClass(0, ::LoadCursorW(nullptr, IDC_ARROW));
-	if (!CreateEx(WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, className, nullptr, WS_POPUP, CRect(0, 0, 0, 0), m_pMainFrame, 0)) {
+	if (!CreateEx(WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, className, L"FullscreenBar", WS_POPUP | WS_CLIPCHILDREN, CRect(0, 0, 0, 0), m_pMainFrame, 0)) {
 		DLog(L"Failed to create the fullscreen bar");
 		return false;
 	}
@@ -121,7 +122,8 @@ bool CFullscreenBar::IsAllowed() const
 
 int CFullscreenBar::GetBarHeight() const
 {
-	return m_pMainFrame->ScaleY(AfxGetAppSettings().iFullscreenBarSize);
+	const int height = m_pMainFrame->ScaleY(AfxGetAppSettings().iFullscreenBarSize);
+	return UseTileBar() ? height + CPlayerTileBar::GetHeight(m_pMainFrame) : height;
 }
 
 bool CFullscreenBar::OnFrameClick(const CPoint& screenPoint)
@@ -186,7 +188,8 @@ bool CFullscreenBar::UpdateLayout()
 {
 	const auto& s = AfxGetAppSettings();
 
-	const int margin = m_pMainFrame->ScaleY(6);
+	const bool bTiles = UseTileBar();
+	const int margin = bTiles ? 0 : m_pMainFrame->ScaleY(6);
 	const int h = GetBarHeight();
 
 	CRect rcBar;
@@ -194,7 +197,7 @@ bool CFullscreenBar::UpdateLayout()
 	rcBar.DeflateRect(margin, 0, margin, margin);
 	rcBar.top = rcBar.bottom - h;
 
-	if (rcBar.Width() < h * 12) {
+	if (rcBar.Width() < (bTiles ? m_pMainFrame->ScaleY(360) : h * 12)) {
 		return false;
 	}
 
@@ -204,17 +207,53 @@ bool CFullscreenBar::UpdateLayout()
 	}
 
 	const COLORREF clrBar = BarColor();
-	if (m_rcBar == rcBar && m_clrAccent == s.clrAccent && m_clrBar == clrBar) {
+	if (m_bTiles == bTiles && m_rcBar == rcBar && m_clrAccent == s.clrAccent && m_clrBar == clrBar) {
 		return true;
 	}
 
 	m_rcBar = rcBar;
+	m_bTiles = bTiles;
 	m_clrAccent = s.clrAccent;
 	m_clrBar = clrBar;
 
 	const int w = rcBar.Width();
 
 	SetWindowPos(&wndTopMost, rcBar.left, rcBar.top, w, h, SWP_NOACTIVATE);
+
+	if (bTiles) {
+		::SetWindowRgn(m_hWnd, nullptr, TRUE);
+		for (int i = 0; i < PART_COUNT; i++) {
+			m_rects[i].SetRectEmpty();
+			if (i != PART_SEEK) {
+				m_tooltip.SetToolRect(this, i + 1, m_rects[i]);
+			}
+		}
+		const int seekHeight = h - CPlayerTileBar::GetHeight(m_pMainFrame);
+		const int space = m_pMainFrame->ScaleY(14);
+		m_rects[PART_SEEK].SetRect(space, m_pMainFrame->ScaleY(5), w - space, seekHeight - m_pMainFrame->ScaleY(3));
+
+		if (m_tileBar.CreateBar(this)) {
+			m_tileBar.MoveWindow(0, seekHeight, w, h - seekHeight);
+			m_tileBar.ShowWindow(SW_SHOWNA);
+		}
+
+		LOGFONTW lf = {};
+		lf.lfHeight  = -m_pMainFrame->ScaleY(14);
+		lf.lfWeight  = FW_SEMIBOLD;
+		lf.lfItalic  = TRUE;
+		lf.lfCharSet = DEFAULT_CHARSET;
+		lf.lfQuality = ANTIALIASED_QUALITY;
+		wcscpy_s(lf.lfFaceName, L"Segoe UI");
+		m_font.DeleteObject();
+		m_font.CreateFontIndirectW(&lf);
+
+		Invalidate();
+		return true;
+	}
+	if (m_tileBar.m_hWnd) {
+		m_tileBar.ShowWindow(SW_HIDE);
+	}
+
 	CRgn rgn;
 	rgn.CreateRoundRectRgn(0, 0, w + 1, h + 1, h, h);
 	if (::SetWindowRgn(m_hWnd, rgn, TRUE)) {
@@ -358,6 +397,83 @@ void CFullscreenBar::DrawImage(CDC& dc, image_t& image, const int index, const C
 	memdc.SelectObject(pOldBitmap);
 }
 
+void CFullscreenBar::UpdateBeat()
+{
+	if (m_bTiles && IsShown()) {
+		InvalidateRect(m_rects[PART_SEEK], FALSE);
+	}
+}
+
+void CFullscreenBar::PaintSeekBar(CDC& dc)
+{
+	const auto& s = AfxGetAppSettings();
+	const CRect& rcSeek = m_rects[PART_SEEK];
+	const int scale = m_pMainFrame->ScaleY(100);
+
+	const REFERENCE_TIME rtDur = GetDuration();
+	const REFERENCE_TIME rtPos = rtDur <= 0 ? 0 : std::clamp(m_pressed == PART_SEEK ? m_rtSeek : m_pMainFrame->m_wndSeekBar.GetPosReal(), 0LL, rtDur);
+
+	heartbeat_t bar;
+	bar.rect       = rcSeek;
+	bar.position   = rtDur > 0 ? rcSeek.left + (int)(rtPos * rcSeek.Width() / rtDur) : -1;
+	bar.background = ThemeRGB(10, 10, 14);
+	bar.channel    = ThemeRGB(36, 28, 42);
+	bar.accent     = s.clrAccent;
+
+	const CSize size(m_rcBar.Width(), rcSeek.bottom + m_pMainFrame->ScaleY(3));
+	const std::array<int, 5> state = { (int)size.cx, (int)size.cy, bar.position, (int)bar.background, (int)bar.accent };
+	if (state != m_seekState || !m_seekBitmap.GetSafeHandle()) {
+		m_seekState = state;
+		m_seekBitmap.DeleteObject();
+		CStringA svg = MakeHeartbeatSvg(size, scale, bar);
+		CSvgImage svgImage;
+		if (svgImage.Load(svg.GetBuffer())) {
+			int w = size.cx;
+			int h = size.cy;
+			if (HBITMAP hBitmap = svgImage.Rasterize(w, h)) {
+				m_seekBitmap.Attach(hBitmap);
+			}
+		}
+	}
+	if (m_seekBitmap.GetSafeHandle()) {
+		CDC memdc;
+		memdc.CreateCompatibleDC(&dc);
+		CBitmap* pOld = memdc.SelectObject(&m_seekBitmap);
+		dc.BitBlt(0, 0, size.cx, size.cy, &memdc, 0, 0, SRCCOPY);
+		memdc.SelectObject(pOld);
+	}
+	if (bar.position < 0) {
+		return;
+	}
+
+	// The name is in the played part as soon as it fits there.
+	const CString text = m_pMainFrame->GetFileNameOrTitleOrPath();
+	const int margin    = m_pMainFrame->ScaleY(14);
+	const int textWidth = dc.GetTextExtent(text).cx + m_pMainFrame->ScaleY(4);
+	CRect rcText(rcSeek);
+	rcText.DeflateRect(margin, 0);
+	const int playedRight = bar.position - GetHeartbeatWidth(scale) - margin / 2;
+	const bool bPlayed = playedRight - rcText.left >= textWidth || playedRight - rcText.left >= rcText.right - bar.position - margin;
+	int lineStart = rcSeek.left + m_pMainFrame->ScaleY(4);
+	if (bPlayed) {
+		rcText.right = std::min(playedRight, (int)rcText.left + textWidth);
+		lineStart = rcText.right + margin / 2;
+	} else {
+		rcText.left = bar.position + margin;
+	}
+
+	CBeatLine::line_t line;
+	line.rect.SetRect(lineStart, rcSeek.top, bar.position - m_pMainFrame->ScaleY(2), rcSeek.bottom);
+	line.color = ContrastTextColor(s.clrAccent);
+	m_pMainFrame->m_beatLine.Draw(dc, scale, line);
+
+	if (rcText.Width() > m_pMainFrame->ScaleY(20)) {
+		dc.SetBkMode(TRANSPARENT);
+		dc.SetTextColor(bPlayed ? ContrastTextColor(s.clrAccent) : RGB(240, 235, 255));
+		dc.DrawTextW(text, &rcText, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+	}
+}
+
 BOOL CFullscreenBar::PreTranslateMessage(MSG* pMsg)
 {
 	if (m_tooltip.m_hWnd) {
@@ -380,7 +496,15 @@ void CFullscreenBar::OnPaint()
 	bitmap.CreateCompatibleBitmap(&paintDC, rc.Width(), rc.Height());
 	CBitmap* pOldBitmap = dc.SelectObject(&bitmap);
 	CFont* pOldFont = dc.SelectObject(&m_font);
-	dc.FillSolidRect(rc, BarColor());
+	dc.FillSolidRect(rc, m_bTiles ? ThemeRGB(10, 10, 14) : BarColor());
+
+	if (m_bTiles) {
+		PaintSeekBar(dc);
+		paintDC.BitBlt(0, 0, rc.Width(), rc.Height(), &dc, 0, 0, SRCCOPY);
+		dc.SelectObject(pOldFont);
+		dc.SelectObject(pOldBitmap);
+		return;
+	}
 
 	// buttons
 	for (int i = 0; i < PART_COUNT; i++) {
@@ -476,6 +600,13 @@ void CFullscreenBar::OnTimer(UINT_PTR nIDEvent)
 		return;
 	}
 	if (UpdateVisibility()) {
+		if (m_bTiles) {
+			auto& toolBar = m_pMainFrame->m_wndToolBar;
+			if (!toolBar.IsWindowVisible()) {
+				toolBar.OnUpdateCmdUI(m_pMainFrame, TRUE); // the tiles use the states of its buttons
+			}
+			m_tileBar.SetTime(toolBar.GetDisplayTime());
+		}
 		Invalidate(FALSE);
 	}
 }

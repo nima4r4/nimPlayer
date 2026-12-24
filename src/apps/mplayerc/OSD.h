@@ -176,7 +176,7 @@ public:
 	bool DisplayVolume(const int volume, const bool bMuted);
 	bool DisplaySign(const tile_icon_t icon);
 	bool DisplayJump(const int milliseconds, const CString& strTime);
-	void Reposition(const int rightSpace);
+	void Reposition(const int rightSpace, const int topSpace);
 
 	void DebugMessage(LPCWSTR format, ...);
 	void ClearMessage(bool hide = false);

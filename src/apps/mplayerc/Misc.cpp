@@ -420,8 +420,8 @@ WORD AssignedMouseToCmd(UINT mouseValue, UINT nFlags)
 	case MOUSE_CLICK_MIDLE:    mcmds = s.MouseMiddleClick;  break;
 	case MOUSE_CLICK_X1:       mcmds = s.MouseX1Click;      break;
 	case MOUSE_CLICK_X2:       mcmds = s.MouseX2Click;      break;
-	case MOUSE_WHEEL_UP:       mcmds = s.bMouseWheelSecondSet ? s.MouseWheelUp2 : s.MouseWheelUp;     break;
-	case MOUSE_WHEEL_DOWN:     mcmds = s.bMouseWheelSecondSet ? s.MouseWheelDown2 : s.MouseWheelDown; break;
+	case MOUSE_WHEEL_UP:       mcmds = s.GetMouseWheel(true);  break;
+	case MOUSE_WHEEL_DOWN:     mcmds = s.GetMouseWheel(false); break;
 	case MOUSE_WHEEL_LEFT:     mcmds = s.MouseWheelLeft;    break;
 	case MOUSE_WHEEL_RIGHT:    mcmds = s.MouseWheelRight;   break;
 	case MOUSE_GESTURE_LEFT:   mcmds = s.MouseGestureLeft;  break;

@@ -52,4 +52,6 @@ public IUnknown {
 	STDMETHOD(SetAudioFilter1)(const char* str_filter) PURE;
 	STDMETHOD_(int, GetAudioFilterState)() PURE;
 	STDMETHOD(SetAudioFiltersNotForStereo) (bool bDisableForStereo) PURE;
+	// Loudness 0..100 of the output at this time of the stream, -1 if it is unknown (for example for bitstreaming).
+	STDMETHOD_(int, GetAudioLevel) (REFERENCE_TIME rtTime) PURE;
 };

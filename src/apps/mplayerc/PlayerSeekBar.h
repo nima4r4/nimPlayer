@@ -144,6 +144,8 @@ public:
 
 	void SetColor();
 
+	void UpdateBeat(); // the heartbeats have moved
+
 protected:
 	virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
 	virtual BOOL PreTranslateMessage(MSG* pMsg);

@@ -946,10 +946,10 @@ bool COSD::DisplayJump(const int milliseconds, const CString& strTime)
 	return true;
 }
 
-void COSD::Reposition(const int rightSpace)
+void COSD::Reposition(const int rightSpace, const int topSpace)
 {
-	m_themeMessage.Reposition(rightSpace);
-	m_themeSign.Reposition(rightSpace);
+	m_themeMessage.Reposition(rightSpace, topSpace);
+	m_themeSign.Reposition(rightSpace, topSpace);
 }
 
 void COSD::DebugMessage(LPCWSTR format, ...)

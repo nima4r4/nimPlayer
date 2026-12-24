@@ -133,7 +133,7 @@ void CCaptionMenu::Update()
 			const bool bMarked = i == m_open || (i == m_hot && m_open < 0);
 			svg.Rect(rc.left * 10, rc.top * 10, rc.right * 10, rc.bottom * 10, Scale(4) * 10, bMarked ? s.clrAccent : back, bMarked ? (i == m_open ? 100 : 40) : 2);
 			texts.push_back({ rc, names[i], i == m_open ? ContrastTextColor(s.clrAccent) : text });
-			m_items.push_back({ names[i], rc });
+			m_items.push_back({ names[i], rc, pMenu->GetMenuItemID(i) == ID_VIEW_OPTIONS ? (UINT)ID_VIEW_OPTIONS : 0u });
 			x = rc.right;
 		}
 		dc.SelectObject(pOldFont);
@@ -186,8 +186,13 @@ LRESULT CALLBACK CCaptionMenu::MenuFilterProc(int code, WPARAM wParam, LPARAM lP
 			CPoint point;
 			::GetCursorPos(&point);
 			const int index = s_pOpen->HitTest(point);
-			if (pMsg->message == WM_MOUSEMOVE && index >= 0 && index != s_pOpen->m_open) {
+			if (pMsg->message == WM_MOUSEMOVE && index >= 0 && index != s_pOpen->m_open && !s_pOpen->m_items[index].command) {
 				s_pOpen->m_next = index;
+				::EndMenu();
+				return 1;
+			}
+			if (pMsg->message == WM_LBUTTONDOWN && index >= 0 && s_pOpen->m_items[index].command) {
+				s_pOpen->m_command = s_pOpen->m_items[index].command;
 				::EndMenu();
 				return 1;
 			}
@@ -210,11 +215,16 @@ void CCaptionMenu::OpenMenu(const int index)
 	s_pOpen = this;
 	HHOOK hHook = ::SetWindowsHookExW(WH_MSGFILTER, MenuFilterProc, nullptr, ::GetCurrentThreadId());
 
-	m_open = index;
+	m_open    = index;
+	m_command = 0;
 	while (m_open >= 0 && m_open < (int)m_items.size()) {
 		m_next = -1;
 		Update();
 		CMenu* pMenu = GetMainMenu();
+		if (pMenu) {
+			// fills the submenus "Navigate" and "Favorites"
+			m_pMainFrame->SendMessageW(WM_INITMENU, (WPARAM)pMenu->m_hMenu);
+		}
 		CMenu* pSubMenu = pMenu ? pMenu->GetSubMenu(m_open) : nullptr;
 		if (!pSubMenu) {
 			break;
@@ -231,6 +241,10 @@ void CCaptionMenu::OpenMenu(const int index)
 	m_open  = -1;
 	m_hot   = -1;
 	Update();
+
+	if (m_command) {
+		m_pMainFrame->PostMessageW(WM_COMMAND, m_command);
+	}
 }
 
 void CCaptionMenu::OnMouseMove(UINT nFlags, CPoint point)
@@ -257,7 +271,9 @@ void CCaptionMenu::OnLButtonDown(UINT nFlags, CPoint point)
 {
 	ClientToScreen(&point);
 	const int index = HitTest(point);
-	if (index >= 0) {
+	if (index >= 0 && m_items[index].command) {
+		m_pMainFrame->PostMessageW(WM_COMMAND, m_items[index].command);
+	} else if (index >= 0) {
 		OpenMenu(index);
 	}
 }

@@ -220,7 +220,7 @@ void CPPageSheet::BuildPropPageArray()
 		for (int i = 0; i < GetPageCount(); i++) {
 			auto ppsp = reinterpret_cast<PROPSHEETPAGE*>(pPage);
 			const UINT id = m_pageInfos[i].pPage->GetTemplateID();
-			if (id == IDD_PPAGEPLAYER || id == IDD_PPAGEMOUSE || id == IDD_PPAGEINTERFACE || id == IDD_PPAGEFULLSCREEN) {
+			if (id == IDD_PPAGEPLAYER || id == IDD_PPAGEMOUSE || id == IDD_PPAGEINTERFACE || id == IDD_PPAGEFULLSCREEN || id == IDD_PPAGEOSD) {
 				ppsp->dwFlags |= PSP_PREMATURE;
 			}
 			pPage += ppsp->dwSize;
@@ -392,7 +392,7 @@ void CPPageSheet::LoadPageTexts()
 		}
 
 		if (pageID == IDD_PPAGEDESIGN) {
-			for (const UINT id : { IDS_DESIGN_THEMES, IDS_DESIGN_ACCENT, IDS_DESIGN_BRIGHTNESS, IDS_DESIGN_SIZE, IDS_DESIGN_MESSAGES, IDS_MENU_IN_CAPTION }) {
+			for (const UINT id : { IDS_DESIGN_THEMES, IDS_DESIGN_ACCENT, IDS_DESIGN_BRIGHTNESS, IDS_DESIGN_SIZE, IDS_DESIGN_MESSAGES, IDS_DESIGN_TRANSPARENCY, IDS_DESIGN_PLAYLIST_ROW, IDS_MENU_IN_CAPTION }) {
 				Add(ResStr(id), i, 0);
 			}
 			for (const auto& preset : g_ThemePresets) {

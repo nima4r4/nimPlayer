@@ -393,6 +393,15 @@
 // range for the size of the control bar
 #define ID_BARSIZE_START                1250
 #define ID_BARSIZE_END                  1252
+// range for the jumps with a fixed time, forward and backward alternate
+#define ID_JUMP_SECONDS_START           1253
+#define ID_JUMP_FORWARD_20S             1253
+#define ID_JUMP_BACKWARD_20S            1254
+#define ID_JUMP_FORWARD_50S             1255
+#define ID_JUMP_BACKWARD_50S            1256
+#define ID_JUMP_FORWARD_120S            1257
+#define ID_JUMP_BACKWARD_120S           1258
+#define ID_JUMP_SECONDS_END             1258
 //
 #define ID_SUBMENU_OPENDISC             1900
 #define ID_SUBMENU_RECENTFILES          1901
@@ -2143,12 +2152,31 @@
 #define IDS_DROP_PLAY                   44383
 #define IDS_DROP_APPEND                 44384
 #define IDS_DROP_SUBTITLE               44385
+#define IDS_JUMP_FORWARD_20S            44386
+#define IDS_JUMP_BACKWARD_20S           44387
+#define IDS_JUMP_FORWARD_50S            44388
+#define IDS_JUMP_BACKWARD_50S           44389
+#define IDS_JUMP_FORWARD_120S           44390
+#define IDS_JUMP_BACKWARD_120S          44391
+#define IDS_MOUSE_WHEEL_UP_3            44392
+#define IDS_MOUSE_WHEEL_DOWN_3          44393
+#define IDS_MOUSE_WHEEL_UP_4            44394
+#define IDS_MOUSE_WHEEL_DOWN_4          44395
+#define IDS_MOUSE_WHEEL_SETS            44396
+#define IDS_DESIGN_TRANSPARENCY         44397
+#define IDS_DESIGN_PLAYLIST_ROW         44398
+#define IDS_DESIGN_ROW_LINE             44399
+#define IDS_DESIGN_ROW_FILLED           44400
+#define IDS_PLAYLIST_FILES              44401
+#define IDS_PLAYLIST_FILE               44402
+#define IDS_PLAYLIST_SEARCH_TIP         44403
+#define IDS_PLAYLIST_MENU_TIP           44404
 
 // Next default values for new objects
 //
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        44386
+#define _APS_NEXT_RESOURCE_VALUE        44405
 #define _APS_NEXT_COMMAND_VALUE         1204
 #define _APS_NEXT_CONTROL_VALUE         22054
 #define _APS_NEXT_SYMED_VALUE           24044

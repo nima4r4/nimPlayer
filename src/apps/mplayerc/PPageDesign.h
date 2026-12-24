@@ -50,11 +50,14 @@ class CPPageDesign : public CPPageBase
 	int  m_nBarSize_Old = 0;
 	bool m_bOSDThemeStyle_Old = true;
 	bool m_bMenuInCaption_Old = true;
+	int  m_nPlaylistRowStyle_Old = 0;
 
 	CPPageInterface* GetInterfacePage();
 	void SetBarSize(const int size);
 	void SetMessageStyle(const bool bThemeStyle);
 	void SetMenuInCaption(const bool bMenuInCaption);
+	void SetPlaylistRowStyle(const int style);
+	CPPageBase* GetOSDPage();
 
 public:
 	CPPageDesign();

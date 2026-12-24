@@ -545,11 +545,17 @@ public:
 	MOUSE_ASSIGNMENT MouseWheelDown;
 	MOUSE_ASSIGNMENT MouseWheelLeft;
 	MOUSE_ASSIGNMENT MouseWheelRight;
-	MOUSE_ASSIGNMENT MouseWheelUp2;     // second set, see ID_MOUSE_WHEEL_SWITCH
+	MOUSE_ASSIGNMENT MouseWheelUp2;     // the next sets, see ID_MOUSE_WHEEL_SWITCH
 	MOUSE_ASSIGNMENT MouseWheelDown2;
+	MOUSE_ASSIGNMENT MouseWheelUp3;
+	MOUSE_ASSIGNMENT MouseWheelDown3;
+	MOUSE_ASSIGNMENT MouseWheelUp4;
+	MOUSE_ASSIGNMENT MouseWheelDown4;
 	MOUSE_ASSIGNMENT MouseGestureLeft;  // drag with the right button held
 	MOUSE_ASSIGNMENT MouseGestureRight;
-	bool			bMouseWheelSecondSet = false; // not saved
+	static constexpr int MOUSE_WHEEL_SETS = 4;
+	int				nMouseWheelSet = 0; // not saved, the player always starts with the first set
+	const MOUSE_ASSIGNMENT& GetMouseWheel(const bool bUp) const;
 
 	// Logo
 	int				nLogoId;
@@ -736,6 +742,7 @@ public:
 	COLORREF		clrAccent; // played part of the seekbar, time display, active playlist item
 	int				nBarStyle; // bar_style_t, style of the seek bar and of the control bar
 	int				nBarSize;  // bar_size_t, height of the tiles
+	int				nPlaylistRowStyle; // playlist_row_t, look of the item that is played
 	int				nJumpButton; // seconds, jump buttons of the control bar
 
 	bool			bShowMilliSecs;

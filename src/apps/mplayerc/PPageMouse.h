@@ -44,6 +44,7 @@ class CPPageMouse : public CPPageBase
 	class CPicture : public COptionsCanvas
 	{
 		CPPageMouse* m_pPage;
+		int m_wheelSet = 0; // the set that is shown
 
 	public:
 		CPicture(CPPageMouse* pPage) : m_pPage(pPage) {}
@@ -65,6 +66,10 @@ class CPPageMouse : public CPPageBase
 		ROW_WHL_D,
 		ROW_WHL_U2,
 		ROW_WHL_D2,
+		ROW_WHL_U3,
+		ROW_WHL_D3,
+		ROW_WHL_U4,
+		ROW_WHL_D4,
 		ROW_WHL_L,
 		ROW_WHL_R,
 		ROW_GST_L,
@@ -130,6 +135,10 @@ class CPPageMouse : public CPPageBase
 		{nullptr, &m_comands_W, &m_comands_W, &m_comands_W, &m_comands_W}, // ROW_WHL_D
 		{nullptr, &m_comands_W, &m_comands_W, &m_comands_W, &m_comands_W}, // ROW_WHL_U2
 		{nullptr, &m_comands_W, &m_comands_W, &m_comands_W, &m_comands_W}, // ROW_WHL_D2
+		{nullptr, &m_comands_W, &m_comands_W, &m_comands_W, &m_comands_W}, // ROW_WHL_U3
+		{nullptr, &m_comands_W, &m_comands_W, &m_comands_W, &m_comands_W}, // ROW_WHL_D3
+		{nullptr, &m_comands_W, &m_comands_W, &m_comands_W, &m_comands_W}, // ROW_WHL_U4
+		{nullptr, &m_comands_W, &m_comands_W, &m_comands_W, &m_comands_W}, // ROW_WHL_D4
 		{nullptr, &m_comands_W, &m_comands_W, &m_comands_W, &m_comands_W}, // ROW_WHL_L
 		{nullptr, &m_comands_W, &m_comands_W, &m_comands_W, &m_comands_W}, // ROW_WHL_R
 		{nullptr, &m_comands_X, &m_comands_X, &m_comands_X, nullptr},      // ROW_GST_L

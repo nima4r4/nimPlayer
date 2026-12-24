@@ -376,6 +376,8 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_COMMAND(ID_OSD_THEMESTYLE, OnOSDThemeStyle)
 	ON_COMMAND(ID_MENU_IN_CAPTION, OnMenuInCaption)
 	ON_COMMAND_RANGE(ID_PLAY_JUMPBACKWARD, ID_PLAY_JUMPFORWARD, OnPlayJumpButton)
+	ON_COMMAND_RANGE(ID_JUMP_SECONDS_START, ID_JUMP_SECONDS_END, OnPlayJumpSeconds)
+	ON_UPDATE_COMMAND_UI_RANGE(ID_JUMP_SECONDS_START, ID_JUMP_SECONDS_END, OnUpdatePlaySeek)
 	ON_UPDATE_COMMAND_UI_RANGE(ID_PLAY_JUMPBACKWARD, ID_PLAY_JUMPFORWARD, OnUpdatePlaySeek)
 	ON_COMMAND(ID_MENU_JUMPBUTTON, OnMenuJumpButton)
 	ON_COMMAND_RANGE(ID_JUMPBUTTON_START, ID_JUMPBUTTON_END, OnJumpButtonSeconds)
@@ -711,6 +713,9 @@ int CMainFrame::OnCreate(LPCREATESTRUCT lpCreateStruct)
 	CMenuEx::EnableHook(s.bUseDarkTheme && s.bDarkMenu);
 	CMenuEx::ScaleFont();
 
+	if (CMenu* pMenu = GetMenu()) {
+		ArrangeMainMenu(*pMenu);
+	}
 	if (s.bUseDarkTheme && s.bDarkMenu) {
 		SetColorMenu();
 	}
@@ -901,7 +906,6 @@ int CMainFrame::OnCreate(LPCREATESTRUCT lpCreateStruct)
 	if (!ok) {
 		ok = m_svgFlybar.Load(IDF_SVG_FLYBAR);
 	}
-	m_wndFlyBar.UpdateButtonImages();
 	m_OSD.UpdateButtonImages();
 
 	ok = m_svgTaskbarButtons.Load(IDF_SVG_TASKBAR_BUTTONS);
@@ -1832,9 +1836,7 @@ bool CMainFrame::FlyBarSetPos()
 	const CAppSettings& s = AfxGetAppSettings();
 	if (s.iCaptionMenuMode == MODE_FRAMEONLY || s.iCaptionMenuMode == MODE_BORDERLESS || m_bFullScreen) {
 
-		int pos = (m_wndFlyBar.iw * 9) + 10;
-		m_wndFlyBar.MoveWindow(r_wndView.right - 10 - pos, r_wndView.top + 10, pos, m_wndFlyBar.iw + 10);
-		m_wndFlyBar.CalcButtonsRect();
+		m_wndFlyBar.SetPosition(r_wndView);
 		if (r_wndView.Height() > 40 && r_wndView.Width() > 236) {
 			if (s.fFlybarOnTop && !m_wndFlyBar.IsWindowVisible()) {
 				m_wndFlyBar.ShowWindow(SW_SHOWNOACTIVATE);
@@ -1889,13 +1891,15 @@ bool CMainFrame::OSDBarSetPos()
 	CRect r_wndView;
 	m_wndView.GetWindowRect(&r_wndView);
 
-	int pos = (m_wndFlyBar && m_wndFlyBar.IsWindowVisible()) ? (m_wndFlyBar.iw * 9 + 20) : 0;
+	const int pos = m_wndFlyBar.GetRightSpace();
+	const int top = m_wndFlyBar.GetTopSpace();
 
 	CRect MainWndRect;
 	m_wndView.GetWindowRect(&MainWndRect);
 	MainWndRect.right -= pos;
+	MainWndRect.top += top;
 	m_OSD.SetWndRect(MainWndRect);
-	m_OSD.Reposition(pos);
+	m_OSD.Reposition(pos, top);
 	if (m_OSD.IsWindowVisible()) {
 		::PostMessageW(m_OSD.m_hWnd, WM_OSD_DRAW, WPARAM(0), LPARAM(0));
 	}
@@ -2259,7 +2263,6 @@ LRESULT CMainFrame::OnDpiChanged(WPARAM wParam, LPARAM lParam)
 	m_wndPlaylistBar.ScaleFont();
 	m_wndStatusBar.ScaleFont();
 	m_wndPreView.ScaleFont();
-	m_wndFlyBar.Scale();
 
 	CMenuEx::ScaleFont();
 	const auto& s = AfxGetAppSettings();
@@ -2282,6 +2285,7 @@ LRESULT CMainFrame::OnDpiChanged(WPARAM wParam, LPARAM lParam)
 
 		CMenu defaultMenu;
 		defaultMenu.LoadMenuW(IDR_MAINFRAME);
+		ArrangeMainMenu(defaultMenu);
 		CMenu* oldMenu = GetMenu();
 		if (oldMenu) {
 			// Attach the new menu to the window only if there was a menu before
@@ -2549,6 +2553,9 @@ void CMainFrame::OnTimer(UINT_PTR nIDEvent)
 	CAppSettings& s = AfxGetAppSettings();
 
 	switch (nIDEvent) {
+		case TIMER_BEATLINE:
+			UpdateBeatLine();
+			break;
 		case TIMER_FLYBARWINDOWHIDER:
 			if (!m_bInMenu) {
 				if (m_wndView &&
@@ -7607,6 +7614,41 @@ void CMainFrame::OnMenuInCaption()
 	}
 }
 
+// The last item of the menu bar opens the options, the items of "Help" are a part of "View".
+void CMainFrame::ArrangeMainMenu(CMenu& menu)
+{
+	const int helpPos = menu.GetMenuItemCount() - 1;
+	CMenu* pHelpMenu = helpPos > 0 ? menu.GetSubMenu(helpPos) : nullptr;
+	if (!pHelpMenu || pHelpMenu->GetMenuItemID(pHelpMenu->GetMenuItemCount() - 1) != ID_HELP_ABOUT) {
+		return;
+	}
+
+	for (int i = 0; i < helpPos; i++) {
+		CMenu* pSubMenu = menu.GetSubMenu(i);
+		for (int k = pSubMenu ? pSubMenu->GetMenuItemCount() - 1 : -1; k >= 0; k--) {
+			if (pSubMenu->GetMenuItemID(k) != ID_VIEW_OPTIONS) {
+				continue;
+			}
+			CString options, help;
+			pSubMenu->GetMenuStringW(k, options, MF_BYPOSITION);
+			menu.GetMenuStringW(helpPos, help, MF_BYPOSITION);
+			options.TrimRight(L".\x2026");
+
+			const HMENU hHelpMenu = pHelpMenu->m_hMenu;
+			menu.RemoveMenu(helpPos, MF_BYPOSITION); // the submenu still exists
+
+			MENUITEMINFOW mii = { sizeof(mii) };
+			mii.fMask      = MIIM_STRING | MIIM_SUBMENU;
+			mii.hSubMenu   = hHelpMenu;
+			mii.dwTypeData = const_cast<LPWSTR>(help.GetString());
+			::InsertMenuItemW(pSubMenu->m_hMenu, k, TRUE, &mii);
+
+			menu.AppendMenuW(MF_STRING, ID_VIEW_OPTIONS, options);
+			return;
+		}
+	}
+}
+
 DWORD CMainFrame::GetMenuBarMode() const
 {
 	const CAppSettings& s = AfxGetAppSettings();
@@ -8766,6 +8808,14 @@ void CMainFrame::OnPlayJumpButton(UINT nID)
 	SeekRelative(nID == ID_PLAY_JUMPFORWARD ? rtDelta : -rtDelta);
 }
 
+void CMainFrame::OnPlayJumpSeconds(UINT nID)
+{
+	static const int seconds[] = { 20, 50, 120 };
+	const UINT index = nID - ID_JUMP_SECONDS_START;
+	const REFERENCE_TIME rtDelta = 10000000i64 * seconds[index / 2];
+	SeekRelative(index % 2 ? -rtDelta : rtDelta);
+}
+
 void CMainFrame::SeekRelative(const REFERENCE_TIME rtDelta)
 {
 	const CAppSettings& s = AfxGetAppSettings();
@@ -8813,15 +8863,37 @@ void CMainFrame::OnPlaySeekBegin()
 	}
 }
 
+void CMainFrame::UpdateBeatLine()
+{
+	const auto& s = AfxGetAppSettings();
+	if (!s.bUseDarkTheme || IsIconic()) {
+		return;
+	}
+
+	if (GetMediaState() == State_Running) {
+		int level = -1;
+		if (CComQIPtr<IAudioSwitcherFilter> pASF = m_pSwitcherFilter.p) {
+			level = pASF->GetAudioLevel(m_wndSeekBar.GetPosReal());
+		}
+		m_beatLine.Advance(40, level);
+		m_wndSeekBar.UpdateBeat();
+	}
+	m_wndPlaylistBar.UpdateCurrentRow();
+	m_wndFullscreenBar.UpdateBeat();
+}
+
 void CMainFrame::SetTimersPlay()
 {
 	SetTimer(TIMER_STREAMPOSPOLLER, 40, nullptr);
 	SetTimer(TIMER_STREAMPOSPOLLER2, 500, nullptr);
+	SetTimer(TIMER_BEATLINE, 40, nullptr);
 	SetTimer(TIMER_STATS, 1000, nullptr);
 }
 
 void CMainFrame::KillTimersStop()
 {
+	KillTimer(TIMER_BEATLINE);
+	m_beatLine.Reset();
 	KillTimer(TIMER_STREAMPOSPOLLER2);
 	KillTimer(TIMER_STREAMPOSPOLLER);
 	KillTimer(TIMER_STATS);
@@ -10947,7 +11019,7 @@ void CMainFrame::OnPlaylistOpenFolder()
 void CMainFrame::OnMouseWheelSwitch()
 {
 	CAppSettings& s = AfxGetAppSettings();
-	s.bMouseWheelSecondSet = !s.bMouseWheelSecondSet;
+	s.nMouseWheelSet = (s.nMouseWheelSet + 1) % CAppSettings::MOUSE_WHEEL_SETS;
 
 	auto GetCmdName = [&s](const UINT cmd) {
 		for (const auto& wc : s.wmcmds) {
@@ -18718,6 +18790,7 @@ afx_msg void CMainFrame::OnLanguage(UINT nID)
 
 	CMenu defaultMenu;
 	defaultMenu.LoadMenuW(IDR_MAINFRAME);
+	ArrangeMainMenu(defaultMenu);
 	CMenu* oldMenu = GetMenu();
 	if (oldMenu) {
 		// Attach the new menu to the window only if there was a menu before
@@ -21250,6 +21323,7 @@ void CMainFrame::ResetMenu()
 
 	CMenu defaultMenu;
 	defaultMenu.LoadMenuW(IDR_MAINFRAME);
+	ArrangeMainMenu(defaultMenu);
 
 	CMenu* oldMenu = GetMenu();
 	if (oldMenu) {

@@ -403,11 +403,9 @@ void CPPageOSD::OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar)
 
 	if (*pScrollBar == m_TransparentCtrl) {
 		UpdateData();
-		int nOSDTransparent = s.nOSDTransparent;
+		// the message is drawn later, OnCancel() restores the value
 		s.nOSDTransparent = m_nTransparent;
 		OnChangeOSD();
-
-		s.nOSDTransparent = nOSDTransparent;
 	}
 
 	SetModified();
@@ -427,7 +425,7 @@ void CPPageOSD::OnBnClickedDefault()
 	m_edFontSize   = 18;
 	m_bFontShadow  = FALSE;
 	m_bFontAA      = TRUE;
-	m_nTransparent = s.nOSDTransparent = 100;
+	m_nTransparent = s.nOSDTransparent = 140;
 	m_nBorder      = 1;
 	m_colorFont    = RGB(224, 224, 224);
 	m_colorGrad1   = RGB(32, 40, 48);

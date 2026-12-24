@@ -135,6 +135,10 @@
 #define IDS_RS_MOUSE_WHEEL_RIGHT			L"WheelRight"
 #define IDS_RS_MOUSE_WHEEL_UP_2				L"WheelUp2"
 #define IDS_RS_MOUSE_WHEEL_DOWN_2			L"WheelDown2"
+#define IDS_RS_MOUSE_WHEEL_UP_3				L"WheelUp3"
+#define IDS_RS_MOUSE_WHEEL_DOWN_3			L"WheelDown3"
+#define IDS_RS_MOUSE_WHEEL_UP_4				L"WheelUp4"
+#define IDS_RS_MOUSE_WHEEL_DOWN_4			L"WheelDown4"
 #define IDS_RS_MOUSE_GESTURE_LEFT			L"GestureLeft"
 #define IDS_RS_MOUSE_GESTURE_RIGHT			L"GestureRight"
 
@@ -234,6 +238,7 @@
 #define IDS_RS_ACCENTCOLOR					L"AccentColor"
 #define IDS_RS_BARSTYLE						L"BarStyle"
 #define IDS_RS_BARSIZE						L"BarSize"
+#define IDS_RS_PLAYLISTROWSTYLE				L"PlaylistRowStyle"
 #define IDS_RS_DARKMENU						L"DarkMenu"
 #define IDS_RS_DARKTITLE					L"DarkTitle"
 #define IDS_RS_DARKDIALOGS					L"DarkDialogs"

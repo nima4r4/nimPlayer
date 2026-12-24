@@ -246,6 +246,10 @@ HRESULT CAudioSwitcherFilter::Transform(IMediaSample* pIn, IMediaSample* pOut)
 
 	// bitsreaming
 	if (audio_sampleformat == SAMPLE_FMT_NONE) {
+		{
+			CAutoLock lock(&m_csLevels);
+			m_levels.clear();
+		}
 		if (inputTimeValid) {
 			rtStart += m_rtAudioTimeShift / m_dRate;
 			rtStop  += m_rtAudioTimeShift / m_dRate;
@@ -431,7 +435,64 @@ HRESULT CAudioSwitcherFilter::Transform(IMediaSample* pIn, IMediaSample* pOut)
 	rtStop  += m_rtAudioTimeShift / m_dRate;
 	pOut->SetTime(&rtStart, &rtStop);
 
+	AddAudioLevels(pDataOut, output_sampleformat, output_channels, audio_samples, audio_samplerate, rtStart);
+
 	return S_OK;
+}
+
+void CAudioSwitcherFilter::AddAudioLevels(const BYTE* data, const SampleFormat sampleformat, const unsigned channels, const int samples, const unsigned samplerate, const REFERENCE_TIME rtStart)
+{
+	const int blockSize = samplerate / 50; // 20 ms
+	if (blockSize <= 0 || !channels) {
+		return;
+	}
+
+	CAutoLock lock(&m_csLevels);
+
+	for (int start = 0; start < samples; start += blockSize) {
+		const int end = std::min(start + blockSize, samples);
+		double sum = 0;
+		int count = 0;
+		// a quarter of the samples is enough
+		for (int i = start; i < end; i += 4) {
+			for (unsigned ch = 0; ch < channels; ch++) {
+				const size_t n = (size_t)i * channels + ch;
+				double value;
+				switch (sampleformat) {
+				case SAMPLE_FMT_S16: value = ((const int16_t*)data)[n] / 32768.0;      break;
+				case SAMPLE_FMT_S24: value = (int8_t)data[n * 3 + 2] / 128.0;          break;
+				case SAMPLE_FMT_S32: value = ((const int32_t*)data)[n] / 2147483648.0; break;
+				case SAMPLE_FMT_FLT: value = ((const float*)data)[n];                  break;
+				default: return;
+				}
+				sum += value * value;
+				count++;
+			}
+		}
+		// -48 dB is silence, -12 dB is loud
+		const double dB = 10.0 * log10(sum / count + 1e-10);
+		const int level = std::clamp((int)((dB + 48.0) * 100.0 / 36.0), 0, 100);
+		m_levels.push_back({ m_rtSegmentStart + (REFERENCE_TIME)((rtStart + 10000000i64 * start / samplerate) * m_dRate), level });
+	}
+
+	while (m_levels.size() > 1000) {
+		m_levels.pop_front();
+	}
+}
+
+STDMETHODIMP_(int) CAudioSwitcherFilter::GetAudioLevel(REFERENCE_TIME rtTime)
+{
+	CAutoLock lock(&m_csLevels);
+
+	if (m_levels.empty()) {
+		return -1;
+	}
+	for (auto it = m_levels.rbegin(); it != m_levels.rend(); ++it) {
+		if (it->time <= rtTime) {
+			return rtTime - it->time < 20000000i64 ? it->level : -1;
+		}
+	}
+	return m_levels.back().level; // the player uses another time, for example for DVD
 }
 
 void CAudioSwitcherFilter::TransformMediaType(CMediaType& mt, const bool bForce16Bit/* = false*/)
@@ -568,6 +629,12 @@ HRESULT CAudioSwitcherFilter::DeliverNewSegment(REFERENCE_TIME tStart, REFERENCE
 	CAutoLock cAutoLock(&m_csTransform);
 
 	m_AudioFilter.Flush();
+
+	{
+		CAutoLock lock(&m_csLevels);
+		m_levels.clear();
+		m_rtSegmentStart = tStart;
+	}
 
 	return __super::DeliverNewSegment(tStart, tStop, dRate);
 }

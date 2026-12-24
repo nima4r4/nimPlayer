@@ -166,9 +166,10 @@ void CThemeOSD::OnTimer(UINT_PTR nIDEvent)
 	}
 }
 
-void CThemeOSD::Reposition(const int rightSpace)
+void CThemeOSD::Reposition(const int rightSpace, const int topSpace)
 {
 	m_rightSpace = rightSpace;
+	m_topSpace   = topSpace;
 
 	if (m_hWnd && IsWindowVisible()) {
 		if (m_content.kind == KIND_JUMP && Render()) { // depends on the height
@@ -187,7 +188,7 @@ void CThemeOSD::SetPosition()
 	switch (m_content.kind) {
 	case KIND_TEXT:
 		pos.x = m_content.bRight ? rc.right - m_rightSpace - m_size.cx - Scale(8) : Scale(8);
-		pos.y = Scale(10);
+		pos.y = m_topSpace + Scale(10);
 		break;
 	case KIND_VOLUME:
 		pos.x = (rc.right - m_size.cx) / 2;
@@ -295,7 +296,7 @@ bool CThemeOSD::Render()
 	image.fill      = PlateColor();
 	image.accent    = s.clrAccent;
 	image.iconColor = s.clrAccent;
-	image.opacity   = std::max(100 - s.nOSDTransparent * 100 / 255, 30);
+	image.opacity   = std::max(100 - s.nOSDTransparent * 100 / 255, 12);
 
 	struct line_t {
 		CString  text;
@@ -369,7 +370,7 @@ bool CThemeOSD::Render()
 		m_size.SetSize(width + (image.slant + glow) * 2, height + glow * 2);
 		image.plate.SetRect(CPoint(image.slant + glow, glow), CPoint(image.slant + glow + width, glow + height));
 		image.fill    = s.clrAccent;
-		image.opacity = 95;
+		image.opacity = std::min(image.opacity + 20, 100); // the sign must be visible on a bright video
 		image.bGlow   = true;
 		image.icon      = m_content.icon;
 		image.iconColor = ContrastTextColor(s.clrAccent);
@@ -383,7 +384,7 @@ bool CThemeOSD::Render()
 		const int textWidth = std::max(Measure(font, m_content.text).cx, Measure(font2, m_content.text2).cx);
 		m_size.SetSize(std::max(textWidth + Scale(70), Scale(200)), rcParent.Height());
 		image.shade   = m_content.bRight ? 1 : -1;
-		image.opacity = 85;
+		image.opacity = std::min(image.opacity + 5, 100);
 
 		const int middle = m_size.cy / 2;
 		const int left   = m_content.bRight ? m_size.cx - textWidth - Scale(24) : Scale(24);

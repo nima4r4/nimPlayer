@@ -174,9 +174,6 @@ private:
 	int m_button_idx = -1;
 
 	CToolTipCtrl m_buttonToolTip;
-	CBitmap m_buttonIcons; // premultiplied alpha
-	int m_buttonIconSize       = 0;
-	COLORREF m_buttonIconColor = CLR_INVALID;
 
 #define WIDTH_TABBUTTON 20
 	enum PLAYLIST_TYPE : int {
@@ -227,22 +224,29 @@ private:
 	enum {
 		LEFT,
 		RIGHT,
+		SEARCH,
 		ADD_FOLDER,
 		CLEAR,
-		MENU
+		MENU,
+		CLOSE,
+		BUTTON_COUNT
 	};
 	struct tab_button_t {
-		CString name;
 		CRect r;
 		bool bVisible = false;
 	};
-	tab_button_t m_tab_buttons[5] = {
-		{L"<"},
-		{L">"},
-		{L"", {}, true},
-		{L"", {}, true},
-		{L"::", {}, true}
-	};
+	tab_button_t m_tab_buttons[BUTTON_COUNT];
+
+	int GetHeaderHeight() const;
+	int GetFooterHeight() const;
+
+	// item in the colors of the theme
+	CFont m_playingFont;
+	CFont m_titleFont;
+	int  m_nCurrentRow      = -1;
+	int  m_currentRowState  = -1;
+	HICON GetExplorerIcon(const CPlaylistItem& pli, const int size, CString& label);
+	void DrawThemeRow(CDC& dc, const CRect& rcItem, const int nItem);
 
 	struct HICONDeleter {
 		void operator()(HICON icon) const noexcept {
@@ -257,7 +261,8 @@ private:
 	std::map<CString, HICONPtr> m_icons_large;
 
 	void TDrawBar();
-	void TDrawButtonIcon(CDC& dc, const CRect& rect, const int index);
+	void TDrawButton(CDC& dc, const int index);
+	void TDrawFooter();
 	void TUpdateToolTips();
 	void OnAddFolder();
 	void OnClear();
@@ -448,6 +453,10 @@ public:
 	afx_msg void OnSetFocus(CWnd* pOldWnd);
 
 	virtual void Invalidate() { m_list.Invalidate(); }
+
+	BOOL HasGripper() const override { return FALSE; } // the title is inside the bar
+	void RefreshList(); // another style of the items
+	void UpdateCurrentRow(); // the time and the heartbeat of the item that is played
 
 	void PasteFromClipboard();
 protected:

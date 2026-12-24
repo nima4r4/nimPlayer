@@ -20,6 +20,8 @@
 
 #pragma once
 
+#include "PlayerTileBar.h"
+
 class CMainFrame;
 
 // CFullscreenBar
@@ -53,6 +55,12 @@ class CFullscreenBar : public CWnd
 
 	CMainFrame* m_pMainFrame;
 
+	// Themes with tiles: the seek bar with the heartbeats and below it the same buttons as in the window.
+	CPlayerTileBar m_tileBar;
+	bool m_bTiles = false;
+	CBitmap m_seekBitmap;
+	std::array<int, 5> m_seekState = {};
+
 	CRect m_rects[PART_COUNT];
 	image_t m_icons;
 	image_t m_playIcons;
@@ -78,6 +86,7 @@ class CFullscreenBar : public CWnd
 	bool UpdateLayout();
 	bool UpdateVisibility();
 	void UpdateImages();
+	void PaintSeekBar(CDC& dc);
 
 	part_t HitTest(const CPoint& point) const;
 	REFERENCE_TIME GetDuration() const;
@@ -94,6 +103,7 @@ public:
 	// Opens the bar if the click is at the bottom edge or in the black area below the video.
 	bool OnFrameClick(const CPoint& screenPoint);
 	void Hide();
+	void UpdateBeat(); // the heartbeats have moved
 	bool IsShown() const { return m_hWnd && IsWindowVisible(); }
 
 protected:

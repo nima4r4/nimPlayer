@@ -156,7 +156,7 @@ LRESULT CSizingControlBarG::OnNcHitTest(CPoint point)
     GetWindowRect(rcBar);
 
     LRESULT nRet = baseCSizingControlBarG::OnNcHitTest(point);
-    if (nRet != HTCLIENT)
+    if (nRet != HTCLIENT || !HasGripper())
         return nRet;
 
     //MPC-BE custom code start

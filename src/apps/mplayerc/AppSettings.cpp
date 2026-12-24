@@ -412,6 +412,12 @@ void CAppSettings::CreateCommands()
 
 	addcmd(ID_PLAYLIST_OPENFOLDER, IDS_PLAYLIST_OPENFOLDER);
 	addcmd(ID_MOUSE_WHEEL_SWITCH, IDS_AG_MOUSE_WHEEL_SWITCH);
+	addcmd(ID_JUMP_FORWARD_20S, IDS_JUMP_FORWARD_20S);
+	addcmd(ID_JUMP_BACKWARD_20S, IDS_JUMP_BACKWARD_20S);
+	addcmd(ID_JUMP_FORWARD_50S, IDS_JUMP_FORWARD_50S);
+	addcmd(ID_JUMP_BACKWARD_50S, IDS_JUMP_BACKWARD_50S);
+	addcmd(ID_JUMP_FORWARD_120S, IDS_JUMP_FORWARD_120S);
+	addcmd(ID_JUMP_BACKWARD_120S, IDS_JUMP_BACKWARD_120S);
 	addcmd(ID_PLAY_JUMPBACKWARD, IDS_AG_JUMPBUTTON_BACKWARD);
 	addcmd(ID_PLAY_JUMPFORWARD, IDS_AG_JUMPBUTTON_FORWARD);
 	addcmd(ID_FILE_RECYCLE, IDS_AG_FILE_RECYCLE, VK_DELETE);
@@ -457,7 +463,7 @@ void CAppSettings::ResetSettings()
 
 	iCaptionMenuMode = MODE_SHOWCAPTIONMENU;
 	fHideNavigation = false;
-	nCS = CS_SEEKBAR | CS_TOOLBAR | CS_STATUSBAR;
+	nCS = CS_SEEKBAR | CS_TOOLBAR;
 
 	iDefaultVideoSize = DVS_FROMINSIDE;
 	bNoSmallUpscale = false;
@@ -593,7 +599,7 @@ void CAppSettings::ResetSettings()
 	bShufflePlaylistItems = false;
 	bHidePlaylistFullScreen = false;
 	bShowPlaylistTooltip = true;
-	bShowPlaylistSearchBar = true;
+	bShowPlaylistSearchBar = false;
 	bPlaylistNextOnError = true;
 	bPlaylistSkipInvalid = true;
 	bPlaylistDetermineDuration = false;
@@ -667,12 +673,16 @@ void CAppSettings::ResetSettings()
 	MouseMiddleClick    = { ID_MOUSE_WHEEL_SWITCH, 0, 0, 0 };
 	MouseX1Click        = { ID_NAVIGATE_SKIPBACK, 0, 0, 0 };
 	MouseX2Click        = { ID_NAVIGATE_SKIPFORWARD, 0, 0, 0 };
-	MouseWheelUp        = { ID_VOLUME_UP, 0, 0, 0 };
-	MouseWheelDown      = { ID_VOLUME_DOWN, 0, 0, 0 };
+	MouseWheelUp        = { ID_JUMP_FORWARD_20S, 0, 0, 0 };
+	MouseWheelDown      = { ID_JUMP_BACKWARD_20S, 0, 0, 0 };
 	MouseWheelLeft      = { ID_NAVIGATE_SKIPBACKFILE, 0, 0, 0 };
 	MouseWheelRight     = { ID_NAVIGATE_SKIPFORWARDFILE, 0, 0, 0 };
-	MouseWheelUp2       = { ID_PLAY_SEEKFORWARDMED, 0, 0, 0 };
-	MouseWheelDown2     = { ID_PLAY_SEEKBACKWARDMED, 0, 0, 0 };
+	MouseWheelUp2       = { ID_JUMP_FORWARD_50S, 0, 0, 0 };
+	MouseWheelDown2     = { ID_JUMP_BACKWARD_50S, 0, 0, 0 };
+	MouseWheelUp3       = { ID_JUMP_FORWARD_120S, 0, 0, 0 };
+	MouseWheelDown3     = { ID_JUMP_BACKWARD_120S, 0, 0, 0 };
+	MouseWheelUp4       = { ID_VOLUME_UP, 0, 0, 0 };
+	MouseWheelDown4     = { ID_VOLUME_DOWN, 0, 0, 0 };
 	MouseGestureLeft    = { ID_NAVIGATE_SKIPBACKFILE, 0, 0, 0 };
 	MouseGestureRight   = { ID_NAVIGATE_SKIPFORWARDFILE, 0, 0, 0 };
 	bMouseLeftClickOpenRecent = false;
@@ -701,7 +711,7 @@ void CAppSettings::ResetSettings()
 	nOSDSize = 18;
 	bOSDFontShadow = false;
 	bOSDFontAA = true;
-	nOSDTransparent = 100;
+	nOSDTransparent = 140;
 	nOSDBorder = 1;
 
 	clrFaceABGR = 0x00ffffff;
@@ -709,6 +719,7 @@ void CAppSettings::ResetSettings()
 	clrAccent = ACCENT_COLOR_GREEN;
 	nBarStyle = BAR_STYLE_CONSOLE;
 	nBarSize = BAR_SIZE_MEDIUM;
+	nPlaylistRowStyle = PLAYLIST_ROW_FILLED;
 
 
 	clrFontABGR  = RGB(224, 224, 224);
@@ -797,7 +808,7 @@ void CAppSettings::ResetSettings()
 	iSmartSeekVR = 0;
 	fChapterMarker = true;
 	fFlybar = true;
-	fFlybarOnTop = false;
+	fFlybarOnTop = true;
 	iPlsFontPercent = 100;
 	iToolbarSize = 32;
 
@@ -1310,6 +1321,24 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	if (profile.ReadString(IDS_R_MOUSE, IDS_RS_MOUSE_WHEEL_DOWN_2, str)) {
 		swscanf_s(str, L"%u;%u;%u;%u", &MouseWheelDown2.normal, &MouseWheelDown2.ctrl, &MouseWheelDown2.shift, &MouseWheelDown2.rbtn);
 	}
+	if (profile.ReadString(IDS_R_MOUSE, IDS_RS_MOUSE_WHEEL_UP_3, str)) {
+		swscanf_s(str, L"%u;%u;%u;%u", &MouseWheelUp3.normal, &MouseWheelUp3.ctrl, &MouseWheelUp3.shift, &MouseWheelUp3.rbtn);
+	} else {
+		// settings from a version with two sets: 20 s, 50 s, 120 s and volume are the new sets
+		MouseWheelUp.normal    = ID_JUMP_FORWARD_20S;
+		MouseWheelDown.normal  = ID_JUMP_BACKWARD_20S;
+		MouseWheelUp2.normal   = ID_JUMP_FORWARD_50S;
+		MouseWheelDown2.normal = ID_JUMP_BACKWARD_50S;
+	}
+	if (profile.ReadString(IDS_R_MOUSE, IDS_RS_MOUSE_WHEEL_DOWN_3, str)) {
+		swscanf_s(str, L"%u;%u;%u;%u", &MouseWheelDown3.normal, &MouseWheelDown3.ctrl, &MouseWheelDown3.shift, &MouseWheelDown3.rbtn);
+	}
+	if (profile.ReadString(IDS_R_MOUSE, IDS_RS_MOUSE_WHEEL_UP_4, str)) {
+		swscanf_s(str, L"%u;%u;%u;%u", &MouseWheelUp4.normal, &MouseWheelUp4.ctrl, &MouseWheelUp4.shift, &MouseWheelUp4.rbtn);
+	}
+	if (profile.ReadString(IDS_R_MOUSE, IDS_RS_MOUSE_WHEEL_DOWN_4, str)) {
+		swscanf_s(str, L"%u;%u;%u;%u", &MouseWheelDown4.normal, &MouseWheelDown4.ctrl, &MouseWheelDown4.shift, &MouseWheelDown4.rbtn);
+	}
 	if (profile.ReadString(IDS_R_MOUSE, IDS_RS_MOUSE_GESTURE_LEFT, str)) {
 		swscanf_s(str, L"%u;%u;%u;%u", &MouseGestureLeft.normal, &MouseGestureLeft.ctrl, &MouseGestureLeft.shift, &MouseGestureLeft.rbtn);
 	}
@@ -1355,6 +1384,7 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	clrAccent &= 0x00ffffff;
 	profile.ReadInt(IDS_R_THEME, IDS_RS_BARSTYLE, nBarStyle, BAR_STYLE_CONSOLE, BAR_STYLE_COUNT - 1);
 	profile.ReadInt(IDS_R_THEME, IDS_RS_BARSIZE, nBarSize, BAR_SIZE_SMALL, BAR_SIZE_COUNT - 1);
+	profile.ReadInt(IDS_R_THEME, IDS_RS_PLAYLISTROWSTYLE, nPlaylistRowStyle, PLAYLIST_ROW_LINE, PLAYLIST_ROW_COUNT - 1);
 	profile.ReadBool(IDS_R_THEME, IDS_RS_DARKMENU, bDarkMenu);
 	profile.ReadBool(IDS_R_THEME, IDS_RS_DARKTITLE, bDarkTitle);
 	profile.ReadBool(IDS_R_THEME, IDS_RS_DARKDIALOGS, bDarkDialogs);
@@ -1534,8 +1564,18 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	if (settingsLevel < 2) {
 		bDarkDialogs = true;
 	}
+	if (settingsLevel < 3) {
+		if (nOSDTransparent == 100) {
+			nOSDTransparent = 140;
+		}
+		nCS &= ~CS_STATUSBAR;
+		bShowPlaylistSearchBar = false; // there is a button for it now
+	}
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_USE_FLYBAR, fFlybar);
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_USE_FLYBAR_ONTOP, fFlybarOnTop);
+	if (settingsLevel < 3) {
+		fFlybarOnTop = true; // the bar at the top belongs to the fullscreen mode now
+	}
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_PLAYLISTFONTPERCENT, iPlsFontPercent, 100, 200);
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_TOOLBAR_SIZE, iToolbarSize, 24, 48);
 	iToolbarSize -= iToolbarSize % 4;
@@ -1978,6 +2018,14 @@ void CAppSettings::SaveSettings()
 	profile.WriteString(IDS_R_MOUSE, IDS_RS_MOUSE_WHEEL_UP_2, str);
 	str.Format(L"%u;%u;%u;%u", MouseWheelDown2.normal, MouseWheelDown2.ctrl, MouseWheelDown2.shift, MouseWheelDown2.rbtn);
 	profile.WriteString(IDS_R_MOUSE, IDS_RS_MOUSE_WHEEL_DOWN_2, str);
+	str.Format(L"%u;%u;%u;%u", MouseWheelUp3.normal, MouseWheelUp3.ctrl, MouseWheelUp3.shift, MouseWheelUp3.rbtn);
+	profile.WriteString(IDS_R_MOUSE, IDS_RS_MOUSE_WHEEL_UP_3, str);
+	str.Format(L"%u;%u;%u;%u", MouseWheelDown3.normal, MouseWheelDown3.ctrl, MouseWheelDown3.shift, MouseWheelDown3.rbtn);
+	profile.WriteString(IDS_R_MOUSE, IDS_RS_MOUSE_WHEEL_DOWN_3, str);
+	str.Format(L"%u;%u;%u;%u", MouseWheelUp4.normal, MouseWheelUp4.ctrl, MouseWheelUp4.shift, MouseWheelUp4.rbtn);
+	profile.WriteString(IDS_R_MOUSE, IDS_RS_MOUSE_WHEEL_UP_4, str);
+	str.Format(L"%u;%u;%u;%u", MouseWheelDown4.normal, MouseWheelDown4.ctrl, MouseWheelDown4.shift, MouseWheelDown4.rbtn);
+	profile.WriteString(IDS_R_MOUSE, IDS_RS_MOUSE_WHEEL_DOWN_4, str);
 	str.Format(L"%u;%u;%u;%u", MouseGestureLeft.normal, MouseGestureLeft.ctrl, MouseGestureLeft.shift, MouseGestureLeft.rbtn);
 	profile.WriteString(IDS_R_MOUSE, IDS_RS_MOUSE_GESTURE_LEFT, str);
 	str.Format(L"%u;%u;%u;%u", MouseGestureRight.normal, MouseGestureRight.ctrl, MouseGestureRight.shift, MouseGestureRight.rbtn);
@@ -2014,6 +2062,7 @@ void CAppSettings::SaveSettings()
 	profile.WriteHex32(IDS_R_THEME, IDS_RS_ACCENTCOLOR, clrAccent);
 	profile.WriteInt(IDS_R_THEME, IDS_RS_BARSTYLE, nBarStyle);
 	profile.WriteInt(IDS_R_THEME, IDS_RS_BARSIZE, nBarSize);
+	profile.WriteInt(IDS_R_THEME, IDS_RS_PLAYLISTROWSTYLE, nPlaylistRowStyle);
 	profile.WriteBool(IDS_R_THEME, IDS_RS_DARKMENU, bDarkMenu);
 	profile.WriteBool(IDS_R_THEME, IDS_RS_DARKTITLE, bDarkTitle);
 	profile.WriteBool(IDS_R_THEME, IDS_RS_DARKDIALOGS, bDarkDialogs);
@@ -2062,7 +2111,7 @@ void CAppSettings::SaveSettings()
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_JUMPDISTM, nJumpDistM);
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_JUMPDISTL, nJumpDistL);
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_JUMPBUTTON, nJumpButton);
-	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_SETTINGSLEVEL, 2);
+	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_SETTINGSLEVEL, 3);
 
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_DLGPROPX, iDlgPropX);
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_DLGPROPY, iDlgPropY);
@@ -2606,4 +2655,14 @@ CStringW ParseFileName(const CStringW& param)
 	}
 
 	return param;
+}
+
+const CAppSettings::MOUSE_ASSIGNMENT& CAppSettings::GetMouseWheel(const bool bUp) const
+{
+	switch (nMouseWheelSet) {
+	case 1:  return bUp ? MouseWheelUp2 : MouseWheelDown2;
+	case 2:  return bUp ? MouseWheelUp3 : MouseWheelDown3;
+	case 3:  return bUp ? MouseWheelUp4 : MouseWheelDown4;
+	default: return bUp ? MouseWheelUp  : MouseWheelDown;
+	}
 }

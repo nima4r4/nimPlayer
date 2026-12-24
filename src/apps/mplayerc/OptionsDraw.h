@@ -82,6 +82,7 @@ struct mini_player_t {
 	int      barSize  = 1;    // bar_size_t
 	bool     bMessage = false; // show a message on the video
 	bool     bThemeMessage = false;
+	int      messageOpacity = 90; // percent
 };
 void DrawMiniPlayer(CSvgDraw& svg, const int left, const int top, const int width, const int height, const mini_player_t& player);
 

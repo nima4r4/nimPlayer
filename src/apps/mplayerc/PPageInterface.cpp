@@ -226,7 +226,7 @@ BOOL CPPageInterface::OnApply()
 		pFrame->m_wndToolBar.ScaleToolbar();
 		pFrame->RecalcLayout();
 
-		pFrame->m_wndFlyBar.UpdateButtonImages();
+		pFrame->m_wndFlyBar.Refresh();
 		pFrame->m_OSD.UpdateButtonImages();
 	}
 

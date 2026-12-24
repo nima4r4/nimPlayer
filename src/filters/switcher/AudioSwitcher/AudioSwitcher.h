@@ -29,6 +29,7 @@
 #include "StreamSwitcher.h"
 #include "IAudioSwitcherFilter.h"
 #include "AudioNormalizer.h"
+#include <deque>
 
 #define AudioSwitcherName L"MPC AudioSwitcher"
 
@@ -75,6 +76,17 @@ class __declspec(uuid("18C16B08-6497-420e-AD14-22D21C2CEAB7"))
 
 	REFERENCE_TIME m_rtNextStart;
 
+	// loudness of the last seconds
+	struct level_t {
+		REFERENCE_TIME time;
+		int level;
+	};
+	CCritSec m_csLevels;
+	std::deque<level_t> m_levels;
+	REFERENCE_TIME m_rtSegmentStart = 0;
+
+	void AddAudioLevels(const BYTE* data, const SampleFormat sampleformat, const unsigned channels, const int samples, const unsigned samplerate, const REFERENCE_TIME rtStart);
+
 	void CheckSupportedOutputMediaType() override;
 
 public:
@@ -101,6 +113,7 @@ public:
 	STDMETHODIMP SetAudioFilter1(const char* str_filter) override;
 	STDMETHODIMP_(int) GetAudioFilterState() override;
 	STDMETHODIMP SetAudioFiltersNotForStereo(bool bDisableForStereo) override;
+	STDMETHODIMP_(int) GetAudioLevel(REFERENCE_TIME rtTime) override;
 
 	// IAMStreamSelect
 	STDMETHODIMP Enable(long lIndex, DWORD dwFlags) override;

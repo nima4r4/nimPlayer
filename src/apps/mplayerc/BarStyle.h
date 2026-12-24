@@ -45,6 +45,19 @@ enum tile_icon_t : int {
 	TILE_ICON_MORE,
 	TILE_ICON_SPEAKER,
 	TILE_ICON_MUTED,
+	TILE_ICON_SEARCH,
+	TILE_ICON_ADD_FOLDER,
+	TILE_ICON_CLEAR_LIST,
+	TILE_ICON_DOTS,
+	TILE_ICON_LOCKED,
+	TILE_ICON_UNLOCKED,
+	TILE_ICON_OPTIONS,
+	TILE_ICON_INFO,
+	TILE_ICON_WINDOWED,
+	TILE_ICON_MINIMIZE,
+	TILE_ICON_MAXIMIZE,
+	TILE_ICON_RESTORE,
+	TILE_ICON_CLOSE,
 	TILE_ICON_COUNT
 };
 
@@ -86,6 +99,9 @@ int GetTileSlant(const int height);
 CStringA MakeTileBarSvg(const CSize& size, const int scale, const COLORREF background,
 	const std::vector<tile_t>& tiles, const volume_steps_t& volume);
 
+// Draws a single icon, the background stays visible.
+void DrawTileIcon(CDC& dc, const CRect& rect, const tile_icon_t icon, const COLORREF color);
+
 // Heartbeat that runs through the "Pause" tile. The phase is 0..999, -1 gives a flat line.
 CStringA MakeBeatSvg(const CSize& size, const COLORREF background, const COLORREF ink, const int phase);
 
@@ -106,16 +122,51 @@ struct osd_image_t {
 };
 CStringA MakeOsdSvg(const CSize& size, const int scale, const osd_image_t& image);
 
-// Seek bar: a slanted bar, the played part has the accent color and contains a line that ends with a heartbeat.
+// Look of the item that is played in the playlist
+enum playlist_row_t : int {
+	PLAYLIST_ROW_LINE = 0, // line with a heartbeat at the lower edge
+	PLAYLIST_ROW_FILLED,   // the played part is filled with the accent color
+	PLAYLIST_ROW_COUNT
+};
+
+// CBeatLine - line with heartbeats that run from the right to the left. Loud sound gives high beats, quiet sound nearly a flat line.
+// It is moved by the main window and drawn by the seek bars and by the playlist.
+class CBeatLine
+{
+	struct beat_t {
+		int age;    // ms
+		int height; // percent
+	};
+	std::vector<beat_t> m_beats; // the oldest one is the first
+	int m_wait = 0; // ms since the last beat
+	int m_peak = 0;
+
+public:
+	struct line_t {
+		CRect    rect;           // the front of the line is on the right side
+		int      baseline = 50;  // percent of the height, the beats go only up if it is below the middle
+		CRect    space = { 0, 0, 0, 0 }; // high beats are only allowed here, empty: everywhere
+		COLORREF color = 0;
+		int      width = 20;     // 1/10 pixel for 96 dpi
+		int      opacityLeft   = 6; // percent
+		int      opacityMiddle = 20;
+		int      opacityRight  = 70;
+	};
+
+	void Reset() { m_beats.clear(); m_wait = m_peak = 0; }
+	// The level is 0..100, -1 if it is unknown.
+	void Advance(const int ms, const int level);
+	void Draw(CDC& dc, const int scale, const line_t& line) const;
+};
+
+// Seek bar, the played part has the accent color. The line with the heartbeats is drawn on top of it.
 struct heartbeat_t {
-	CRect    rect;           // position without the slant
+	CRect    rect;
 	int      position  = -1; // end of the played part, -1: nothing is loaded
 	int      buffered  = -1; // end of the available part, -1: everything is available
-	int      lineStart = -1; // the line starts here, after the text in the played part, -1: only the heartbeat
 	COLORREF background = 0;
 	COLORREF channel    = 0;
 	COLORREF accent     = 0;
-	COLORREF ink        = 0; // color of the line
 };
 
 // Space that the heartbeat needs at the end of the played part.

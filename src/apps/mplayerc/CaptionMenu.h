@@ -30,6 +30,7 @@ class CCaptionMenu : public CLayerWindow
 	struct item_t {
 		CString text;
 		CRect   rect;
+		UINT    command = 0; // no submenu
 	};
 	std::vector<item_t> m_items;
 
@@ -38,6 +39,7 @@ class CCaptionMenu : public CLayerWindow
 	int     m_hot     = -1;
 	int     m_open    = -1;
 	int     m_next    = -1;
+	UINT    m_command = 0;
 	bool    m_bActive = true;
 	bool    m_bCaptionHidden = false; // the original title is not drawn
 

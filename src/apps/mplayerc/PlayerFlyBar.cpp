@@ -20,369 +20,389 @@
 
 #include "stdafx.h"
 #include "MainFrm.h"
-#include "DSUtil/FileHandle.h"
-#include "WicUtils.h"
+#include "Misc.h"
+#include "BarStyle.h"
 #include "PlayerFlyBar.h"
 
-// CPrevView
+namespace
+{
+	COLORREF BarColor() { return ThemeRGB(10, 10, 14); }
+}
+
+// CFlyBar
+
+IMPLEMENT_DYNAMIC(CFlyBar, CWnd)
+
+BEGIN_MESSAGE_MAP(CFlyBar, CWnd)
+	ON_WM_MOUSEACTIVATE()
+	ON_WM_LBUTTONDOWN()
+	ON_WM_LBUTTONUP()
+	ON_WM_MOUSEMOVE()
+	ON_WM_MOUSELEAVE()
+	ON_WM_MOUSEWHEEL()
+	ON_WM_SETCURSOR()
+	ON_WM_CAPTURECHANGED()
+	ON_WM_PAINT()
+	ON_WM_ERASEBKGND()
+END_MESSAGE_MAP()
 
 CFlyBar::CFlyBar(CMainFrame* pMainFrame)
 	: m_pMainFrame(pMainFrame)
 {
 }
 
-CFlyBar::~CFlyBar()
-{
-	if (m_pButtonImages) {
-		delete m_pButtonImages;
-	}
-}
-
 HRESULT CFlyBar::Create(CWnd* pWnd)
 {
-	if (!CreateEx(WS_EX_TOPMOST | WS_EX_LAYERED, AfxRegisterWndClass(0), nullptr, WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, RECT{0,0,0,0}, pWnd, 0, nullptr)) {
+	const LPCWSTR className = AfxRegisterWndClass(0, ::LoadCursorW(nullptr, IDC_ARROW));
+	if (!CreateEx(WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, className, L"FlyBar", WS_POPUP, CRect(0, 0, 0, 0), pWnd, 0)) {
 		DLog(L"Failed to create Flybar Window");
 		return E_FAIL;
 	}
 	ModifyStyleEx(WS_EX_LAYOUTRTL, WS_EX_NOINHERITLAYOUT);
-	SetLayeredWindowAttributes(RGB(255, 0, 255), 150, LWA_ALPHA | LWA_COLORKEY);
 
-	if (AfxGetAppSettings().fFlybarOnTop) {
-		ShowWindow(SW_SHOWNOACTIVATE);
+	m_tooltip.Create(this, TTS_ALWAYSTIP);
+	for (int i = 0; i < PART_COUNT; i++) {
+		m_tooltip.AddTool(this, L"", CRect(0, 0, 0, 0), i + 1);
 	}
+	m_tooltip.Activate(TRUE);
+	m_opacity = 0;
+	m_state.Empty();
 
 	return S_OK;
 }
 
-IMPLEMENT_DYNAMIC(CFlyBar, CWnd)
-
-BEGIN_MESSAGE_MAP(CFlyBar, CWnd)
-	ON_WM_CREATE()
-	ON_WM_LBUTTONUP()
-	ON_WM_MOUSEMOVE()
-	ON_WM_MOUSELEAVE()
-	ON_WM_PAINT()
-	ON_WM_ERASEBKGND()
-END_MESSAGE_MAP()
-
-// CFlyBar message handlers
-
-BOOL CFlyBar::PreTranslateMessage(MSG* pMsg)
-{
-	m_tooltip.RelayEvent(pMsg);
-
-	switch (pMsg->message) {
-		case WM_LBUTTONDOWN :
-		case WM_LBUTTONDBLCLK :
-		case WM_MBUTTONDOWN :
-		case WM_MBUTTONUP :
-		case WM_MBUTTONDBLCLK :
-		case WM_RBUTTONDOWN :
-		case WM_RBUTTONUP :
-		case WM_RBUTTONDBLCLK :
-			GetParentFrame()->SetFocus();
-			break;
-	}
-
-	return CWnd::PreTranslateMessage(pMsg);
-}
-
 BOOL CFlyBar::PreCreateWindow(CREATESTRUCT& cs)
 {
-	if (!CWnd::PreCreateWindow(cs)) {
+	if (!__super::PreCreateWindow(cs)) {
 		return FALSE;
 	}
-
 	cs.style &= ~WS_BORDER;
 
 	return TRUE;
 }
 
-int CFlyBar::OnCreate(LPCREATESTRUCT lpCreateStruct)
+BOOL CFlyBar::PreTranslateMessage(MSG* pMsg)
 {
-	if (CWnd::OnCreate(lpCreateStruct) == -1) {
-		return -1;
+	if (m_tooltip.m_hWnd) {
+		m_tooltip.RelayEvent(pMsg);
 	}
 
-	m_tooltip.Create(this, TTS_ALWAYSTIP);
-	EnableToolTips(true);
+	return __super::PreTranslateMessage(pMsg);
+}
 
-	m_tooltip.AddTool(this, L"");
-	m_tooltip.Activate(TRUE);
+int CFlyBar::Scale(const int value) const
+{
+	return m_pMainFrame->ScaleY(value);
+}
 
-	m_tooltip.SetDelayTime(TTDT_AUTOPOP, -1);
-	m_tooltip.SetDelayTime(TTDT_INITIAL, 500);
-	m_tooltip.SetDelayTime(TTDT_RESHOW, 0);
+bool CFlyBar::IsFullWidth() const
+{
+	return m_pMainFrame->m_bFullScreen;
+}
 
-	return 0;
+void CFlyBar::SetPosition(const CRect& rcView)
+{
+	const auto& s = AfxGetAppSettings();
+	const int height = Scale(36);
+	const int margin = Scale(10);
+
+	CRect rc(rcView);
+	if (!IsFullWidth()) {
+		rc.right -= margin;
+		rc.top   += margin;
+		rc.left   = std::max(rcView.left, rc.right - Scale(3 + 6 * 2) - height * PART_COUNT);
+	}
+	rc.bottom = rc.top + height;
+
+	if (m_opacity != s.iFullscreenBarOpacity) {
+		m_opacity = s.iFullscreenBarOpacity;
+		SetLayeredWindowAttributes(0, (BYTE)(m_opacity * 255 / 100), LWA_ALPHA);
+	}
+
+	CRect rcOld;
+	GetWindowRect(&rcOld);
+	if (rcOld != rc) {
+		MoveWindow(rc);
+	}
+	Refresh();
+}
+
+void CFlyBar::Refresh()
+{
+	if (m_hWnd && GetState() != m_state) {
+		CalcButtonsRect();
+		UpdateToolTips();
+		Invalidate(FALSE);
+	}
+}
+
+int CFlyBar::GetRightSpace() const
+{
+	if (!m_hWnd || !IsWindowVisible() || IsFullWidth()) {
+		return 0;
+	}
+	CRect rc;
+	GetWindowRect(&rc);
+	return rc.Width() + Scale(20);
+}
+
+int CFlyBar::GetTopSpace() const
+{
+	if (!m_hWnd || !IsWindowVisible() || !IsFullWidth()) {
+		return 0;
+	}
+	CRect rc;
+	GetWindowRect(&rc);
+	return rc.Height();
+}
+
+CString CFlyBar::GetTitle() const
+{
+	return IsFullWidth() && m_pMainFrame->GetLoadState() == MLS_LOADED ? CString(m_pMainFrame->GetFileNameOrTitleOrPath()) : CString();
+}
+
+CString CFlyBar::GetState() const
+{
+	const auto& s = AfxGetAppSettings();
+	CRect rc;
+	GetClientRect(&rc);
+
+	CString state;
+	state.Format(L"%d,%d,%d,%d,%d,%d,%d,%06x,%06x,%d,%s", rc.Width(), rc.Height(), m_hot, m_pressed, s.fFlybarOnTop, m_pMainFrame->m_bFullScreen,
+		m_pMainFrame->IsZoomed(), s.clrAccent, BarColor(), IsPartEnabled(PART_INFO), GetTitle().GetString());
+	return state;
 }
 
 void CFlyBar::CalcButtonsRect()
 {
-	CRect rcBar;
-	GetWindowRect(&rcBar);
+	CRect rc;
+	GetClientRect(&rc);
 
-	r_ExitIcon		= CRect(rcBar.right - 5 - (iw),     rcBar.top + 5, rcBar.right - 5,            rcBar.bottom - 5);
-	r_RestoreIcon	= CRect(rcBar.right - 5 - (iw * 2), rcBar.top + 5, rcBar.right - 5 - (iw),     rcBar.bottom - 5);
-	r_MinIcon		= CRect(rcBar.right - 5 - (iw * 3), rcBar.top + 5, rcBar.right - 5 - (iw * 2), rcBar.bottom - 5);
-	r_FSIcon		= CRect(rcBar.right - 5 - (iw * 4), rcBar.top + 5, rcBar.right - 5 - (iw * 3), rcBar.bottom - 5);
-	//
-	r_InfoIcon		= CRect(rcBar.right - 5 - (iw * 6), rcBar.top + 5, rcBar.right - 5 - (iw * 5), rcBar.bottom - 5);
-	r_SettingsIcon	= CRect(rcBar.right - 5 - (iw * 7), rcBar.top + 5, rcBar.right - 5 - (iw * 6), rcBar.bottom - 5);
-	//
-	r_LockIcon		= CRect(rcBar.right - 5 - (iw * 9), rcBar.top + 5, rcBar.right - 5 - (iw * 8), rcBar.bottom - 5);
+	int x = rc.right - Scale(6);
+	for (int i = PART_COUNT - 1; i >= 0; i--) {
+		m_rects[i].SetRect(x - rc.Height(), rc.top, x, rc.bottom);
+		x -= rc.Height();
+	}
 }
 
-void CFlyBar::Scale()
+void CFlyBar::UpdateToolTips()
 {
-	UpdateButtonImages();
+	const UINT tips[PART_COUNT] = {
+		(UINT)(AfxGetAppSettings().fFlybarOnTop ? IDS_TOOLTIP_UNLOCK : IDS_TOOLTIP_LOCK),
+		IDS_AG_OPTIONS,
+		IDS_AG_PROPERTIES,
+		(UINT)(m_pMainFrame->m_bFullScreen ? IDS_TOOLTIP_WINDOW : IDS_TOOLTIP_FULLSCREEN),
+		IDS_TOOLTIP_MINIMIZE,
+		(UINT)(m_pMainFrame->IsZoomed() ? IDS_TOOLTIP_RESTORE : IDS_TOOLTIP_MAXIMIZE),
+		IDS_AG_EXIT
+	};
+	for (int i = 0; i < PART_COUNT; i++) {
+		m_tooltip.SetToolRect(this, i + 1, m_rects[i]);
+		m_tooltip.UpdateTipText(ResStr(tips[i]), this, i + 1);
+	}
 }
 
-bool CFlyBar::UpdateButtonImages()
+bool CFlyBar::IsPartEnabled(const part_t part) const
 {
-	if (m_pMainFrame->m_svgFlybar.IsLoad()) {
-		int w = 0;
-		int h = m_pMainFrame->ScaleY(AfxGetAppSettings().iToolbarSize);
-		if (HBITMAP hBitmap = m_pMainFrame->m_svgFlybar.Rasterize(w, h)) {
-			if (w == h * 25) {
-				SAFE_DELETE(m_pButtonImages);
-				m_pButtonImages = DNew CImageList();
-				m_pButtonImages->Create(h, h, ILC_COLOR32 | ILC_MASK, 1, 0);
-				ImageList_Add(m_pButtonImages->GetSafeHandle(), hBitmap, nullptr);
+	return part != PART_INFO || m_pMainFrame->GetLoadState() == MLS_LOADED;
+}
 
-				iw = h;
-			}
-			DeleteObject(hBitmap);
-		}
-
-		if (m_pButtonImages) {
-			return true;
+CFlyBar::part_t CFlyBar::HitTest(const CPoint& point) const
+{
+	for (int i = 0; i < PART_COUNT; i++) {
+		if (m_rects[i].PtInRect(point)) {
+			return (part_t)i;
 		}
 	}
-
-	return false;
+	return PART_NONE;
 }
 
-void CFlyBar::DrawButton(CDC *pDC, int nImage, int x, int z)
+void CFlyBar::Execute(const part_t part)
 {
-	m_pButtonImages->Draw(pDC, nImage, POINT{ x - 5 - (iw * z), 5 }, ILD_NORMAL);
-}
-
-void CFlyBar::OnLButtonUp(UINT nFlags, CPoint point)
-{
-	m_pMainFrame->SetFocus();
-
-	CPoint p;
-	GetCursorPos(&p);
-	CalcButtonsRect();
-
-	m_btIdx = 0;
-
-	if (r_ExitIcon.PtInRect(p)) {
-		ShowWindow(SW_HIDE);
-		m_pMainFrame->PostMessageW(WM_COMMAND, ID_FILE_EXIT);
-	} else if (r_MinIcon.PtInRect(p)) {
+	switch (part) {
+	case PART_LOCK: {
+		auto& s = AfxGetAppSettings();
+		s.fFlybarOnTop = !s.fFlybarOnTop;
+		break;
+	}
+	case PART_OPTIONS:
+		m_pMainFrame->PostMessageW(WM_COMMAND, ID_VIEW_OPTIONS);
+		break;
+	case PART_INFO:
+		if (IsPartEnabled(part)) {
+			m_pMainFrame->PostMessageW(WM_COMMAND, ID_FILE_PROPERTIES);
+		}
+		break;
+	case PART_FULLSCREEN:
+		m_pMainFrame->PostMessageW(WM_COMMAND, ID_VIEW_FULLSCREEN);
+		break;
+	case PART_MINIMIZE:
 		m_pMainFrame->m_bTrayIcon ? m_pMainFrame->SendMessageW(WM_SYSCOMMAND, SC_MINIMIZE, -1) : m_pMainFrame->ShowWindow(SW_SHOWMINIMIZED);
 		m_pMainFrame->RepaintVideo();
-	} else if (r_RestoreIcon.PtInRect(p)) {
+		break;
+	case PART_RESTORE:
 		if (m_pMainFrame->m_bFullScreen) {
 			m_pMainFrame->ToggleFullscreen(true, true);
 		}
 		m_pMainFrame->ShowWindow(m_pMainFrame->IsZoomed() ? SW_SHOWNORMAL : SW_SHOWMAXIMIZED);
 		m_pMainFrame->RepaintVideo();
-		Invalidate();
-	} else if (r_SettingsIcon.PtInRect(p)) {
-		m_pMainFrame->PostMessageW(WM_COMMAND, ID_VIEW_OPTIONS);
-		Invalidate();
-	} else if (r_InfoIcon.PtInRect(p)) {
-		OAFilterState fs = m_pMainFrame->GetMediaState();
-		if (fs != -1) {
-			m_pMainFrame->PostMessageW(WM_COMMAND, ID_FILE_PROPERTIES);
-		}
-		Invalidate();
-	} else if (r_FSIcon.PtInRect(p)) {
-		m_pMainFrame->OnViewFullscreen();
-		Invalidate();
-	} else if (r_LockIcon.PtInRect(p)) {
-		CAppSettings& s = AfxGetAppSettings();
-		s.fFlybarOnTop = !s.fFlybarOnTop;
-		UpdateWnd(point);
+		break;
+	case PART_EXIT:
+		ShowWindow(SW_HIDE);
+		m_pMainFrame->PostMessageW(WM_COMMAND, ID_FILE_EXIT);
+		break;
 	}
+}
+
+int CFlyBar::OnMouseActivate(CWnd* pDesktopWnd, UINT nHitTest, UINT message)
+{
+	// the keyboard focus stays in the main window
+	return MA_NOACTIVATE;
+}
+
+void CFlyBar::OnLButtonDown(UINT nFlags, CPoint point)
+{
+	if (!m_pMainFrame->IsWindowEnabled()) {
+		return; // a dialog is open
+	}
+
+	m_pMainFrame->SetFocus();
+	m_pressed = HitTest(point);
+	if (m_pressed != PART_NONE) {
+		SetCapture();
+	}
+	Refresh();
+}
+
+void CFlyBar::OnLButtonUp(UINT nFlags, CPoint point)
+{
+	const part_t pressed = m_pressed;
+	if (pressed == PART_NONE) {
+		return;
+	}
+	m_pressed = PART_NONE;
+	ReleaseCapture();
+
+	if (pressed == HitTest(point)) {
+		Execute(pressed);
+	}
+	Refresh();
 }
 
 void CFlyBar::OnMouseMove(UINT nFlags, CPoint point)
 {
-	SetCursor(LoadCursorW(nullptr, IDC_HAND));
-
 	if (!m_bTrackingMouseLeave) {
-		TRACKMOUSEEVENT tme = { sizeof(tme), TME_LEAVE, GetSafeHwnd() };
-		if (TrackMouseEvent(&tme)) {
-			m_bTrackingMouseLeave = true;
-		}
+		TRACKMOUSEEVENT tme = { sizeof(tme), TME_LEAVE, m_hWnd };
+		m_bTrackingMouseLeave = !!TrackMouseEvent(&tme);
 	}
 
-	UpdateWnd(point);
+	m_hot = HitTest(point);
+	Refresh();
 }
 
 void CFlyBar::OnMouseLeave()
 {
 	m_bTrackingMouseLeave = false;
+	m_hot = PART_NONE;
+	Refresh();
 }
 
-void CFlyBar::UpdateWnd(CPoint point)
+BOOL CFlyBar::OnMouseWheel(UINT nFlags, short zDelta, CPoint point)
 {
-	ClientToScreen(&point);
+	m_pMainFrame->PostMessageW(WM_MOUSEWHEEL, MAKEWPARAM(nFlags, zDelta), MAKELPARAM(point.x, point.y));
+	return TRUE;
+}
 
-	CString str, str2;
-	m_tooltip.GetText(str,this);
+BOOL CFlyBar::OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message)
+{
+	CPoint point;
+	GetCursorPos(&point);
+	ScreenToClient(&point);
+	const part_t part = HitTest(point);
+	::SetCursor(::LoadCursorW(nullptr, part != PART_NONE && IsPartEnabled(part) ? IDC_HAND : IDC_ARROW));
+	return TRUE;
+}
 
-	if (r_ExitIcon.PtInRect(point)) {
-		if (str != ResStr(IDS_AG_EXIT)) {
-			m_tooltip.UpdateTipText(ResStr(IDS_AG_EXIT), this);
-		}
-		m_btIdx = 1;
+void CFlyBar::OnCaptureChanged(CWnd* pWnd)
+{
+	if (pWnd != this) {
+		m_pressed = PART_NONE;
 	}
-	else if (r_RestoreIcon.PtInRect(point)) {
-		WINDOWPLACEMENT wp;
-		wp.length = sizeof(wp);
-		m_pMainFrame->GetWindowPlacement(&wp);
-
-		str2 = (wp.showCmd == SW_SHOWMAXIMIZED) ? ResStr(IDS_TOOLTIP_RESTORE) : ResStr(IDS_TOOLTIP_MAXIMIZE);
-		if (str != str2) {
-			m_tooltip.UpdateTipText(str2, this);
-		}
-		m_btIdx = 2;
-	}
-	else if (r_MinIcon.PtInRect(point)) {
-		if (str != ResStr(IDS_TOOLTIP_MINIMIZE)) {
-			m_tooltip.UpdateTipText(ResStr(IDS_TOOLTIP_MINIMIZE), this);
-		}
-		m_btIdx = 3;
-	}
-	else if (r_FSIcon.PtInRect(point)) {
-		str2 = m_pMainFrame->m_bFullScreen ? ResStr(IDS_TOOLTIP_WINDOW) : ResStr(IDS_TOOLTIP_FULLSCREEN);
-		if (str != str2) {
-			m_tooltip.UpdateTipText(str2, this);
-		}
-		m_btIdx = 4;
-	}
-	else if (r_InfoIcon.PtInRect(point)) {
-		if (str != ResStr(IDS_AG_PROPERTIES)) {
-			m_tooltip.UpdateTipText(ResStr(IDS_AG_PROPERTIES), this);
-		}
-		m_btIdx = 6;
-	}
-	else if (r_SettingsIcon.PtInRect(point)) {
-		if (str != ResStr(IDS_AG_OPTIONS)) {
-			m_tooltip.UpdateTipText(ResStr(IDS_AG_OPTIONS), this);
-		}
-		m_btIdx = 7;
-	}
-	else if (r_LockIcon.PtInRect(point)) {
-		str2 = AfxGetAppSettings().fFlybarOnTop ? ResStr(IDS_TOOLTIP_UNLOCK) : ResStr(IDS_TOOLTIP_LOCK);
-		if (str != str2) {
-			m_tooltip.UpdateTipText(str2, this);
-		}
-		m_btIdx = 9;
-	}
-	else {
-		if (str.GetLength() > 0) {
-			m_tooltip.UpdateTipText(L"", this);
-		}
-		SetCursor(LoadCursorW(nullptr, IDC_ARROW));
-		m_btIdx = 0;
-	}
-
-	// set tooltip position
-	CRect r_tooltip;
-	m_tooltip.GetWindowRect(&r_tooltip);
-	MONITORINFO mi = { sizeof(mi) };
-	GetMonitorInfoW(MonitorFromWindow(this->m_hWnd, MONITOR_DEFAULTTONEAREST), &mi);
-	CPoint p;
-	p.x = std::max(0L, std::min(point.x, mi.rcMonitor.right - r_tooltip.Width()));
-	const int iCursorHeight = 24;
-	m_tooltip.SetWindowPos(nullptr, p.x, point.y + iCursorHeight, r_tooltip.Width(), r_tooltip.Height(), SWP_NOACTIVATE | SWP_NOZORDER);
-
-	Invalidate();
+	__super::OnCaptureChanged(pWnd);
 }
 
 void CFlyBar::OnPaint()
 {
-	CPaintDC dc(this);
-	DrawWnd();
-}
+	CPaintDC paintDC(this);
 
-void CFlyBar::DrawWnd()
-{
-	CClientDC dc(this);
-	if (IsWindowVisible()) {
-		const CAppSettings& s = AfxGetAppSettings();
+	CRect rc;
+	GetClientRect(&rc);
+	if (rc.IsRectEmpty()) {
+		return;
+	}
+	m_state = GetState();
 
-		CRect rcBar;
-		GetClientRect(&rcBar);
-		int x = rcBar.Width();
+	const auto& s = AfxGetAppSettings();
+	const COLORREF back = BarColor();
+	const COLORREF text = RGB(245, 240, 255);
 
-		WINDOWPLACEMENT wp;
-		wp.length = sizeof(wp);
-		m_pMainFrame->GetWindowPlacement(&wp);
-
-		OAFilterState fs = m_pMainFrame->GetMediaState();
-		CDC mdc;
-		mdc.CreateCompatibleDC(&dc);
-		CBitmap bm;
-		bm.CreateCompatibleBitmap(&dc, x, rcBar.Height());
-		CBitmap* pOldBm = mdc.SelectObject(&bm);
-		mdc.SetBkMode(TRANSPARENT);
-		mdc.FillSolidRect(rcBar, RGB(0, 0, 0));
-
-		int nImage = (m_btIdx == 1) ? IMG_EXIT_A : IMG_EXIT;
-		DrawButton(&mdc, nImage, x, 1);
-
-		if (wp.showCmd == SW_SHOWMAXIMIZED) {
-			nImage = (m_btIdx == 2) ? IMG_STDWND_A : IMG_STDWND;
-		} else {
-			nImage = (m_btIdx == 2) ? IMG_MAXWND_A : IMG_MAXWND;
-		}
-		DrawButton(&mdc, nImage, x, 2);
-
-		nImage = (m_btIdx == 3) ? IMG_MINWND_A : IMG_MINWND;
-		DrawButton(&mdc, nImage, x, 3);
-
-		if (m_pMainFrame->m_bFullScreen) {
-			nImage = (m_btIdx == 4) ? IMG_WINDOW_A : IMG_WINDOW;
-		} else {
-			nImage = (m_btIdx == 4) ? IMG_FULSCR_A : IMG_FULSCR;
-		}
-		DrawButton(&mdc, nImage, x, 4);
-
-		if (fs == -1) {
-			nImage = IMG_INFO_D;
-		} else {
-			nImage = (m_btIdx == 6) ? IMG_INFO_A : IMG_INFO;
-		}
-		DrawButton(&mdc, nImage, x, 6);
-
-		nImage = (m_btIdx == 7) ? IMG_SETS_A : IMG_SETS;
-		DrawButton(&mdc, nImage, x, 7);
-
-		if (s.fFlybarOnTop) {
-			nImage = (m_btIdx == 9) ? IMG_LOCK_A : IMG_LOCK;
-		} else {
-			nImage = (m_btIdx == 9) ? IMG_UNLOCK_A : IMG_UNLOCK;
-		}
-		DrawButton(&mdc, nImage, x, 9);
-
-		dc.BitBlt(0, 0, x, rcBar.Height(), &mdc, 0, 0, SRCCOPY);
-
-		mdc.SelectObject(pOldBm);
-		bm.DeleteObject();
-		mdc.DeleteDC();
+	CDC dc;
+	dc.CreateCompatibleDC(&paintDC);
+	CBitmap bitmap;
+	bitmap.CreateCompatibleBitmap(&paintDC, rc.Width(), rc.Height());
+	CBitmap* pOldBitmap = dc.SelectObject(&bitmap);
+	dc.FillSolidRect(rc, back);
+	if (!IsFullWidth()) {
+		dc.FillSolidRect(rc.left, rc.top, Scale(3), rc.Height(), s.clrAccent);
 	}
 
-	m_btIdx = 0;
-}
+	const tile_icon_t icons[PART_COUNT] = {
+		s.fFlybarOnTop ? TILE_ICON_LOCKED : TILE_ICON_UNLOCKED,
+		TILE_ICON_OPTIONS,
+		TILE_ICON_INFO,
+		m_pMainFrame->m_bFullScreen ? TILE_ICON_WINDOWED : TILE_ICON_FULLSCREEN,
+		TILE_ICON_MINIMIZE,
+		m_pMainFrame->IsZoomed() ? TILE_ICON_RESTORE : TILE_ICON_MAXIMIZE,
+		TILE_ICON_CLOSE
+	};
+	const int size = Scale(20);
+	for (int i = 0; i < PART_COUNT; i++) {
+		COLORREF color = BlendColor(text, back, 25);
+		if (!IsPartEnabled((part_t)i)) {
+			color = BlendColor(text, back, 70);
+		} else if (i == m_hot) {
+			color = s.clrAccent;
+			CRect rcHot(m_rects[i]);
+			rcHot.DeflateRect(Scale(3), Scale(3));
+			dc.FillSolidRect(rcHot, BlendColor(back, s.clrAccent, i == m_pressed ? 32 : 18));
+		}
+		const CPoint pt(m_rects[i].left + (m_rects[i].Width() - size) / 2, m_rects[i].top + (m_rects[i].Height() - size) / 2);
+		DrawTileIcon(dc, CRect(pt, CSize(size, size)), icons[i], color);
+	}
 
-BOOL CFlyBar::OnEraseBkgnd(CDC* pDC)
-{
-	return TRUE;
+	const CString title = GetTitle();
+	if (!title.IsEmpty()) {
+		const int fontHeight = Scale(16);
+		if (m_fontHeight != fontHeight) {
+			m_fontHeight = fontHeight;
+			LOGFONTW lf = {};
+			lf.lfHeight  = -fontHeight;
+			lf.lfWeight  = FW_SEMIBOLD;
+			lf.lfItalic  = TRUE;
+			lf.lfCharSet = DEFAULT_CHARSET;
+			lf.lfQuality = ANTIALIASED_QUALITY;
+			wcscpy_s(lf.lfFaceName, L"Segoe UI");
+			m_font.DeleteObject();
+			m_font.CreateFontIndirectW(&lf);
+		}
+		CFont* pOldFont = dc.SelectObject(&m_font);
+		dc.SetBkMode(TRANSPARENT);
+		dc.SetTextColor(text);
+		CRect rcText(rc.left + Scale(14), rc.top, m_rects[0].left - Scale(10), rc.bottom);
+		dc.DrawTextW(title, &rcText, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+		dc.SelectObject(pOldFont);
+	}
+
+	paintDC.BitBlt(0, 0, rc.Width(), rc.Height(), &dc, 0, 0, SRCCOPY);
+	dc.SelectObject(pOldBitmap);
 }
