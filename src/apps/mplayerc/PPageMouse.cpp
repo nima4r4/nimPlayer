@@ -258,11 +258,11 @@ BOOL CPPageMouse::OnInitDialog()
 
 	memcpy(m_table_saved, m_table_values, sizeof(m_table_saved));
 
-	CRect rcPicture(5, 150, 291, 241);
+	CRect rcPicture(5, 134, 291, 243);
 	MapDialogRect(&rcPicture);
-	m_picture.Create(this, rcPicture, 572, 182, IDC_OPTIONS_MOUSEPICTURE);
+	m_picture.Create(this, rcPicture, 572, 218, IDC_OPTIONS_MOUSEPICTURE);
 
-	CRect rcMode(5, 243, 135, 256);
+	CRect rcMode(5, 245, 135, 258);
 	MapDialogRect(&rcMode);
 	m_mode.Init({ ResStr(IDS_MOUSE_PICTURE), ResStr(IDS_MOUSE_TABLE) }, 0, [this](int selected) { SetMode(selected == 0); });
 	m_mode.Create(this, rcMode, 260, 26, IDC_OPTIONS_MOUSEMODE);

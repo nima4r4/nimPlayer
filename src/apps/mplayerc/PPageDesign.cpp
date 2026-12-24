@@ -259,7 +259,10 @@ void CPPageDesign::CCanvas::Build(CSvgDraw& svg)
 		const CRect rc(SLIDER_LEFT + w * i, top, SLIDER_LEFT + w * (i + 1) - 40, top + 240);
 		const bool bSelected = bTiles && s.nBarSize == i;
 		svg.Rect(rc.left, rc.top, rc.right, rc.bottom, 50, bSelected ? Accent() : GetHotItem() == ITEM_SIZE + i ? CardHot() : Card());
-		AddText(rc, ResStr(sizes[i]), 112, bSelected ? AccentText() : bTiles ? Text() : DimText(), DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS, bSelected);
+		// the menu has the texts "Buttons: small", the label is already on the left
+		CStringW size = ResStr(sizes[i]);
+		size = size.Mid(size.Find(L':') + 1).Trim();
+		AddText(rc, size, 112, bSelected ? AccentText() : bTiles ? Text() : DimText(), DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS, bSelected);
 		if (bTiles) {
 			AddItem(ITEM_SIZE + i, rc);
 		}

@@ -335,6 +335,35 @@ jobs:
               Click ($r[0] + 60) ($r[1] + ($r[3] - $r[1]) * 0.35)
             }
             Save-Screen "optionen-$($page[0])"; Write-Picture "optionen-$($page[0])"
+            if ($page[0] -eq 'profile') {
+              # save a profile, change its file and load it, the player must start again with the changed value
+              $canvas = [IntPtr]0; $child = [IntPtr]0
+              do {
+                $child = [Native.Win]::FindWindowEx($sheet, $child, '#32770', [NullString]::Value)
+                if ($child -ne [IntPtr]0) { $canvas = [Native.Win]::GetDlgItem($child, 10891) }
+              } while ($child -ne [IntPtr]0 -and $canvas -eq [IntPtr]0)
+              [Native.Win]::GetWindowRect($canvas, $r) | Out-Null
+              $scale = [Math]::Min(($r[2] - $r[0]) / 5700, ($r[3] - $r[1]) / 5000)
+              Click ($r[0] + 1000 * $scale) ($r[1] + 3835 * $scale)
+              [System.Windows.Forms.SendKeys]::SendWait('Abend')
+              Click ($r[0] + 4150 * $scale) ($r[1] + 3835 * $scale)
+              Save-Screen 'profil-gespeichert'; Write-Picture 'profil-gespeichert'
+              $file = "$env:APPDATA\MPC-BE\Profiles\Abend.reg"
+              Write-Output "profile: file $(Test-Path $file)"
+              if (Test-Path $file) {
+                $text = [IO.File]::ReadAllText($file)
+                Write-Output ("profile: " + (($text -split "`r?`n" | Select-String 'LaunchFullScreen|ProfileName') -join ' '))
+                [IO.File]::WriteAllText($file, $text.Replace('"LaunchFullScreen"=dword:00000000', '"LaunchFullScreen"=dword:00000001'), [Text.Encoding]::Unicode)
+                Click ($r[0] + 700 * $scale) ($r[1] + 2050 * $scale)
+                Save-Screen 'profil-frage'; Write-Picture 'profil-frage'
+                [System.Windows.Forms.SendKeys]::SendWait('y')
+                Start-Sleep 8
+                Write-Output "profile: old player closed $($p.HasExited), new player $((Get-Process mpc-be64 -ErrorAction SilentlyContinue).Count)"
+                Write-Output "profile: LaunchFullScreen $((Get-ItemProperty $key).LaunchFullScreen), name $((Get-ItemProperty $key).ProfileName)"
+                Save-Screen 'profil-geladen'; Write-Picture 'profil-geladen'
+                Set-ItemProperty $key LaunchFullScreen 0 -Type DWord
+              }
+            }
             if ($page[0] -eq 'schnellstart') {
               [Native.Win]::GetWindowRect([Native.Win]::GetDlgItem($sheet, 10893), $r) | Out-Null
               Click ($r[0] + 20) ($r[1] + 10)
