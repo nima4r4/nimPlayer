@@ -18395,7 +18395,7 @@ bool CMainFrame::DisplayChange()
 
 void CMainFrame::CloseMedia(BOOL bNextIsOpened/* = FALSE*/)
 {
-	if (m_eMediaLoadState == MLS_CLOSING || m_eMediaLoadState == MLS_CLOSED) {
+	if (m_eMediaLoadState == MLS_CLOSING || m_eMediaLoadState == MLS_CLOSED || m_bWaitingForAbort) {
 		return;
 	}
 
@@ -18440,7 +18440,15 @@ void CMainFrame::CloseMedia(BOOL bNextIsOpened/* = FALSE*/)
 				TerminateProcess(GetCurrentProcess(), 0xDEAD);
 			}
 			*/
-			WaitForSingleObject(m_hGraphThreadEventOpen, INFINITE);
+			// The graph thread can send messages to this window while it opens the file, for example when the video renderer
+			// creates its window. Both threads would wait for each other forever if the messages were not handled here.
+			m_bWaitingForAbort = true;
+			HANDLE handle = m_hGraphThreadEventOpen;
+			while (MsgWaitForMultipleObjects(1, &handle, FALSE, INFINITE, QS_SENDMESSAGE) == WAIT_OBJECT_0 + 1) {
+				MSG msg;
+				PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE);
+			}
+			m_bWaitingForAbort = false;
 			EndWaitCursor();
 
 			MSG msg;

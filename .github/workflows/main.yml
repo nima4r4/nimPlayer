@@ -415,6 +415,10 @@ jobs:
           Start-Process $exe.FullName -ArgumentList "`"$PWD\filme\Liste`"", '/play'; Start-Sleep 5
           [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]824, [IntPtr]0) | Out-Null; Start-Sleep 1
           foreach ($i in 1..11) { [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]920, [IntPtr]0) | Out-Null; Start-Sleep -Milliseconds 900 }
+          Show-State 'next file'
+          # the next file while the last one is still loading
+          foreach ($i in 1..200) { [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr](919 + $i % 2), [IntPtr]0) | Out-Null; Start-Sleep -Milliseconds (Get-Random -Maximum 220) }
+          Start-Sleep 8; Show-State 'fast change'
           Save-Screen 'liste-weiter'; Write-Picture 'liste-weiter'
           [Native.Win]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
           [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]1214, [IntPtr]0) | Out-Null; Start-Sleep 1

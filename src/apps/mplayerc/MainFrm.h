@@ -1212,6 +1212,7 @@ public:
 	CBeatLine			m_beatLine;
 	ULONGLONG			m_beatTick = 0; // time of the last movement
 	bool m_bSearchingFolders = false;
+	bool m_bWaitingForAbort  = false;
 	void UpdateBeatLine();
 	CFullscreenBar		m_wndFullscreenBar;
 	CCaptionMenu		m_wndCaptionMenu;
