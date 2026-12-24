@@ -192,15 +192,24 @@ jobs:
           [Native.Win]::GetWindowRect($tiles, $r) | Out-Null
           Write-Output "tile bar: $tiles $r"
           if ($r[2] -gt $r[0]) {
-            $unit = [Math]::Min(170, ($r[2] - $r[0] - 250) / 7.6)
-            $free = ($r[2] - $r[0] - 250 - 7.6 * $unit) / 2
-            Click ($r[0] + 104 + $free + 8 + 1.8 * $unit) ($r[1] + 28)
-            Click ($r[2] - 40) ($r[1] + 28)
+            # find the tiles by their color
+            $bmp = [System.Drawing.Bitmap]::FromFile("$PWD\shots\thema-8.png")
+            function Find-Tile($color) {
+              $found = @(for ($x = $r[0]; $x -lt $r[2] - 90; $x++) { if ($bmp.GetPixel($x, $r[1] + 9).ToArgb() -eq $color) { $x } })
+              if ($found) { ($found[0] + $found[-1]) / 2 } else { $r[0] + 2 }
+            }
+            $play = Find-Tile ([System.Drawing.Color]::FromArgb(0xFF, 0x9A, 0x3D).ToArgb())
+            $list = Find-Tile ([System.Drawing.Color]::FromArgb(0xDD, 0x80, 0xE4).ToArgb())
+            $bmp.Dispose()
+            Write-Output "play: $play, playlist: $list"
+            $y = $r[1] + 20
+            Click $play $y
+            Click ($r[2] - 40) $y
             Save-Screen 'kachel-pause'; Write-Picture 'kachel-pause'
-            Click ($r[0] + 104 + $free + 8 + 1.8 * $unit) ($r[1] + 28)
-            Click ($r[0] + 104 + $free + 40 + 6.1 * $unit) ($r[1] + 28)
+            Click $play $y
+            Click $list $y
             Save-Screen 'kachel-playlist'; Write-Picture 'kachel-playlist'
-            Click ($r[0] + 104 + $free + 40 + 6.1 * $unit) ($r[1] + 28)
+            Click $list $y
           }
 
           # fullscreen: the bar must appear without a click, then use its playlist button

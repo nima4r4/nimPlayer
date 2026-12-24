@@ -50,6 +50,8 @@ class CPlayerTileBar : public CWnd
 	CMainFrame*  m_pMainFrame;
 
 	CRect        m_rects[PART_COUNT];
+	CRect        m_rcIcons[TILE_COUNT];
+	CRect        m_rcLabels[TILE_COUNT];
 	CRect        m_rcClock;
 	CString      m_labels[TILE_COUNT];
 	bool         m_bLabels = false;
@@ -78,7 +80,7 @@ class CPlayerTileBar : public CWnd
 	bool IsPartEnabled(const part_t part) const;
 	state_t GetState() const;
 
-	int  GetClockWidth(CDC& dc) const;
+	int  GetTextWidth(CDC& dc, CString text, const CFont& font) const;
 	void UpdateLayout(CDC& dc);
 	void UpdateImage();
 	void UpdateTooltips();

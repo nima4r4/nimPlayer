@@ -103,7 +103,7 @@ int GetTileSlant(const int height)
 }
 
 CStringA MakeTileBarSvg(const CSize& size, const int scale, const COLORREF background,
-	const std::vector<tile_t>& tiles, const bool bLabels, const volume_steps_t& volume)
+	const std::vector<tile_t>& tiles, const volume_steps_t& volume)
 {
 	CStringA svg = BeginSvg(size, background);
 
@@ -127,19 +127,17 @@ CStringA MakeTileBarSvg(const CSize& size, const int scale, const COLORREF backg
 			path.GetString(), color.GetString(), color.GetString(), radius * 2);
 
 		// the icons are drawn for 24x24
-		const int iconSize = (bLabels ? 18 : 24) * scale / 10;
-		const int iconX = (tile.rect.left + tile.rect.right) * 5 - iconSize / 2;
-		const int iconY = bLabels ? top + 7 * scale / 10 : (top + bottom - iconSize) / 2;
+		const int iconSize  = tile.rcIcon.Width() * 10;
 		const int iconScale = iconSize * 1000 / 24;
 		svg.AppendFormat("<g transform=\"translate(%d %d) scale(%d.%03d)\"><path d=\"%s\" fill=\"none\" stroke=\"%s\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g>",
-			iconX, iconY, iconScale / 1000, iconScale % 1000, TileIcons[tile.icon], HexColor(tile.ink).GetString());
+			tile.rcIcon.left * 10, tile.rcIcon.top * 10, iconScale / 1000, iconScale % 1000, TileIcons[tile.icon], HexColor(tile.ink).GetString());
 
 		if (tile.bMarked) {
 			const int half = (tile.rect.right - tile.rect.left) * 10 / 5;
 			const int x = (tile.rect.left + tile.rect.right) * 5 - GetTileSlant(bottom - top);
-			const int y = bottom - 3 * scale / 10;
+			const int y = bottom - 15 * scale / 100;
 			svg.AppendFormat("<path d=\"M%d %dH%d\" stroke=\"%s\" stroke-width=\"%d\" stroke-linecap=\"round\"/>",
-				x - half, y, x + half, HexColor(tile.mark).GetString(), 3 * scale / 10);
+				x - half, y, x + half, HexColor(tile.mark).GetString(), 2 * scale / 10);
 		}
 	}
 

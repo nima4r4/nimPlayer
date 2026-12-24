@@ -45,6 +45,7 @@ enum tile_icon_t : int {
 
 struct tile_t {
 	CRect       rect;            // position without the slant
+	CRect       rcIcon;          // square
 	tile_icon_t icon     = TILE_ICON_PLAY;
 	COLORREF    fill     = 0;
 	COLORREF    ink      = 0;    // icon and text
@@ -70,7 +71,7 @@ int GetTileSlant(const int height);
 
 // The images are opaque and have the given size in pixels. The scale is 100 for 96 dpi.
 CStringA MakeTileBarSvg(const CSize& size, const int scale, const COLORREF background,
-	const std::vector<tile_t>& tiles, const bool bLabels, const volume_steps_t& volume);
+	const std::vector<tile_t>& tiles, const volume_steps_t& volume);
 
 // Seek bar: a slanted bar, the played part has the accent color and contains a line that ends with a heartbeat.
 struct heartbeat_t {

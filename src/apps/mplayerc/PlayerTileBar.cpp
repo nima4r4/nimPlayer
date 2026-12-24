@@ -26,6 +26,8 @@
 
 #define TIMER_UPDATE 1
 
+constexpr int TILE_HEIGHT = 34; // for 96 dpi
+
 namespace
 {
 	COLORREF BarColor()  { return ThemeRGB(10, 10, 14); }
@@ -99,12 +101,12 @@ bool CPlayerTileBar::CreateBar(CWnd* pToolBar)
 
 int CPlayerTileBar::GetHeight(CMainFrame* pMainFrame)
 {
-	return pMainFrame->ScaleY(64);
+	return pMainFrame->ScaleY(TILE_HEIGHT + 17);
 }
 
 int CPlayerTileBar::GetMinWidth() const
 {
-	return Scale(580);
+	return Scale(520);
 }
 
 int CPlayerTileBar::Scale(const int value) const
@@ -175,20 +177,16 @@ CPlayerTileBar::state_t CPlayerTileBar::GetState() const
 	};
 }
 
-int CPlayerTileBar::GetClockWidth(CDC& dc) const
+int CPlayerTileBar::GetTextWidth(CDC& dc, CString text, const CFont& font) const
 {
 	// The width of the digits differs, the layout must not depend on them.
-	auto GetWidth = [&](CString str, const CFont& font) {
-		for (wchar_t c = L'1'; c <= L'9'; c++) {
-			str.Replace(c, L'0');
-		}
-		CFont* pOldFont = dc.SelectObject(const_cast<CFont*>(&font));
-		const int width = dc.GetTextExtent(str).cx;
-		dc.SelectObject(pOldFont);
-		return width;
-	};
-
-	return std::max({ GetWidth(GetPosition(m_strTime), m_fontTime), GetWidth(GetDuration(m_strTime), m_fontDuration), Scale(72) }) + Scale(4);
+	for (wchar_t c = L'1'; c <= L'9'; c++) {
+		text.Replace(c, L'0');
+	}
+	CFont* pOldFont = dc.SelectObject(const_cast<CFont*>(&font));
+	const int width = dc.GetTextExtent(text).cx;
+	dc.SelectObject(pOldFont);
+	return width;
 }
 
 void CPlayerTileBar::UpdateLayout(CDC& dc)
@@ -209,12 +207,16 @@ void CPlayerTileBar::UpdateLayout(CDC& dc)
 			font.DeleteObject();
 			font.CreateFontIndirectW(&lf);
 		};
-		MakeFont(m_fontTime, 18, FW_BOLD);
-		MakeFont(m_fontDuration, 14, FW_NORMAL);
-		MakeFont(m_fontLabel, 12, FW_SEMIBOLD);
+		MakeFont(m_fontTime, 16, FW_BOLD);
+		MakeFont(m_fontDuration, 12, FW_NORMAL);
+		MakeFont(m_fontLabel, 11, FW_SEMIBOLD);
 	}
 
-	const int clockWidth = GetClockWidth(dc);
+	const int clockWidth = Scale(4) + std::max({
+		GetTextWidth(dc, GetPosition(m_strTime), m_fontTime),
+		GetTextWidth(dc, GetDuration(m_strTime), m_fontDuration),
+		Scale(60)
+	});
 	const bool bRunning = IsRunning();
 	if (m_layoutSize == rc.Size() && m_layoutScale == scale && m_layoutClock == clockWidth && m_bLayoutRunning == bRunning) {
 		return;
@@ -236,45 +238,52 @@ void CPlayerTileBar::UpdateLayout(CDC& dc)
 	const int space  = Scale(14);
 	const int gap    = Scale(8);
 	const int top    = Scale(6);
-	const int bottom = top + Scale(46);
+	const int bottom = top + Scale(TILE_HEIGHT);
 	const int middle = (top + bottom) / 2;
 	const int slant  = GetTileSlant(bottom - top);
 
 	CRect& rcVolume = m_rects[PART_VOLUME];
-	rcVolume.SetRect(rc.right - margin - Scale(64), middle - Scale(13), rc.right - margin, middle + Scale(13));
+	rcVolume.SetRect(rc.right - margin - Scale(64), middle - Scale(TILE_HEIGHT / 2 - 4), rc.right - margin, middle + Scale(TILE_HEIGHT / 2 - 4));
+
+	const int right = rcVolume.left - space - slant;
+	const int gaps  = (TILE_COUNT - 1) * gap;
 
 	// the clock is hidden if there is not enough space
-	int left = margin + clockWidth + space;
-	const int right = rcVolume.left - space - slant;
-	if (right - left < TILE_COUNT * Scale(36) + (TILE_COUNT - 1) * gap) {
+	int left = margin + clockWidth + space + slant;
+	if (right - left - gaps < TILE_COUNT * Scale(32)) {
 		m_rcClock.SetRectEmpty();
-		left = margin;
+		left = margin + slant;
 	} else {
 		m_rcClock.SetRect(margin, top, margin + clockWidth, bottom);
 	}
-	left += slant;
 
 	// "Play" is wider than the other tiles
-	const int available = std::max(right - left - (TILE_COUNT - 1) * gap, (int)TILE_COUNT);
+	const int available = std::max(right - left - gaps, (int)TILE_COUNT);
 	const int tileWidth = std::min(available * 10 / (TILE_COUNT * 10 + 6), Scale(170));
 	const int playWidth = std::min(available - tileWidth * (TILE_COUNT - 1), tileWidth * 16 / 10);
 
-	int x = left + std::max(0, available - tileWidth * (TILE_COUNT - 1) - playWidth) / 2;
-	for (int i = 0; i < TILE_COUNT; i++) {
-		const int width = i == PART_PLAY ? playWidth : tileWidth;
-		m_rects[i].SetRect(x, top, x + width, bottom);
-		x += width + gap;
-	}
-
 	// all tiles have a text or none
-	CFont* pOldFont = dc.SelectObject(&m_fontLabel);
 	m_bLabels = true;
 	for (int i = 0; i < TILE_COUNT; i++) {
-		if (dc.GetTextExtent(m_labels[i]).cx > m_rects[i].Width() - Scale(6)) {
+		if (GetTextWidth(dc, m_labels[i], m_fontLabel) > (i == PART_PLAY ? playWidth : tileWidth) - Scale(4)) {
 			m_bLabels = false;
 		}
 	}
-	dc.SelectObject(pOldFont);
+
+	const int iconSize = Scale(m_bLabels ? 15 : 22);
+	const int iconTop  = m_bLabels ? top + Scale(3) : middle - iconSize / 2;
+
+	int x = left + (available - tileWidth * (TILE_COUNT - 1) - playWidth) / 2;
+	for (int i = 0; i < TILE_COUNT; i++) {
+		const int width = i == PART_PLAY ? playWidth : tileWidth;
+		m_rects[i].SetRect(x, top, x + width, bottom);
+
+		const int iconLeft = x + (width - iconSize) / 2;
+		m_rcIcons[i].SetRect(iconLeft, iconTop, iconLeft + iconSize, iconTop + iconSize);
+		m_rcLabels[i].SetRect(x, iconTop + iconSize, x + width, bottom - Scale(2));
+
+		x += width + gap;
+	}
 
 	UpdateTooltips();
 }
@@ -347,6 +356,7 @@ void CPlayerTileBar::UpdateImage()
 		const part_t part = (part_t)i;
 		tile_t tile;
 		tile.rect = m_rects[i];
+		tile.rcIcon = m_rcIcons[i];
 		tile.icon = (part == PART_PLAY && IsRunning()) ? TILE_ICON_PAUSE : icons[i];
 		tile.fill = GetTileColor(part);
 		tile.ink  = GetTileInk(part);
@@ -363,7 +373,7 @@ void CPlayerTileBar::UpdateImage()
 	volume.on     = s.clrAccent;
 	volume.off    = TileColor();
 
-	CStringA svg = MakeTileBarSvg(m_layoutSize, m_layoutScale, BarColor(), tiles, m_bLabels, volume);
+	CStringA svg = MakeTileBarSvg(m_layoutSize, m_layoutScale, BarColor(), tiles, volume);
 
 	m_bitmap.DeleteObject();
 	CSvgImage svgImage;
@@ -473,9 +483,7 @@ void CPlayerTileBar::OnPaint()
 
 	if (m_bLabels) {
 		for (int i = 0; i < TILE_COUNT; i++) {
-			CRect r = m_rects[i];
-			r.top += Scale(26);
-			r.bottom = r.top + Scale(16);
+			CRect r = m_rcLabels[i];
 			dc.SetTextColor(GetTileInk((part_t)i));
 			dc.DrawText(m_labels[i], r, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_NOCLIP);
 		}
@@ -484,20 +492,19 @@ void CPlayerTileBar::OnPaint()
 	if (!m_rcClock.IsRectEmpty() && !m_strTime.IsEmpty()) {
 		const CString strDuration = GetDuration(m_strTime);
 		CRect r = m_rcClock;
-
+		if (!strDuration.IsEmpty()) {
+			r.bottom = r.top + r.Height() * 55 / 100;
+		}
 		dc.SelectObject(&m_fontTime);
 		dc.SetTextColor(TextColor());
-		if (!strDuration.IsEmpty()) {
-			r.bottom = r.CenterPoint().y + Scale(3);
-		}
-		dc.DrawText(GetPosition(m_strTime), r, DT_LEFT | (strDuration.IsEmpty() ? DT_VCENTER : DT_BOTTOM) | DT_SINGLELINE | DT_NOPREFIX | DT_NOCLIP);
+		dc.DrawText(GetPosition(m_strTime), r, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_NOCLIP);
 
 		if (!strDuration.IsEmpty()) {
 			r.top = r.bottom;
 			r.bottom = m_rcClock.bottom;
 			dc.SelectObject(&m_fontDuration);
 			dc.SetTextColor(BlendColor(TextColor(), BarColor(), 25));
-			dc.DrawText(strDuration, r, DT_LEFT | DT_TOP | DT_SINGLELINE | DT_NOPREFIX | DT_NOCLIP);
+			dc.DrawText(strDuration, r, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_NOCLIP);
 		}
 	}
 
