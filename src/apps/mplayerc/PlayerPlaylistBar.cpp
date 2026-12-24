@@ -2246,7 +2246,7 @@ void CPlayerPlaylistBar::Remove(const std::vector<int>& items, const bool bDelet
 			}
 
 			if (bWasPlaying) {
-				m_list.Invalidate();
+				ShowFollowing(curPlayList.GetPos());
 				m_pMainFrame->OpenCurPlaylistItem();
 			}
 		}
@@ -2374,8 +2374,10 @@ bool CPlayerPlaylistBar::RemoveItem(const UINT id)
 
 	const bool bShown = (index == m_nCurPlayListIndex);
 	if (bShown) {
+		m_list.SetRedraw(FALSE);
 		SetupList();
-		EnsureVisible(playlist.GetPos());
+		ShowFollowing(playlist.GetPos());
+		m_list.SetRedraw();
 	}
 	SavePlaylist(index);
 
@@ -2663,6 +2665,19 @@ void CPlayerPlaylistBar::EnsureVisible(POSITION pos, bool bMatchPos)
 	m_list.Invalidate();
 }
 
+// Selects the item and scrolls it to the top, so that the following items are visible.
+void CPlayerPlaylistBar::ShowFollowing(POSITION pos)
+{
+	EnsureVisible(pos);
+
+	const int index = pos ? FindItem(pos) : -1;
+	const int rows  = index - m_list.GetTopIndex();
+	CRect rc;
+	if (index >= 0 && rows > 0 && m_list.GetItemRect(index, &rc, LVIR_BOUNDS)) {
+		m_list.Scroll(CSize(0, rows * rc.Height())); // the list stops at its end
+	}
+}
+
 int CPlayerPlaylistBar::FindItem(POSITION pos)
 {
 	for (int i = 0; i < m_list.GetItemCount(); i++) {
@@ -2756,7 +2771,7 @@ bool CPlayerPlaylistBar::SetNext()
 		break;
 	}
 	curPlayList.SetPos(pos);
-	EnsureVisible(pos);
+	ShowFollowing(pos);
 
 	return (pos != org);
 }

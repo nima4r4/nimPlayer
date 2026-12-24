@@ -148,6 +148,7 @@ private:
 	void SetupList();
 	void UpdateList();
 	void EnsureVisible(POSITION pos, bool bMatchPos = true);
+	void ShowFollowing(POSITION pos);
 	int FindItem(POSITION pos);
 	POSITION FindPos(int i);
 
