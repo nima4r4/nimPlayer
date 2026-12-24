@@ -204,6 +204,9 @@
     <ClCompile Include="BarStyle.cpp">
       <Filter>Toolbars</Filter>
     </ClCompile>
+    <ClCompile Include="ThemeOSD.cpp">
+      <Filter>Toolbars</Filter>
+    </ClCompile>
     <ClCompile Include="PlayerTileBar.cpp">
       <Filter>Toolbars</Filter>
     </ClCompile>
@@ -690,6 +693,9 @@
       <Filter>Toolbars</Filter>
     </ClInclude>
     <ClInclude Include="BarStyle.h">
+      <Filter>Toolbars</Filter>
+    </ClInclude>
+    <ClInclude Include="ThemeOSD.h">
       <Filter>Toolbars</Filter>
     </ClInclude>
     <ClInclude Include="PlayerTileBar.h">

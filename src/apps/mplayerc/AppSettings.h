@@ -732,6 +732,8 @@ public:
 	COLORREF		clrOutlineABGR;
 	COLORREF		clrAccent; // played part of the seekbar, time display, active playlist item
 	int				nBarStyle; // bar_style_t, style of the seek bar and of the control bar
+	int				nBarSize;  // bar_size_t, height of the tiles
+	int				nJumpButton; // seconds, jump buttons of the control bar
 
 	bool			bShowMilliSecs;
 	bool			fUseTimeTooltip;
@@ -761,6 +763,7 @@ public:
 	bool			bOSDFontShadow;
 	bool			bOSDFontAA;
 	int				nOSDTransparent;
+	bool			bOSDThemeStyle; // messages in the style of the theme
 	int				nOSDBorder;
 	COLORREF		clrFontABGR;
 	COLORREF		clrGrad1ABGR;

@@ -47,6 +47,11 @@ BOOL CPreView::SetWindowTextW(LPCWSTR lpString)
 {
 	m_tooltipstr = lpString;
 
+	if (m_bFlat) {
+		Invalidate(FALSE);
+		return ::SetWindowTextW(m_hWnd, lpString);
+	}
+
 	CRect rect;
 	GetClientRect(&rect);
 
@@ -99,13 +104,8 @@ int CPreView::OnCreate(LPCREATESTRUCT lpCreateStruct)
 
 	m_caption = m_pMainFrame->ScaleY(20);
 
-	CRect rc;
-	GetClientRect(&rc);
-
-	m_videorect.left   = (m_border + 1);
-	m_videorect.top    = (m_caption + 1);
-	m_videorect.right  = rc.right  - (m_border + 1);
-	m_videorect.bottom = rc.bottom - (m_border + 1);
+	m_bFlat = AfxGetAppSettings().bUseDarkTheme;
+	UpdateVideoRect();
 
 	if (!m_view.Create(nullptr, nullptr, WS_CHILD | WS_VISIBLE, m_videorect, this, 0)) {
 		return -1;
@@ -117,12 +117,69 @@ int CPreView::OnCreate(LPCREATESTRUCT lpCreateStruct)
 	return 0;
 }
 
+void CPreView::UpdateVideoRect()
+{
+	CRect rc;
+	GetClientRect(&rc);
+
+	if (m_bFlat) {
+		const int border = std::max(2, m_pMainFrame->ScaleY(2));
+		m_videorect = rc;
+		m_videorect.DeflateRect(border, border);
+		m_videorect.bottom -= m_pMainFrame->ScaleY(22);
+	} else {
+		m_videorect.left   = (m_border + 1);
+		m_videorect.top    = (m_caption + 1);
+		m_videorect.right  = rc.right  - (m_border + 1);
+		m_videorect.bottom = rc.bottom - (m_border + 1);
+	}
+}
+
+void CPreView::PaintFlat(CDC& dc, const CRect& rc)
+{
+	const int border = std::max(2, m_pMainFrame->ScaleY(2));
+	const int margin = m_pMainFrame->ScaleY(8);
+
+	CDC mdc;
+	mdc.CreateCompatibleDC(&dc);
+	CBitmap bm;
+	bm.CreateCompatibleBitmap(&dc, rc.Width(), rc.Height());
+	CBitmap* pOldBm = mdc.SelectObject(&bm);
+
+	CRect r(rc);
+	mdc.FillSolidRect(r, AfxGetAppSettings().clrAccent);
+	r.DeflateRect(border, border);
+	mdc.FillSolidRect(r, ThemeRGB(20, 15, 28));
+
+	CFont* pOldFont = mdc.SelectObject(&m_font);
+	mdc.SetBkMode(TRANSPARENT);
+	CRect rcText(r.left + margin, m_videorect.bottom, r.right - margin, r.bottom);
+	mdc.SetTextColor(RGB(245, 240, 255));
+	if (m_chapter.IsEmpty()) {
+		mdc.DrawTextW(m_tooltipstr, &rcText, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+	} else {
+		mdc.DrawTextW(m_tooltipstr, &rcText, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+		rcText.left += mdc.GetTextExtent(m_tooltipstr).cx + margin;
+		mdc.SetTextColor(RGB(185, 175, 205));
+		mdc.DrawTextW(m_chapter, &rcText, DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+	}
+	mdc.SelectObject(pOldFont);
+
+	dc.ExcludeClipRect(m_videorect);
+	dc.BitBlt(0, 0, rc.Width(), rc.Height(), &mdc, 0, 0, SRCCOPY);
+	mdc.SelectObject(pOldBm);
+}
+
 void CPreView::OnPaint()
 {
 	CPaintDC dc(this);
 
 	CRect rc;
 	GetClientRect(&rc);
+	if (m_bFlat) {
+		PaintFlat(dc, rc);
+		return;
+	}
 	const int w = rc.Width();
 	const int h = rc.Height();
 
@@ -209,20 +266,23 @@ void CPreView::SetWindowSize()
 	// the preview size should not be larger than half size of the main window, but not less than 160
 	w = std::max(160, std::min(w, wr.Width() / 2));
 
-	int h = (w - ((m_border + 1) * 2)) * 9 / 16;
-	h += (m_caption + 1);
-	h += (m_border + 1);
+	int h;
+	if (m_bFlat) {
+		const int border = std::max(2, m_pMainFrame->ScaleY(2));
+		h = (w - border * 2) * 9 / 16 + border * 2 + m_pMainFrame->ScaleY(22);
+	} else {
+		h = (w - ((m_border + 1) * 2)) * 9 / 16;
+		h += (m_caption + 1);
+		h += (m_border + 1);
+	}
 
 	CRect rc;
 	GetClientRect(&rc);
 	if (rc.Width() != w || rc.Height() != h) {
 		SetWindowPos(nullptr, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 
-		GetClientRect(&rc);
-		m_videorect.right = rc.right - (m_border + 1);
-		m_videorect.bottom = rc.bottom - (m_border + 1);
-
-		m_view.SetWindowPos(nullptr, 0, 0, m_videorect.Width(), m_videorect.Height(), SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+		UpdateVideoRect();
+		m_view.SetWindowPos(nullptr, m_videorect.left, m_videorect.top, m_videorect.Width(), m_videorect.Height(), SWP_NOZORDER | SWP_NOACTIVATE);
 	}
 }
 
@@ -241,6 +301,13 @@ void CPreView::SetColor()
 	const COLORREF shadow = GetSysColor(COLOR_BTNSHADOW);
 
 	const auto bUseDarkTheme = AfxGetAppSettings().bUseDarkTheme;
+	if (m_bFlat != bUseDarkTheme) {
+		m_bFlat = bUseDarkTheme;
+		if (m_view.GetSafeHwnd()) {
+			UpdateVideoRect();
+			m_view.SetWindowPos(nullptr, m_videorect.left, m_videorect.top, m_videorect.Width(), m_videorect.Height(), SWP_NOZORDER | SWP_NOACTIVATE);
+		}
+	}
 
 	if (bUseDarkTheme) {
 		ThemeRGB(95, 100, 105, m_cr1.R1, m_cr1.G1, m_cr1.B1);

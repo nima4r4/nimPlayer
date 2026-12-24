@@ -36,7 +36,12 @@ namespace
 		"M6 6h12v12H6z",
 		"M3 6h7l2 2h9v11H3z",
 		"M4 6h16M4 12h16M4 18h10",
-		"M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"
+		"M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
+		"M11 6v12L3 12zM20 6v12l-8-6z",
+		"M4 6v12l8-6zM13 6v12l8-6z",
+		"M6 9l6 6 6-6",
+		"M3 9.5v5h4l5 4v-13l-5 4zM15.5 9a4.5 4.5 0 0 1 0 6M18.5 6a9 9 0 0 1 0 12",
+		"M3 9.5v5h4l5 4v-13l-5 4zM16 9.5l5 5M21 9.5l-5 5"
 	};
 
 	CStringA HexColor(const COLORREF color)
@@ -57,9 +62,11 @@ namespace
 	}
 
 	// The rounded corners are made with the outline.
-	CStringA SlantedPath(const int left, const int top, const int right, const int bottom, const int radius)
+	CStringA SlantedPath(const int left, const int top, const int right, const int bottom, const int radius, int slant = -1)
 	{
-		const int slant = GetTileSlant(bottom - top - radius * 2);
+		if (slant < 0) {
+			slant = GetTileSlant(bottom - top - radius * 2);
+		}
 		CStringA path;
 		path.Format("M%d %dL%d %dL%d %dL%d %dz",
 			left + radius + slant, top + radius,
@@ -78,6 +85,38 @@ namespace
 				path.GetString(), HexColor(color).GetString(), width + spread * 2 * i / layers);
 		}
 	}
+
+	// the icons are drawn for 24x24
+	void AppendIcon(CStringA& svg, const CRect& rect, const tile_icon_t icon, const COLORREF color)
+	{
+		const int iconScale = rect.Width() * 10 * 1000 / 24;
+		svg.AppendFormat("<g transform=\"translate(%d %d) scale(%d.%03d)\"><path d=\"%s\" fill=\"none\" stroke=\"%s\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g>",
+			rect.left * 10, rect.top * 10, iconScale / 1000, iconScale % 1000, TileIcons[icon], HexColor(color).GetString());
+	}
+
+	void AppendVolume(CStringA& svg, const int scale, const volume_steps_t& volume)
+	{
+		const CRect& rc = volume.rect;
+		if (rc.right <= rc.left) {
+			return;
+		}
+
+		const int filled = volume.bMuted ? 0 : (volume.volume * VOLUME_STEP_COUNT + 99) / 100;
+		const int pitch  = (rc.right - rc.left) * 10 / VOLUME_STEP_COUNT;
+		const int width  = pitch * 5 / 8;
+		const int full   = (rc.bottom - rc.top) * 10;
+		for (int i = 0; i < VOLUME_STEP_COUNT; i++) {
+			const int height = full * (22 + 78 * i / (VOLUME_STEP_COUNT - 1)) / 100;
+			const int x = rc.left * 10 + pitch * i + pitch / 5;
+			const CStringA path = SlantedPath(x, rc.bottom * 10 - height, x + width, rc.bottom * 10, 0);
+			svg.AppendFormat("<path d=\"%s\" fill=\"%s\"/>", path.GetString(), HexColor(i < filled ? volume.on : volume.off).GetString());
+		}
+	}
+
+	// One beat per period. The unit is 1/1000 of the period and of the height.
+	const CPoint BeatPoints[] = {
+		{100, 0}, {150, -150}, {200, 0}, {260, 0}, {330, -480}, {430, 480}, {500, -170}, {540, 0}, {1000, 0}
+	};
 }
 
 bool UseTileBar()
@@ -126,40 +165,97 @@ CStringA MakeTileBarSvg(const CSize& size, const int scale, const COLORREF backg
 		svg.AppendFormat("<path d=\"%s\" fill=\"%s\" stroke=\"%s\" stroke-width=\"%d\" stroke-linejoin=\"round\"/>",
 			path.GetString(), color.GetString(), color.GetString(), radius * 2);
 
-		// the icons are drawn for 24x24
-		const int iconSize  = tile.rcIcon.Width() * 10;
-		const int iconScale = iconSize * 1000 / 24;
-		svg.AppendFormat("<g transform=\"translate(%d %d) scale(%d.%03d)\"><path d=\"%s\" fill=\"none\" stroke=\"%s\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g>",
-			tile.rcIcon.left * 10, tile.rcIcon.top * 10, iconScale / 1000, iconScale % 1000, TileIcons[tile.icon], HexColor(tile.ink).GetString());
-
 		if (tile.bMarked) {
-			const int half = (tile.rect.right - tile.rect.left) * 10 / 5;
-			const int x = (tile.rect.left + tile.rect.right) * 5 - GetTileSlant(bottom - top);
-			const int y = bottom - 15 * scale / 100;
-			svg.AppendFormat("<path d=\"M%d %dH%d\" stroke=\"%s\" stroke-width=\"%d\" stroke-linecap=\"round\"/>",
-				x - half, y, x + half, HexColor(tile.mark).GetString(), 2 * scale / 10);
+			svg.AppendFormat("<path d=\"%s\" fill=\"none\" stroke=\"%s\" stroke-width=\"%d\" stroke-linejoin=\"round\"/>",
+				path.GetString(), HexColor(tile.mark).GetString(), radius * 2);
+			const int line = 15 * scale / 100;
+			svg.AppendFormat("<path d=\"%s\" fill=\"%s\" stroke=\"%s\" stroke-width=\"%d\" stroke-linejoin=\"round\"/>",
+				path.GetString(), color.GetString(), color.GetString(), (radius - line) * 2);
+		}
+
+		AppendIcon(svg, tile.rcIcon, tile.icon, tile.ink);
+	}
+
+	AppendVolume(svg, scale, volume);
+
+	svg.Append("</svg>");
+	return svg;
+}
+
+CStringA MakeBeatSvg(const CSize& size, const COLORREF background, const COLORREF ink, const int phase)
+{
+	CStringA svg = BeginSvg(size, background);
+
+	const int period = size.cx * 10;
+	const int height = size.cy * 10;
+	const int y      = height / 2;
+
+	CStringA path;
+	if (phase < 0) {
+		path.Format("M0 %dH%d", y, period);
+	} else {
+		int x = -period * phase / 1000;
+		path.Format("M%d %d", x, y);
+		for (int i = 0; i < 2; i++) {
+			for (const auto& pt : BeatPoints) {
+				path.AppendFormat("L%d %d", x + (int)pt.x * period / 1000, y + (int)pt.y * height / 1100);
+			}
+			x += period;
+		}
+	}
+	svg.AppendFormat("<path d=\"%s\" fill=\"none\" stroke=\"%s\" stroke-width=\"%d\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>",
+		path.GetString(), HexColor(ink).GetString(), std::max(height / 8, 14));
+
+	svg.Append("</svg>");
+	return svg;
+}
+
+CStringA MakeOsdSvg(const CSize& size, const int scale, const osd_image_t& image)
+{
+	CStringA svg;
+	svg.Format("<svg width=\"%d\" height=\"%d\" viewBox=\"0 0 %d %d\" xmlns=\"http://www.w3.org/2000/svg\">",
+		size.cx, size.cy, size.cx * 10, size.cy * 10);
+
+	const int opacity = std::clamp(image.opacity, 0, 100);
+	CStringA strOpacity;
+	strOpacity.Format("%d.%02d", opacity / 100, opacity % 100);
+	const CStringA fill = HexColor(image.fill);
+
+	if (image.shade) {
+		const int width = size.cx * 10;
+		const int x1 = image.shade == -1 ? width : 0;
+		const int x2 = image.shade == 1 ? width : 0;
+		svg.AppendFormat("<defs><linearGradient id=\"g\" gradientUnits=\"userSpaceOnUse\" x1=\"%d\" y1=\"0\" x2=\"%d\" y2=\"0\">"
+			"<stop offset=\"0\" stop-color=\"%s\" stop-opacity=\"0\"/><stop offset=\"1\" stop-color=\"%s\" stop-opacity=\"%s\"/></linearGradient></defs>"
+			"<rect x=\"0\" y=\"0\" width=\"%d\" height=\"%d\" fill=\"url(#g)\"/>",
+			x1, x2,
+			fill.GetString(), fill.GetString(), strOpacity.GetString(), width, size.cy * 10);
+	}
+
+	const CRect& rc = image.plate;
+	if (rc.right > rc.left) {
+		const int slant  = image.slant * 10;
+		const int left   = rc.left * 10;
+		const int top    = rc.top * 10;
+		const int right  = rc.right * 10;
+		const int bottom = rc.bottom * 10;
+		// a plain polygon, because an outline would be visible in a transparent plate
+		const CStringA path = SlantedPath(left, top, right, bottom, 0, slant);
+
+		if (image.bGlow) {
+			AppendGlow(svg, path, image.accent, 2 * scale / 10, 12 * scale / 10);
+		}
+		svg.AppendFormat("<path d=\"%s\" fill=\"%s\" fill-opacity=\"%s\"/>", path.GetString(), fill.GetString(), strOpacity.GetString());
+		if (image.bEdge) {
+			svg.AppendFormat("<path d=\"%s\" fill=\"%s\"/>",
+				SlantedPath(left, top, left + 4 * scale / 10, bottom, 0, slant).GetString(), HexColor(image.accent).GetString());
 		}
 	}
 
-	// volume
-	const CRect& rc = volume.rect;
-	if (rc.right > rc.left) {
-		const int filled = volume.bMuted ? 0 : (volume.volume * VOLUME_STEP_COUNT + 99) / 100;
-		const int pitch  = (rc.right - rc.left) * 10 / VOLUME_STEP_COUNT;
-		const int width  = pitch * 5 / 8;
-		const int full   = (rc.bottom - rc.top) * 10;
-		for (int i = 0; i < VOLUME_STEP_COUNT; i++) {
-			const int height = full * (22 + 78 * i / (VOLUME_STEP_COUNT - 1)) / 100;
-			const int x = rc.left * 10 + pitch * i + pitch / 5;
-			const CStringA path = SlantedPath(x, rc.bottom * 10 - height, x + width, rc.bottom * 10, 0);
-			svg.AppendFormat("<path d=\"%s\" fill=\"%s\"/>", path.GetString(), HexColor(i < filled ? volume.on : volume.off).GetString());
-		}
-		if (volume.bMuted) {
-			svg.AppendFormat("<path d=\"M%d %dL%d %d\" stroke=\"%s\" stroke-width=\"%d\" stroke-linecap=\"round\"/>",
-				rc.left * 10 + pitch, rc.top * 10 + pitch / 2, rc.right * 10 - pitch, rc.bottom * 10 - pitch / 2,
-				HexColor(volume.on).GetString(), 25 * scale / 100);
-		}
+	if (image.icon < TILE_ICON_COUNT) {
+		AppendIcon(svg, image.rcIcon, image.icon, image.iconColor);
 	}
+	AppendVolume(svg, scale, image.volume);
 
 	svg.Append("</svg>");
 	return svg;

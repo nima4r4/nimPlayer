@@ -123,6 +123,7 @@
     <ClCompile Include="PlayerCaptureDialog.cpp" />
     <ClCompile Include="PlayerFlyBar.cpp" />
     <ClCompile Include="BarStyle.cpp" />
+    <ClCompile Include="ThemeOSD.cpp" />
     <ClCompile Include="PlayerFullscreenBar.cpp" />
     <ClCompile Include="PlayerTileBar.cpp" />
     <ClCompile Include="PlayerYouTube.cpp" />
@@ -265,6 +266,7 @@
     <ClInclude Include="PlayerCaptureDialog.h" />
     <ClInclude Include="PlayerFlyBar.h" />
     <ClInclude Include="BarStyle.h" />
+    <ClInclude Include="ThemeOSD.h" />
     <ClInclude Include="PlayerFullscreenBar.h" />
     <ClInclude Include="PlayerTileBar.h" />
     <ClInclude Include="PlayerYouTube.h" />

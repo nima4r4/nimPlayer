@@ -412,6 +412,8 @@ void CAppSettings::CreateCommands()
 
 	addcmd(ID_PLAYLIST_OPENFOLDER, IDS_PLAYLIST_OPENFOLDER);
 	addcmd(ID_MOUSE_WHEEL_SWITCH, IDS_AG_MOUSE_WHEEL_SWITCH);
+	addcmd(ID_PLAY_JUMPBACKWARD, IDS_AG_JUMPBUTTON_BACKWARD);
+	addcmd(ID_PLAY_JUMPFORWARD, IDS_AG_JUMPBUTTON_FORWARD);
 	addcmd(ID_FILE_RECYCLE, IDS_AG_FILE_RECYCLE, VK_DELETE);
 
 	addcmd(ID_FILE_LOAD_AUDIO, IDS_AG_LOAD_AUDIO);
@@ -689,6 +691,8 @@ void CAppSettings::ResetSettings()
 	bDarkDialogs = false;
 
 	ShowOSD.Enable = 1;
+	ShowOSD.SeekTime = 1;
+	bOSDThemeStyle = true;
 	bOSDRemainingTime = false;
 	bOSDLocalTime = false;
 	bOSDFileName = false;
@@ -703,6 +707,7 @@ void CAppSettings::ResetSettings()
 	clrOutlineABGR = 0x00868686;
 	clrAccent = ACCENT_COLOR_GREEN;
 	nBarStyle = BAR_STYLE_CONSOLE;
+	nBarSize = BAR_SIZE_MEDIUM;
 
 
 	clrFontABGR  = RGB(224, 224, 224);
@@ -712,6 +717,7 @@ void CAppSettings::ResetSettings()
 	nJumpDistS = DEFAULT_JUMPDISTANCE_1;
 	nJumpDistM = DEFAULT_JUMPDISTANCE_2;
 	nJumpDistL = DEFAULT_JUMPDISTANCE_3;
+	nJumpButton = 10;
 
 	iDlgPropX = 0;
 	iDlgPropY = 0;
@@ -782,11 +788,11 @@ void CAppSettings::ResetSettings()
 
 	fLCDSupport = false;
 	bWinMediaControls = false;
-	fSmartSeek = false;
+	fSmartSeek = true;
 	bSmartSeekOnline = false;
 	iSmartSeekSize = 15;
 	iSmartSeekVR = 0;
-	fChapterMarker = false;
+	fChapterMarker = true;
 	fFlybar = true;
 	fFlybarOnTop = false;
 	iPlsFontPercent = 100;
@@ -1317,6 +1323,7 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 
 	// OSD
 	profile.ReadUInt(IDS_R_OSD, IDS_RS_SHOWOSD, ShowOSD.value);
+	profile.ReadBool(IDS_R_OSD, IDS_RS_OSD_THEMESTYLE, bOSDThemeStyle);
 	profile.ReadInt(IDS_R_OSD, IDS_RS_OSD_SIZE, nOSDSize, 8, 40);
 	profile.ReadString(IDS_R_OSD, IDS_RS_OSD_FONT, strOSDFont);
 	profile.ReadBool(IDS_R_OSD, IDS_RS_OSD_FONTSHADOW, bOSDFontShadow);
@@ -1344,6 +1351,7 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	profile.ReadHex32(IDS_R_THEME, IDS_RS_ACCENTCOLOR, *(unsigned*)&clrAccent);
 	clrAccent &= 0x00ffffff;
 	profile.ReadInt(IDS_R_THEME, IDS_RS_BARSTYLE, nBarStyle, BAR_STYLE_CONSOLE, BAR_STYLE_COUNT - 1);
+	profile.ReadInt(IDS_R_THEME, IDS_RS_BARSIZE, nBarSize, BAR_SIZE_SMALL, BAR_SIZE_COUNT - 1);
 	profile.ReadBool(IDS_R_THEME, IDS_RS_DARKMENU, bDarkMenu);
 	profile.ReadBool(IDS_R_THEME, IDS_RS_DARKTITLE, bDarkTitle);
 	profile.ReadBool(IDS_R_THEME, IDS_RS_DARKDIALOGS, bDarkDialogs);
@@ -1403,6 +1411,7 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_JUMPDISTS, nJumpDistS);
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_JUMPDISTM, nJumpDistM);
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_JUMPDISTL, nJumpDistL);
+	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_JUMPBUTTON, nJumpButton, 1, 600);
 
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_DLGPROPX, iDlgPropX);
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_DLGPROPY, iDlgPropY);
@@ -1509,6 +1518,15 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_SMARTSEEK_SIZE, iSmartSeekSize, 5, 30);
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_SMARTSEEK_VIDEORENDERER, iSmartSeekVR, 0, 1);
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_CHAPTER_MARKER, fChapterMarker);
+
+	// The old versions had other default values. Use the new ones once, after that the user can change them.
+	int settingsLevel = 0;
+	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_SETTINGSLEVEL, settingsLevel);
+	if (settingsLevel < 1) {
+		fSmartSeek     = true;
+		fChapterMarker = true;
+		ShowOSD.SeekTime = 1;
+	}
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_USE_FLYBAR, fFlybar);
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_USE_FLYBAR_ONTOP, fFlybarOnTop);
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_PLAYLISTFONTPERCENT, iPlsFontPercent, 100, 200);
@@ -1963,6 +1981,7 @@ void CAppSettings::SaveSettings()
 
 	// OSD
 	profile.WriteUInt(IDS_R_OSD, IDS_RS_SHOWOSD, ShowOSD.value);
+	profile.WriteBool(IDS_R_OSD, IDS_RS_OSD_THEMESTYLE, bOSDThemeStyle);
 	profile.WriteInt(IDS_R_OSD, IDS_RS_OSD_SIZE, nOSDSize);
 	profile.WriteString(IDS_R_OSD, IDS_RS_OSD_FONT, strOSDFont);
 	profile.WriteBool(IDS_R_OSD, IDS_RS_OSD_FONTSHADOW, bOSDFontShadow);
@@ -1985,6 +2004,7 @@ void CAppSettings::SaveSettings()
 	profile.WriteHex32(IDS_R_THEME, IDS_RS_TOOLBARCOLOROUTLINE, clrOutlineABGR);
 	profile.WriteHex32(IDS_R_THEME, IDS_RS_ACCENTCOLOR, clrAccent);
 	profile.WriteInt(IDS_R_THEME, IDS_RS_BARSTYLE, nBarStyle);
+	profile.WriteInt(IDS_R_THEME, IDS_RS_BARSIZE, nBarSize);
 	profile.WriteBool(IDS_R_THEME, IDS_RS_DARKMENU, bDarkMenu);
 	profile.WriteBool(IDS_R_THEME, IDS_RS_DARKTITLE, bDarkTitle);
 	profile.WriteBool(IDS_R_THEME, IDS_RS_DARKDIALOGS, bDarkDialogs);
@@ -2031,6 +2051,8 @@ void CAppSettings::SaveSettings()
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_JUMPDISTS, nJumpDistS);
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_JUMPDISTM, nJumpDistM);
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_JUMPDISTL, nJumpDistL);
+	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_JUMPBUTTON, nJumpButton);
+	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_SETTINGSLEVEL, 1);
 
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_DLGPROPX, iDlgPropX);
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_DLGPROPY, iDlgPropY);

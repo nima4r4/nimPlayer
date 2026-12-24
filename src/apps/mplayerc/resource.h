@@ -380,9 +380,19 @@
 #define ID_PLAYLIST_OPENFOLDER          1212
 #define ID_MOUSE_WHEEL_SWITCH           1213
 #define ID_FILE_RECYCLE                 1214
+#define ID_PLAY_JUMPBACKWARD            1215
+#define ID_PLAY_JUMPFORWARD             1216
+#define ID_MENU_JUMPBUTTON              1217
+#define ID_OSD_THEMESTYLE               1218
+// range for the seconds of the jump buttons
+#define ID_JUMPBUTTON_START             1220
+#define ID_JUMPBUTTON_END               1229
 // range for the theme presets
 #define ID_THEME_START                  1230
 #define ID_THEME_END                    1249
+// range for the size of the control bar
+#define ID_BARSIZE_START                1250
+#define ID_BARSIZE_END                  1252
 //
 #define ID_SUBMENU_OPENDISC             1900
 #define ID_SUBMENU_RECENTFILES          1901
@@ -1868,12 +1878,22 @@
 #define IDS_TILE_PLAYLIST               44131
 #define IDS_TILE_VOLUME                 44132
 #define IDS_THEME_HEARTBEAT_TURQUOISE   44133
+#define IDS_TILE_MUTE                   44134
+#define IDS_TILE_JUMP_BACKWARD          44135
+#define IDS_TILE_JUMP_FORWARD           44136
+#define IDS_JUMPBUTTON_SECONDS          44137
+#define IDS_AG_JUMPBUTTON_BACKWARD      44138
+#define IDS_AG_JUMPBUTTON_FORWARD       44139
+#define IDS_BARSIZE_SMALL               44140
+#define IDS_BARSIZE_MEDIUM              44141
+#define IDS_BARSIZE_LARGE               44142
+#define IDS_OSD_THEMESTYLE              44143
 
 // Next default values for new objects
 //
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        44134
+#define _APS_NEXT_RESOURCE_VALUE        44144
 #define _APS_NEXT_COMMAND_VALUE         1204
 #define _APS_NEXT_CONTROL_VALUE         22054
 #define _APS_NEXT_SYMED_VALUE           24044

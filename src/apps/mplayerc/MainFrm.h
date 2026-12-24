@@ -1075,6 +1075,7 @@ public:
 	afx_msg void OnPlayFrameStep(UINT nID);
 	afx_msg void OnUpdatePlayFrameStep(CCmdUI* pCmdUI);
 	afx_msg void OnPlaySeek(UINT nID);
+	void SeekRelative(const REFERENCE_TIME rtDelta);
 	afx_msg void OnPlaySeekBegin();
 	afx_msg void OnPlaySeekKey(UINT nID); // no menu item
 	afx_msg void OnUpdatePlaySeek(CCmdUI* pCmdUI);
@@ -1168,6 +1169,11 @@ public:
 
 	afx_msg void OnLanguage(UINT nID);
 	afx_msg void OnThemePreset(UINT nID);
+	afx_msg void OnBarSize(UINT nID);
+	afx_msg void OnOSDThemeStyle();
+	afx_msg void OnPlayJumpButton(UINT nID);
+	afx_msg void OnMenuJumpButton();
+	afx_msg void OnJumpButtonSeconds(UINT nID);
 
 	CString UpdatePlayerStatus();
 

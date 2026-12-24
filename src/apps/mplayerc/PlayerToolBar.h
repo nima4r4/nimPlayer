@@ -54,6 +54,7 @@ private:
 
 	CPlayerTileBar	m_tileBar;
 	bool		m_bTileBar = false; // the tile bar covers the toolbar
+	int			m_nBarSize = -1;
 
 	struct t_color {
 		int R, G, B;

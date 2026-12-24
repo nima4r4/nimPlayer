@@ -36,16 +36,21 @@ class CPlayerTileBar : public CWnd
 	enum part_t : int {
 		PART_NONE = -1,
 		PART_PREVIOUS,
+		PART_BACKWARD,
 		PART_PLAY,
+		PART_FORWARD,
 		PART_NEXT,
 		PART_STOP,
 		PART_FOLDER,
+		PART_RECENT,     // small tile with an arrow, belongs to "Folder"
 		PART_PLAYLIST,
 		PART_FULLSCREEN,
+		PART_MUTE,       // small tile next to the volume
 		PART_VOLUME,
 		PART_COUNT
 	};
 	static constexpr int TILE_COUNT = PART_VOLUME;
+	static constexpr int TEXT_TILE_COUNT = TILE_COUNT - 2; // tiles with a text
 
 	CMainFrame*  m_pMainFrame;
 
@@ -53,21 +58,27 @@ class CPlayerTileBar : public CWnd
 	CRect        m_rcIcons[TILE_COUNT];
 	CRect        m_rcLabels[TILE_COUNT];
 	CRect        m_rcClock;
+	CRect        m_rcVolumeText;
+	CRect        m_rcBeat; // heartbeat in the "Play" tile
+	int          m_beatPhase = 0;
 	CString      m_labels[TILE_COUNT];
 	bool         m_bLabels = false;
 	CSize        m_layoutSize;
 	int          m_layoutScale = 0;
 	int          m_layoutClock = 0;
+	int          m_layoutBarSize = -1;
+	int          m_layoutJump = 0;
 	bool         m_bLayoutRunning = false;
 
 	CFont        m_fontTime;
 	CFont        m_fontDuration;
 	CFont        m_fontLabel;
+	CFont        m_fontVolume;
 	CString      m_strTime;
 	CToolTipCtrl m_tooltip;
 
 	// everything that changes the look of the bar except for the texts
-	using state_t = std::array<int, 20>;
+	using state_t = std::array<int, 24>;
 	state_t      m_state = {};
 	CBitmap      m_bitmap;
 
@@ -77,18 +88,24 @@ class CPlayerTileBar : public CWnd
 
 	int  Scale(const int value) const;
 	bool IsRunning() const;
+	bool IsLoaded() const;
 	bool IsPartEnabled(const part_t part) const;
+	bool IsPartOn(const part_t part) const;
+	static bool HasText(const part_t part) { return part != PART_RECENT && part != PART_MUTE; }
 	state_t GetState() const;
 
+	CString GetVolumeText() const;
 	int  GetTextWidth(CDC& dc, CString text, const CFont& font) const;
 	void UpdateLayout(CDC& dc);
 	void UpdateImage();
 	void UpdateTooltips();
+	void DrawBeat(CDC& dc);
 
 	part_t HitTest(const CPoint& point) const;
 	COLORREF GetTileColor(const part_t part) const;
 	COLORREF GetTileInk(const part_t part) const;
 
+	static UINT GetCommand(const part_t part);
 	void Execute(const part_t part);
 	void SetVolumeFromPoint(const CPoint& point);
 

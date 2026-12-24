@@ -23,13 +23,38 @@
 #include "Misc.h"
 #include "SvgHelper.h"
 #include "PlayerTileBar.h"
+#include "PPageAccelTbl.h"
 
 #define TIMER_UPDATE 1
+#define TIMER_BEAT   2
 
-constexpr int TILE_HEIGHT = 34; // for 96 dpi
+constexpr int BEAT_INTERVAL = 80;   // ms
+constexpr int BEAT_PERIOD   = 1100; // ms
 
 namespace
 {
+	// for 96 dpi
+	struct tile_metrics_t {
+		int height;
+		int icon;      // with a text below
+		int iconAlone;
+		int label;     // font sizes
+		int time;
+		int duration;
+		bool bLabels;
+		bool bTwoLines; // of the clock
+	};
+	const tile_metrics_t TileMetrics[BAR_SIZE_COUNT] = {
+		{ 22, 15, 15, 11, 13, 13, false, false },
+		{ 34, 15, 22, 11, 16, 12, true,  true  },
+		{ 52, 25, 30, 13, 20, 15, true,  true  },
+	};
+
+	const tile_metrics_t& Metrics()
+	{
+		return TileMetrics[std::clamp(AfxGetAppSettings().nBarSize, 0, BAR_SIZE_COUNT - 1)];
+	}
+
 	COLORREF BarColor()  { return ThemeRGB(10, 10, 14); }
 	COLORREF TileColor() { return ThemeRGB(55, 40, 74); }
 	COLORREF TextColor() { return BlendColor(RGB(255, 255, 255), TileColor(), 7); }
@@ -44,6 +69,13 @@ namespace
 	{
 		const int pos = strTime.Find(L" / ");
 		return pos > 0 ? strTime.Mid(pos + 1) : CString();
+	}
+
+	CString JumpText(const wchar_t sign)
+	{
+		CString str;
+		str.Format(L"%c%d s", sign, AfxGetAppSettings().nJumpButton);
+		return str;
 	}
 }
 
@@ -95,18 +127,19 @@ bool CPlayerTileBar::CreateBar(CWnd* pToolBar)
 
 	// the media state, the volume and other things are changed in many places
 	SetTimer(TIMER_UPDATE, 200, nullptr);
+	SetTimer(TIMER_BEAT, BEAT_INTERVAL, nullptr);
 
 	return true;
 }
 
 int CPlayerTileBar::GetHeight(CMainFrame* pMainFrame)
 {
-	return pMainFrame->ScaleY(TILE_HEIGHT + 17);
+	return pMainFrame->ScaleY(Metrics().height + 17);
 }
 
 int CPlayerTileBar::GetMinWidth() const
 {
-	return Scale(520);
+	return Scale(540);
 }
 
 int CPlayerTileBar::Scale(const int value) const
@@ -129,6 +162,22 @@ bool CPlayerTileBar::IsRunning() const
 	return m_pMainFrame->GetMediaState() == State_Running;
 }
 
+bool CPlayerTileBar::IsLoaded() const
+{
+	return IsPartEnabled(PART_STOP);
+}
+
+// something is switched on
+bool CPlayerTileBar::IsPartOn(const part_t part) const
+{
+	switch (part) {
+	case PART_PLAYLIST:   return !!m_pMainFrame->m_wndPlaylistBar.IsWindowVisible();
+	case PART_FULLSCREEN: return m_pMainFrame->m_bFullScreen;
+	case PART_MUTE:       return !!AfxGetAppSettings().fMute;
+	}
+	return false;
+}
+
 bool CPlayerTileBar::IsPartEnabled(const part_t part) const
 {
 	UINT nID = 0;
@@ -136,6 +185,8 @@ bool CPlayerTileBar::IsPartEnabled(const part_t part) const
 	case PART_PREVIOUS: nID = ID_NAVIGATE_SKIPBACK;    break;
 	case PART_PLAY:     nID = ID_PLAY_PLAY;            break;
 	case PART_NEXT:     nID = ID_NAVIGATE_SKIPFORWARD; break;
+	case PART_BACKWARD:
+	case PART_FORWARD:
 	case PART_STOP:     nID = ID_PLAY_STOP;            break;
 	default:
 		return part != PART_NONE;
@@ -173,8 +224,22 @@ CPlayerTileBar::state_t CPlayerTileBar::GetState() const
 		m_pMainFrame->GetVolume(),
 		s.fMute,
 		m_hot,
-		m_pressed
+		m_pressed,
+		m_layoutBarSize,
+		m_layoutJump,
+		(int)m_rcVolumeText.left,
+		(int)m_rcBeat.left
 	};
+}
+
+CString CPlayerTileBar::GetVolumeText() const
+{
+	if (AfxGetAppSettings().fMute) {
+		return ResStr(IDS_TILE_MUTE);
+	}
+	CString str;
+	str.Format(L"%d %%", m_pMainFrame->GetVolume());
+	return str;
 }
 
 int CPlayerTileBar::GetTextWidth(CDC& dc, CString text, const CFont& font) const
@@ -194,8 +259,10 @@ void CPlayerTileBar::UpdateLayout(CDC& dc)
 	CRect rc;
 	GetClientRect(&rc);
 
+	const auto& s = AfxGetAppSettings();
+	const tile_metrics_t& metrics = Metrics();
 	const int scale = Scale(100);
-	if (m_layoutScale != scale) {
+	if (m_layoutScale != scale || m_layoutBarSize != s.nBarSize) {
 		auto MakeFont = [&](CFont& font, const int height, const int weight) {
 			LOGFONTW lf = {};
 			lf.lfHeight  = -Scale(height);
@@ -207,98 +274,163 @@ void CPlayerTileBar::UpdateLayout(CDC& dc)
 			font.DeleteObject();
 			font.CreateFontIndirectW(&lf);
 		};
-		MakeFont(m_fontTime, 16, FW_BOLD);
-		MakeFont(m_fontDuration, 12, FW_NORMAL);
-		MakeFont(m_fontLabel, 11, FW_SEMIBOLD);
+		MakeFont(m_fontTime, metrics.time, FW_BOLD);
+		MakeFont(m_fontDuration, metrics.duration, FW_NORMAL);
+		MakeFont(m_fontLabel, metrics.label, FW_SEMIBOLD);
+		MakeFont(m_fontVolume, metrics.time - 1, FW_BOLD);
 	}
 
-	const int clockWidth = Scale(4) + std::max({
-		GetTextWidth(dc, GetPosition(m_strTime), m_fontTime),
-		GetTextWidth(dc, GetDuration(m_strTime), m_fontDuration),
-		Scale(60)
-	});
+	const int positionWidth = GetTextWidth(dc, GetPosition(m_strTime), m_fontTime);
+	const int durationWidth = GetTextWidth(dc, GetDuration(m_strTime), m_fontDuration);
+	const int clockWidth = Scale(4) + (metrics.bTwoLines
+		? std::max({ positionWidth, durationWidth, Scale(60) })
+		: std::max(positionWidth + durationWidth + Scale(6), Scale(110)));
 	const bool bRunning = IsRunning();
-	if (m_layoutSize == rc.Size() && m_layoutScale == scale && m_layoutClock == clockWidth && m_bLayoutRunning == bRunning) {
+	if (m_layoutSize == rc.Size() && m_layoutScale == scale && m_layoutClock == clockWidth && m_bLayoutRunning == bRunning
+			&& m_layoutBarSize == s.nBarSize && m_layoutJump == s.nJumpButton) {
 		return;
 	}
 	m_layoutSize     = rc.Size();
 	m_layoutScale    = scale;
 	m_layoutClock    = clockWidth;
 	m_bLayoutRunning = bRunning;
+	m_layoutBarSize  = s.nBarSize;
+	m_layoutJump     = s.nJumpButton;
 
 	m_labels[PART_PREVIOUS]   = ResStr(IDS_TILE_PREVIOUS);
+	m_labels[PART_BACKWARD]   = JumpText(L'\x2212');
 	m_labels[PART_PLAY]       = ResStr(bRunning ? IDS_AG_PAUSE : IDS_AG_PLAY);
+	m_labels[PART_FORWARD]    = JumpText(L'+');
 	m_labels[PART_NEXT]       = ResStr(IDS_TILE_NEXT);
 	m_labels[PART_STOP]       = ResStr(IDS_AG_STOP);
 	m_labels[PART_FOLDER]     = ResStr(IDS_TILE_FOLDER);
 	m_labels[PART_PLAYLIST]   = ResStr(IDS_TILE_PLAYLIST);
 	m_labels[PART_FULLSCREEN] = ResStr(IDS_AG_FULLSCREEN);
 
+	const int height = Scale(metrics.height);
 	const int margin = Scale(14);
 	const int space  = Scale(14);
 	const int gap    = Scale(8);
 	const int top    = Scale(6);
-	const int bottom = top + Scale(TILE_HEIGHT);
+	const int bottom = top + height;
 	const int middle = (top + bottom) / 2;
-	const int slant  = GetTileSlant(bottom - top);
+	const int slant  = GetTileSlant(height);
 
-	CRect& rcVolume = m_rects[PART_VOLUME];
-	rcVolume.SetRect(rc.right - margin - Scale(64), middle - Scale(TILE_HEIGHT / 2 - 4), rc.right - margin, middle + Scale(TILE_HEIGHT / 2 - 4));
+	const int recentWidth = Scale(18);
+	const int recentGap   = Scale(3);
+	const int muteWidth   = Scale(30);
+	const int stepsWidth  = Scale(64);
+	const int stepsHeight = std::min(height - Scale(6), Scale(30));
+	const int numberWidth = std::max(GetTextWidth(dc, L"100 %", m_fontVolume), GetTextWidth(dc, ResStr(IDS_TILE_MUTE), m_fontVolume)) + Scale(4);
+	const int beatWidth   = Scale(metrics.icon * 5 / 2);
+	const int iconSpace   = Scale(6);
 
-	const int right = rcVolume.left - space - slant;
-	const int gaps  = (TILE_COUNT - 1) * gap;
-
-	// the clock is hidden if there is not enough space
-	int left = margin + clockWidth + space + slant;
-	if (right - left - gaps < TILE_COUNT * Scale(32)) {
-		m_rcClock.SetRectEmpty();
-		left = margin + slant;
-	} else {
-		m_rcClock.SetRect(margin, top, margin + clockWidth, bottom);
-	}
-
-	// "Play" is wider than the other tiles
-	const int available = std::max(right - left - gaps, (int)TILE_COUNT);
-	const int tileWidth = std::min(available * 10 / (TILE_COUNT * 10 + 6), Scale(170));
-	const int playWidth = std::min(available - tileWidth * (TILE_COUNT - 1), tileWidth * 16 / 10);
-
-	int widths[TILE_COUNT];
-	int textWidths[TILE_COUNT];
+	int textWidths[TILE_COUNT] = {};
 	int textTotal = 0;
-	bool bFits = true;
 	for (int i = 0; i < TILE_COUNT; i++) {
-		widths[i] = i == PART_PLAY ? playWidth : tileWidth;
+		if (!HasText((part_t)i)) {
+			continue;
+		}
 		textWidths[i] = GetTextWidth(dc, m_labels[i], m_fontLabel);
 		if (i == PART_PLAY) {
 			// the tiles must not move when the playback is paused
-			textWidths[i] = std::max(GetTextWidth(dc, ResStr(IDS_AG_PLAY), m_fontLabel), GetTextWidth(dc, ResStr(IDS_AG_PAUSE), m_fontLabel));
+			textWidths[i] = std::max({
+				GetTextWidth(dc, ResStr(IDS_AG_PLAY), m_fontLabel),
+				GetTextWidth(dc, ResStr(IDS_AG_PAUSE), m_fontLabel),
+				Scale(metrics.icon) + iconSpace + beatWidth
+			});
 		}
 		textTotal += textWidths[i];
-		bFits = bFits && textWidths[i] <= widths[i] - Scale(6);
 	}
 
-	// All tiles have a text or none. In a small window the width of the tiles depends on the texts.
-	const int padding = (available - textTotal) / (TILE_COUNT + 1);
-	m_bLabels = bFits || padding >= Scale(6);
-	if (!bFits && m_bLabels) {
-		for (int i = 0; i < TILE_COUNT; i++) {
-			widths[i] = textWidths[i] + (i == PART_PLAY ? padding * 2 : padding);
+	// The number of the volume and the clock are hidden if there is not enough space for the tiles.
+	int left = 0;
+	int available = 0;
+	int muteLeft = 0;
+	auto TryLayout = [&](const bool bClock, const bool bNumber) {
+		int right = rc.right - margin;
+		m_rcVolumeText.SetRectEmpty();
+		if (bNumber) {
+			m_rcVolumeText.SetRect(right - numberWidth, top, right, bottom);
+			right -= numberWidth + Scale(8);
+		}
+		m_rects[PART_VOLUME].SetRect(right - stepsWidth, middle - stepsHeight / 2, right, middle + stepsHeight / 2);
+		muteLeft = right - stepsWidth - Scale(8) - slant - muteWidth;
+
+		left = margin + slant;
+		m_rcClock.SetRectEmpty();
+		if (bClock) {
+			m_rcClock.SetRect(margin, top, margin + clockWidth, bottom);
+			left += clockWidth + space;
+		}
+
+		const int gaps = (TEXT_TILE_COUNT - 1) * gap + recentGap + recentWidth;
+		available = std::max(muteLeft - gap - left - gaps, (int)TEXT_TILE_COUNT);
+
+		return metrics.bLabels ? (available - textTotal) / (TEXT_TILE_COUNT + 1) >= Scale(6) : available >= TEXT_TILE_COUNT * Scale(32);
+	};
+
+	m_bLabels = metrics.bLabels;
+	if (!TryLayout(true, true) && !TryLayout(true, false)) {
+		m_bLabels = false;
+		TryLayout(true, false);
+		if (available < TEXT_TILE_COUNT * Scale(28)) {
+			TryLayout(false, false);
 		}
 	}
 
-	const int iconSize = Scale(m_bLabels ? 15 : 22);
+	// "Play" is wider than the other tiles
+	const int tileWidth = std::min(available * 10 / (TEXT_TILE_COUNT * 10 + 6), Scale(170));
+	const int playWidth = std::min(available - tileWidth * (TEXT_TILE_COUNT - 1), tileWidth * 16 / 10);
+
+	int widths[TILE_COUNT] = {};
+	bool bUniform = true;
+	for (int i = 0; i < TILE_COUNT; i++) {
+		if (HasText((part_t)i)) {
+			widths[i] = i == PART_PLAY ? playWidth : tileWidth;
+			bUniform = bUniform && (!m_bLabels || textWidths[i] <= widths[i] - Scale(6));
+		}
+	}
+	int x = left;
+	if (bUniform) {
+		x += (available - tileWidth * (TEXT_TILE_COUNT - 1) - playWidth) / 2;
+	} else {
+		// In a small window the width of the tiles depends on the texts.
+		const int padding = (available - textTotal) / (TEXT_TILE_COUNT + 1);
+		for (int i = 0; i < TILE_COUNT; i++) {
+			if (HasText((part_t)i)) {
+				widths[i] = textWidths[i] + (i == PART_PLAY ? padding * 2 : padding);
+			}
+		}
+	}
+	widths[PART_RECENT] = recentWidth;
+	widths[PART_MUTE]   = muteWidth;
+
+	const int iconSize = Scale(m_bLabels ? metrics.icon : metrics.iconAlone);
 	const int iconTop  = m_bLabels ? top + Scale(3) : middle - iconSize / 2;
 
-	int x = left;
-	if (bFits) {
-		x += (available - tileWidth * (TILE_COUNT - 1) - playWidth) / 2;
-	}
+	m_rcBeat.SetRectEmpty();
 	for (int i = 0; i < TILE_COUNT; i++) {
 		const int width = widths[i];
+		if (i == PART_RECENT) {
+			x -= gap - recentGap;
+		} else if (i == PART_MUTE) {
+			x = muteLeft;
+		}
 		m_rects[i].SetRect(x, top, x + width, bottom);
 
-		const int iconLeft = x + (width - iconSize) / 2;
-		m_rcIcons[i].SetRect(iconLeft, iconTop, iconLeft + iconSize, iconTop + iconSize);
+		int size = iconSize;
+		int y    = iconTop;
+		if (!HasText((part_t)i)) {
+			size = i == PART_RECENT ? Scale(12) : Scale(std::min(metrics.iconAlone, 20));
+			y    = middle - size / 2;
+		}
+		int iconLeft = x + (width - size) / 2;
+		if (i == PART_PLAY && width >= size + iconSpace + beatWidth + slant * 2 + Scale(4)) {
+			iconLeft -= (iconSpace + beatWidth) / 2;
+			m_rcBeat.SetRect(iconLeft + size + iconSpace, y, iconLeft + size + iconSpace + beatWidth, y + size);
+		}
+		m_rcIcons[i].SetRect(iconLeft, y, iconLeft + size, y + size);
 		m_rcLabels[i].SetRect(x, iconTop + iconSize, x + width, bottom - Scale(2));
 
 		x += width + gap;
@@ -307,21 +439,54 @@ void CPlayerTileBar::UpdateLayout(CDC& dc)
 	UpdateTooltips();
 }
 
+UINT CPlayerTileBar::GetCommand(const part_t part)
+{
+	switch (part) {
+	case PART_PREVIOUS:   return ID_NAVIGATE_SKIPBACK;
+	case PART_BACKWARD:   return ID_PLAY_JUMPBACKWARD;
+	case PART_PLAY:       return ID_PLAY_PLAYPAUSE;
+	case PART_FORWARD:    return ID_PLAY_JUMPFORWARD;
+	case PART_NEXT:       return ID_NAVIGATE_SKIPFORWARD;
+	case PART_STOP:       return ID_PLAY_STOP;
+	case PART_FOLDER:     return ID_FILE_OPENFILE;
+	case PART_RECENT:     return ID_MENU_RECENT_FILES;
+	case PART_PLAYLIST:   return ID_VIEW_PLAYLIST;
+	case PART_FULLSCREEN: return ID_VIEW_FULLSCREEN;
+	case PART_MUTE:       return ID_VOLUME_MUTE;
+	}
+	return 0;
+}
+
 void CPlayerTileBar::UpdateTooltips()
 {
+	CString jumpBackward, jumpForward;
+	jumpBackward.Format(ResStr(IDS_TILE_JUMP_BACKWARD), AfxGetAppSettings().nJumpButton);
+	jumpForward.Format(ResStr(IDS_TILE_JUMP_FORWARD), AfxGetAppSettings().nJumpButton);
+
 	const CString tips[PART_COUNT] = {
 		ResStr(IDS_AG_PREVIOUS),
+		jumpBackward,
 		ResStr(m_bLayoutRunning ? IDS_AG_PAUSE : IDS_AG_PLAY),
+		jumpForward,
 		ResStr(IDS_AG_NEXT),
 		ResStr(IDS_AG_STOP) + L" | " + ResStr(IDS_AG_CLOSE),
 		ResStr(IDS_AG_OPEN_FILE),
+		ResStr(IDS_RECENT_FILES),
 		ResStr(IDS_FULLSCREENBAR_PLAYLIST),
 		ResStr(IDS_AG_FULLSCREEN),
+		ResStr(IDS_AG_VOLUME_MUTE),
 		ResStr(IDS_TILE_VOLUME)
 	};
 	for (int i = 0; i < PART_COUNT; i++) {
+		CString tip = tips[i];
+		if (const UINT cmd = GetCommand((part_t)i)) {
+			const CString key = CPPageAccelTbl::MakeAccelShortcutLabel(cmd);
+			if (!key.IsEmpty()) {
+				tip.AppendFormat(L"   [%s]", key.GetString());
+			}
+		}
 		m_tooltip.SetToolRect(this, i + 1, m_rects[i]);
-		m_tooltip.UpdateTipText(tips[i], this, i + 1);
+		m_tooltip.UpdateTipText(tip, this, i + 1);
 	}
 }
 
@@ -329,23 +494,39 @@ COLORREF CPlayerTileBar::GetTileColor(const part_t part) const
 {
 	static const COLORREF colors[TILE_COUNT] = {
 		RGB(0x3D, 0xF0, 0xA2),
+		RGB(0x3B, 0xE4, 0xC0),
 		CLR_INVALID, // accent color
+		RGB(0x36, 0xD6, 0xDC),
 		RGB(0x35, 0xC9, 0xF0),
 		RGB(0x6F, 0x9B, 0xFF),
 		RGB(0xA8, 0x86, 0xFF),
+		RGB(0xA8, 0x86, 0xFF),
 		RGB(0xDD, 0x80, 0xE4),
-		RGB(0xFF, 0x7F, 0xB0)
+		RGB(0xFF, 0x7F, 0xB0),
+		RGB(0xFF, 0x8F, 0x8F)
 	};
 
 	const auto& s = AfxGetAppSettings();
 	COLORREF color = part == PART_PLAY ? s.clrAccent : s.nBarStyle == BAR_STYLE_TILES_COLORFUL ? colors[part] : TileColor();
 
 	if (!IsPartEnabled(part)) {
-		color = BlendColor(color, BarColor(), 60);
-	} else if (part == m_pressed) {
+		return BlendColor(color, BarColor(), 60);
+	}
+	if (part == PART_PLAY && !IsRunning() && IsLoaded()) {
+		color = BlendColor(color, BarColor(), 35); // paused
+	}
+	if (IsPartOn(part)) {
+		// the outline has the full color
+		color = BlendColor(s.nBarStyle == BAR_STYLE_TILES_COLORFUL ? color : s.clrAccent, BarColor(), 72);
+	}
+	if (part == m_pressed) {
 		color = BlendColor(color, RGB(0, 0, 0), 20);
 	} else if (part == m_hot) {
-		color = BlendColor(color, RGB(255, 255, 255), 18);
+		if (color == TileColor()) {
+			color = ThemeRGB(110, 75, 150);
+		} else {
+			color = BlendColor(color, RGB(255, 255, 255), 22);
+		}
 	}
 	return color;
 }
@@ -355,6 +536,9 @@ COLORREF CPlayerTileBar::GetTileInk(const part_t part) const
 	const auto& s = AfxGetAppSettings();
 	if (part == PART_PLAY) {
 		return ContrastTextColor(s.clrAccent);
+	}
+	if (IsPartOn(part)) {
+		return s.nBarStyle == BAR_STYLE_TILES_COLORFUL ? TextColor() : BlendColor(s.clrAccent, RGB(255, 255, 255), 15);
 	}
 	if (s.nBarStyle == BAR_STYLE_TILES_COLORFUL) {
 		return RGB(22, 10, 30);
@@ -367,7 +551,8 @@ void CPlayerTileBar::UpdateImage()
 	const auto& s = AfxGetAppSettings();
 
 	static const tile_icon_t icons[TILE_COUNT] = {
-		TILE_ICON_PREVIOUS, TILE_ICON_PLAY, TILE_ICON_NEXT, TILE_ICON_STOP, TILE_ICON_FOLDER, TILE_ICON_PLAYLIST, TILE_ICON_FULLSCREEN
+		TILE_ICON_PREVIOUS, TILE_ICON_BACKWARD, TILE_ICON_PLAY, TILE_ICON_FORWARD, TILE_ICON_NEXT, TILE_ICON_STOP,
+		TILE_ICON_FOLDER, TILE_ICON_MORE, TILE_ICON_PLAYLIST, TILE_ICON_FULLSCREEN, TILE_ICON_SPEAKER
 	};
 
 	std::vector<tile_t> tiles;
@@ -376,12 +561,18 @@ void CPlayerTileBar::UpdateImage()
 		tile_t tile;
 		tile.rect = m_rects[i];
 		tile.rcIcon = m_rcIcons[i];
-		tile.icon = (part == PART_PLAY && IsRunning()) ? TILE_ICON_PAUSE : icons[i];
+		tile.icon = (part == PART_PLAY && IsRunning()) ? TILE_ICON_PAUSE : (part == PART_MUTE && s.fMute) ? TILE_ICON_MUTED : icons[i];
 		tile.fill = GetTileColor(part);
 		tile.ink  = GetTileInk(part);
-		tile.mark = s.nBarStyle == BAR_STYLE_TILES_COLORFUL ? tile.ink : s.clrAccent;
-		tile.bMarked = part == PART_PLAYLIST && m_pMainFrame->m_wndPlaylistBar.IsWindowVisible();
-		tile.bGlow   = part == PART_PLAY && IsPartEnabled(part);
+		const bool bHot = part == m_hot && m_pressed == PART_NONE && IsPartEnabled(part);
+		if (bHot) {
+			// the tile is lifted
+			tile.rect.OffsetRect(0, -Scale(2));
+			tile.rcIcon.OffsetRect(0, -Scale(2));
+		}
+		tile.bMarked = IsPartOn(part);
+		tile.mark    = s.nBarStyle == BAR_STYLE_TILES_COLORFUL ? BlendColor(tile.fill, RGB(255, 255, 255), 55) : s.clrAccent;
+		tile.bGlow   = bHot || (part == PART_PLAY && IsPartEnabled(part));
 		tiles.emplace_back(tile);
 	}
 
@@ -423,23 +614,42 @@ CPlayerTileBar::part_t CPlayerTileBar::HitTest(const CPoint& point) const
 	return PART_NONE;
 }
 
+void CPlayerTileBar::DrawBeat(CDC& dc)
+{
+	if (m_rcBeat.IsRectEmpty() || !IsPartEnabled(PART_PLAY) || !IsLoaded()) {
+		return;
+	}
+
+	CRect r = m_rcBeat;
+	if (m_hot == PART_PLAY && m_pressed == PART_NONE) {
+		r.OffsetRect(0, -Scale(2));
+	}
+
+	CStringA svg = MakeBeatSvg(r.Size(), GetTileColor(PART_PLAY), GetTileInk(PART_PLAY), IsRunning() ? m_beatPhase : -1);
+	CSvgImage svgImage;
+	if (svgImage.Load(svg.GetBuffer())) {
+		int w = r.Width();
+		int h = r.Height();
+		if (HBITMAP hBitmap = svgImage.Rasterize(w, h)) {
+			CDC memdc;
+			memdc.CreateCompatibleDC(&dc);
+			HGDIOBJ hOld = memdc.SelectObject(hBitmap);
+			dc.BitBlt(r.left, r.top, w, h, &memdc, 0, 0, SRCCOPY);
+			memdc.SelectObject(hOld);
+			DeleteObject(hBitmap);
+		}
+	}
+}
+
 void CPlayerTileBar::Execute(const part_t part)
 {
 	if (!IsPartEnabled(part)) {
 		return;
 	}
 
-	UINT cmd = 0;
-	switch (part) {
-	case PART_PREVIOUS:   cmd = ID_NAVIGATE_SKIPBACK;    break;
-	case PART_PLAY:       cmd = m_pMainFrame->GetMediaState() != -1 ? ID_PLAY_PLAYPAUSE : ID_PLAY_PLAY; break;
-	case PART_NEXT:       cmd = ID_NAVIGATE_SKIPFORWARD; break;
-	case PART_STOP:       cmd = ID_PLAY_STOP;            break;
-	case PART_FOLDER:     cmd = ID_FILE_OPENFILE;        break;
-	case PART_PLAYLIST:   cmd = ID_VIEW_PLAYLIST;        break;
-	case PART_FULLSCREEN: cmd = ID_VIEW_FULLSCREEN;      break;
-	default:
-		return;
+	UINT cmd = GetCommand(part);
+	if (part == PART_PLAY && m_pMainFrame->GetMediaState() == -1) {
+		cmd = ID_PLAY_PLAY;
 	}
 	m_pMainFrame->PostMessageW(WM_COMMAND, cmd);
 }
@@ -503,18 +713,31 @@ void CPlayerTileBar::OnPaint()
 	dc.SetBkMode(TRANSPARENT);
 	CFont* pOldFont = dc.SelectObject(&m_fontLabel);
 
+	DrawBeat(dc);
+
 	if (m_bLabels) {
 		for (int i = 0; i < TILE_COUNT; i++) {
 			CRect r = m_rcLabels[i];
+			if (i == m_hot && m_pressed == PART_NONE && IsPartEnabled(m_hot)) {
+				r.OffsetRect(0, -Scale(2));
+			}
 			dc.SetTextColor(GetTileInk((part_t)i));
 			dc.DrawText(m_labels[i], r, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_NOCLIP);
 		}
 	}
 
+	if (!m_rcVolumeText.IsRectEmpty()) {
+		CRect r = m_rcVolumeText;
+		dc.SelectObject(&m_fontVolume);
+		dc.SetTextColor(AfxGetAppSettings().fMute ? AfxGetAppSettings().clrAccent : TextColor());
+		dc.DrawText(GetVolumeText(), r, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_NOCLIP);
+	}
+
 	if (!m_rcClock.IsRectEmpty() && !m_strTime.IsEmpty()) {
 		const CString strDuration = GetDuration(m_strTime);
 		CRect r = m_rcClock;
-		if (!strDuration.IsEmpty()) {
+		const bool bTwoLines = Metrics().bTwoLines;
+		if (!strDuration.IsEmpty() && bTwoLines) {
 			r.bottom = r.top + r.Height() * 55 / 100;
 		}
 		dc.SelectObject(&m_fontTime);
@@ -522,8 +745,12 @@ void CPlayerTileBar::OnPaint()
 		dc.DrawText(GetPosition(m_strTime), r, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_NOCLIP);
 
 		if (!strDuration.IsEmpty()) {
-			r.top = r.bottom;
-			r.bottom = m_rcClock.bottom;
+			if (bTwoLines) {
+				r.top = r.bottom;
+				r.bottom = m_rcClock.bottom;
+			} else {
+				r.left += GetTextWidth(dc, GetPosition(m_strTime), m_fontTime) + Scale(5);
+			}
 			dc.SelectObject(&m_fontDuration);
 			dc.SetTextColor(BlendColor(TextColor(), BarColor(), 25));
 			dc.DrawText(strDuration, r, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_NOCLIP);
@@ -547,6 +774,16 @@ void CPlayerTileBar::OnTimer(UINT_PTR nIDEvent)
 	if (nIDEvent == TIMER_UPDATE) {
 		if (IsWindowVisible() && GetState() != m_state) {
 			Invalidate(FALSE);
+		}
+		return;
+	}
+
+	if (nIDEvent == TIMER_BEAT) {
+		if (!m_rcBeat.IsRectEmpty() && IsWindowVisible() && m_bLayoutRunning) {
+			m_beatPhase = (m_beatPhase + BEAT_INTERVAL * 1000 / BEAT_PERIOD) % 1000;
+			CRect r = m_rcBeat;
+			r.top -= Scale(2);
+			InvalidateRect(r, FALSE);
 		}
 		return;
 	}
@@ -605,6 +842,8 @@ void CPlayerTileBar::OnRButtonDown(UINT nFlags, CPoint point)
 	case PART_PREVIOUS: cmd = ID_NAVIGATE_SKIPBACKFILE;    break;
 	case PART_NEXT:     cmd = ID_NAVIGATE_SKIPFORWARDFILE; break;
 	case PART_STOP:     cmd = ID_FILE_CLOSEPLAYLIST;       break;
+	case PART_BACKWARD:
+	case PART_FORWARD:  cmd = ID_MENU_JUMPBUTTON;          break;
 	case PART_FOLDER:   cmd = ID_MENU_RECENT_FILES;        break;
 	case PART_VOLUME:   cmd = ID_VOLUME_MUTE;              break;
 	}
@@ -626,6 +865,7 @@ void CPlayerTileBar::OnMouseMove(UINT nFlags, CPoint point)
 	if (!m_bTrackingMouseLeave) {
 		TRACKMOUSEEVENT tme = { sizeof(tme), TME_LEAVE, m_hWnd };
 		m_bTrackingMouseLeave = !!TrackMouseEvent(&tme);
+		UpdateTooltips(); // the keys can be changed in the options
 	}
 
 	if (m_pressed == PART_VOLUME) {

@@ -409,6 +409,10 @@ void CPlayerSeekBar::PaintHeartbeat(CDC& paintDC)
 			}
 		}
 
+		if (m_pMainFrame->m_wndPreView.IsWindowVisible()) {
+			DrawMark(m_tooltipPos, bar.rect.Height(), std::max(2, m_pMainFrame->ScaleY(2)), RGB(255, 255, 255));
+		}
+
 		REFERENCE_TIME aPos, bPos;
 		bool aEnabled, bEnabledB;
 		if (m_pMainFrame->CheckABRepeat(aPos, bPos, aEnabled, bEnabledB)) {
@@ -1138,6 +1142,9 @@ void CPlayerSeekBar::UpdateToolTipPosition(CPoint point)
 	}
 
 	m_tooltipLastPos = m_tooltipPos;
+	if (UseTileBar() && m_pMainFrame->CanPreviewUse()) {
+		Invalidate(FALSE); // the mark below the preview
+	}
 }
 
 void CPlayerSeekBar::UpdateToolTipText()
@@ -1172,6 +1179,17 @@ void CPlayerSeekBar::UpdateToolTipText()
 		m_ti.lpszText = (LPWSTR)(LPCWSTR)tooltipText;
 		m_tooltip.SendMessageW(TTM_SETTOOLINFOW, 0, (LPARAM)&m_ti);
 	} else {
+		CString chapter;
+		if (s.bUseDarkTheme) {
+			CAutoLock lock(&m_CBLock);
+			if (m_pChapterBag && m_pChapterBag->ChapGetCount()) {
+				CComBSTR chapterName;
+				REFERENCE_TIME rt = m_tooltipPos;
+				m_pChapterBag->ChapLookup(&rt, &chapterName);
+				chapter = chapterName;
+			}
+		}
+		m_pMainFrame->m_wndPreView.SetChapter(chapter);
 		m_pMainFrame->m_wndPreView.SetWindowTextW(tooltipText);
 	}
 

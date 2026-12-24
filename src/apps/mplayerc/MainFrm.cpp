@@ -372,6 +372,12 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_COMMAND_RANGE(ID_SUB_DELAY_DEC, ID_SUB_DELAY_INC, OnSubtitleDelay)
 	ON_COMMAND_RANGE(ID_LANGUAGE_ENGLISH, ID_LANGUAGE_LAST, OnLanguage)
 	ON_COMMAND_RANGE(ID_THEME_START, ID_THEME_END, OnThemePreset)
+	ON_COMMAND_RANGE(ID_BARSIZE_START, ID_BARSIZE_END, OnBarSize)
+	ON_COMMAND(ID_OSD_THEMESTYLE, OnOSDThemeStyle)
+	ON_COMMAND_RANGE(ID_PLAY_JUMPBACKWARD, ID_PLAY_JUMPFORWARD, OnPlayJumpButton)
+	ON_UPDATE_COMMAND_UI_RANGE(ID_PLAY_JUMPBACKWARD, ID_PLAY_JUMPFORWARD, OnUpdatePlaySeek)
+	ON_COMMAND(ID_MENU_JUMPBUTTON, OnMenuJumpButton)
+	ON_COMMAND_RANGE(ID_JUMPBUTTON_START, ID_JUMPBUTTON_END, OnJumpButtonSeconds)
 
 	ON_COMMAND(ID_PLAY_PLAY, OnPlayPlay)
 	ON_COMMAND(ID_PLAY_PAUSE, OnPlayPause)
@@ -1851,6 +1857,7 @@ bool CMainFrame::OSDBarSetPos()
 	m_wndView.GetWindowRect(&MainWndRect);
 	MainWndRect.right -= pos;
 	m_OSD.SetWndRect(MainWndRect);
+	m_OSD.Reposition(pos);
 	if (m_OSD.IsWindowVisible()) {
 		::PostMessageW(m_OSD.m_hWnd, WM_OSD_DRAW, WPARAM(0), LPARAM(0));
 	}
@@ -3820,7 +3827,7 @@ bool CMainFrame::CancelLeftLongPressSpeed(bool bRestoreRate)
 			m_PlaybackRate = m_leftLongPressSpeedPreviousRate;
 			CString strODSMessage;
 			strODSMessage.Format(ResStr(IDS_OSD_SPEED), Rate2String(m_PlaybackRate));
-			m_OSD.DisplayMessage(OSD_TOPRIGHT, strODSMessage);
+			m_OSD.WithIcon(TILE_ICON_FORWARD).DisplayMessage(OSD_TOPRIGHT, strODSMessage);
 		}
 	}
 
@@ -8392,6 +8399,7 @@ void CMainFrame::OnPlayPlay()
 		}
 	}
 
+	bool bPlaySign = false;
 	if (strOSD.IsEmpty()) {
 		strOSD = ResStr(ID_PLAY_PLAY);
 		int i = strOSD.Find('\n');
@@ -8399,9 +8407,10 @@ void CMainFrame::OnPlayPlay()
 			strOSD.Delete(i, strOSD.GetLength() - i);
 		}
 		bShowOSD = s.ShowOSD.Enable;
+		bPlaySign = true;
 	}
 
-	if (bShowOSD) {
+	if (bShowOSD && !(bPlaySign && m_OSD.DisplaySign(TILE_ICON_PLAY))) {
 		m_OSD.DisplayMessage(OSD_TOPLEFT, strOSD, 3000);
 	}
 }
@@ -8433,7 +8442,9 @@ void CMainFrame::OnPlayPause()
 		if (i > 0) {
 			strOSD.Delete(i, strOSD.GetLength() - i);
 		}
-		m_OSD.DisplayMessage(OSD_TOPLEFT, strOSD, 3000);
+		if (!m_OSD.DisplaySign(TILE_ICON_PAUSE)) {
+			m_OSD.DisplayMessage(OSD_TOPLEFT, strOSD, 3000);
+		}
 		m_Lcd.SetStatusMessage(ResStr(IDS_CONTROLS_PAUSED), 3000);
 	}
 
@@ -8532,7 +8543,9 @@ void CMainFrame::OnPlayStop()
 		if (i > 0) {
 			strOSD.Delete(i, strOSD.GetLength() - i);
 		}
-		m_OSD.DisplayMessage(OSD_TOPLEFT, strOSD, 3000);
+		if (!m_OSD.DisplaySign(TILE_ICON_STOP)) {
+			m_OSD.DisplayMessage(OSD_TOPLEFT, strOSD, 3000);
+		}
 		m_Lcd.SetStatusMessage(ResStr(IDS_CONTROLS_STOPPED), 3000);
 	}
 
@@ -8678,14 +8691,25 @@ void CMainFrame::OnPlaySeek(UINT nID)
 		nID == ID_PLAY_SEEKFORWARDLARGE ? +10000i64*s.nJumpDistL :
 		0;
 
-	bool bSeekingForward = (nID == ID_PLAY_SEEKFORWARDSMALL ||
-							nID == ID_PLAY_SEEKFORWARDMED ||
-							nID == ID_PLAY_SEEKFORWARDLARGE);
-
 	if (rtSeekTo == 0) {
 		ASSERT(FALSE);
 		return;
 	}
+
+	SeekRelative(rtSeekTo);
+}
+
+void CMainFrame::OnPlayJumpButton(UINT nID)
+{
+	const REFERENCE_TIME rtDelta = 10000000i64 * AfxGetAppSettings().nJumpButton;
+	SeekRelative(nID == ID_PLAY_JUMPFORWARD ? rtDelta : -rtDelta);
+}
+
+void CMainFrame::SeekRelative(const REFERENCE_TIME rtDelta)
+{
+	const CAppSettings& s = AfxGetAppSettings();
+	const bool bSeekingForward = rtDelta > 0;
+	REFERENCE_TIME rtSeekTo = rtDelta;
 
 	if (m_bShockwaveGraph) {
 		// HACK: the custom graph should support frame based seeking instead
@@ -8710,7 +8734,14 @@ void CMainFrame::OnPlaySeek(UINT nID)
 		}
 	}
 
-	SeekTo(rtSeekTo);
+	const REFERENCE_TIME rtStop = m_wndSeekBar.GetRange();
+	bool bShowOSD = true;
+	if (!m_bShockwaveGraph && rtStop > 0 && s.ShowOSD.SeekTime && !s.bOSDRemainingTime) {
+		const REFERENCE_TIME rtTarget = std::clamp(rtSeekTo, 0i64, rtStop);
+		bShowOSD = !m_OSD.DisplayJump((int)(rtDelta / 10000), ReftimeToString2(rtTarget, false));
+	}
+
+	SeekTo(rtSeekTo, bShowOSD);
 }
 
 void CMainFrame::OnPlaySeekBegin()
@@ -8878,7 +8909,7 @@ void CMainFrame::SetPlayingRate(double rate)
 
 		CString strODSMessage;
 		strODSMessage.Format(ResStr(IDS_OSD_SPEED), Rate2String(m_PlaybackRate));
-		m_OSD.DisplayMessage(OSD_TOPRIGHT, strODSMessage);
+		m_OSD.WithIcon(TILE_ICON_FORWARD).DisplayMessage(OSD_TOPRIGHT, strODSMessage);
 	}
 }
 
@@ -8922,7 +8953,7 @@ void CMainFrame::OnPlayChangeRate(UINT nID)
 
 		CString strODSMessage;
 		strODSMessage.Format(ResStr(IDS_OSD_SPEED), Rate2String(m_PlaybackRate));
-		m_OSD.DisplayMessage(OSD_TOPRIGHT, strODSMessage);
+		m_OSD.WithIcon(TILE_ICON_FORWARD).DisplayMessage(OSD_TOPRIGHT, strODSMessage);
 	}
 }
 
@@ -8972,7 +9003,7 @@ void CMainFrame::OnPlayResetRate()
 
 			CString strODSMessage;
 			strODSMessage.Format(ResStr(IDS_OSD_SPEED), Rate2String(m_PlaybackRate));
-			m_OSD.DisplayMessage(OSD_TOPRIGHT, strODSMessage);
+			m_OSD.WithIcon(TILE_ICON_FORWARD).DisplayMessage(OSD_TOPRIGHT, strODSMessage);
 		}
 	}
 }
@@ -9422,7 +9453,9 @@ void CMainFrame::OnPlayVolume(UINT nID)
 		SendStatusMessage(strVolume, 3000);
 	}
 
-	m_OSD.DisplayMessage(OSD_TOPLEFT, strVolume, 3000);
+	if (!m_OSD.DisplayVolume(m_wndToolBar.m_volctrl.GetPos(), AfxGetAppSettings().fMute)) {
+		m_OSD.DisplayMessage(OSD_TOPLEFT, strVolume, 3000);
+	}
 	m_Lcd.SetVolume((m_wndToolBar.Volume > -10000 ? m_wndToolBar.m_volctrl.GetPos() : 1));
 }
 
@@ -12460,6 +12493,7 @@ HRESULT CMainFrame::PreviewWindowHide()
 		::SystemParametersInfoW(SPI_SETANIMATION, sizeof(ANIMATIONINFO), &AnimationInfo, 0);
 
 		m_wndPreView.ShowWindow(SW_HIDE);
+		m_wndSeekBar.Invalidate(FALSE); // there is a mark below the preview
 
 		// Enable animation
 		AnimationInfo.iMinAnimate = WindowAnimationType;
@@ -15437,6 +15471,17 @@ void CMainFrame::SetupThemeMenu()
 		}
 		submenu.AppendMenuW(uFlags, ID_THEME_START + i, ResStr(g_ThemePresets[i].nameID));
 	}
+
+	const auto& s = AfxGetAppSettings();
+	if (UseTileBar()) {
+		submenu.AppendMenuW(MF_SEPARATOR);
+		static const UINT sizes[BAR_SIZE_COUNT] = { IDS_BARSIZE_SMALL, IDS_BARSIZE_MEDIUM, IDS_BARSIZE_LARGE };
+		for (int i = 0; i < BAR_SIZE_COUNT; i++) {
+			submenu.AppendMenuW(MF_BYCOMMAND | MF_STRING | MF_ENABLED | (i == s.nBarSize ? MF_CHECKED | MFT_RADIOCHECK : 0), ID_BARSIZE_START + i, ResStr(sizes[i]));
+		}
+	}
+	submenu.AppendMenuW(MF_SEPARATOR);
+	submenu.AppendMenuW(MF_BYCOMMAND | MF_STRING | MF_ENABLED | (s.bOSDThemeStyle ? MF_CHECKED : 0), ID_OSD_THEMESTYLE, ResStr(IDS_OSD_THEMESTYLE));
 }
 
 void CMainFrame::SetupAudioSubMenu()
@@ -18529,6 +18574,43 @@ void CMainFrame::OnThemePreset(UINT nID)
 	}
 	RefreshTheme();
 	RedrawWindow(nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
+}
+
+void CMainFrame::OnBarSize(UINT nID)
+{
+	AfxGetAppSettings().nBarSize = nID - ID_BARSIZE_START;
+	SetColor(); // calculates the layout again
+}
+
+void CMainFrame::OnOSDThemeStyle()
+{
+	auto& s = AfxGetAppSettings();
+	s.bOSDThemeStyle = !s.bOSDThemeStyle;
+	m_OSD.ClearMessage();
+}
+
+static const int s_jumpSeconds[] = { 5, 10, 15, 20, 30, 60, 90, 120, 300 };
+
+void CMainFrame::OnMenuJumpButton()
+{
+	CMenu menu;
+	menu.CreatePopupMenu();
+	for (int i = 0; i < (int)std::size(s_jumpSeconds); i++) {
+		CString str;
+		str.Format(ResStr(IDS_JUMPBUTTON_SECONDS), s_jumpSeconds[i]);
+		menu.AppendMenuW(MF_BYCOMMAND | MF_STRING | MF_ENABLED | (s_jumpSeconds[i] == AfxGetAppSettings().nJumpButton ? MF_CHECKED | MFT_RADIOCHECK : 0),
+			ID_JUMPBUTTON_START + i, str);
+	}
+	OnMenu(&menu);
+}
+
+void CMainFrame::OnJumpButtonSeconds(UINT nID)
+{
+	const UINT index = nID - ID_JUMPBUTTON_START;
+	if (index < std::size(s_jumpSeconds)) {
+		AfxGetAppSettings().nJumpButton = s_jumpSeconds[index];
+		m_wndToolBar.RedrawWindow(nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
+	}
 }
 
 afx_msg void CMainFrame::OnLanguage(UINT nID)

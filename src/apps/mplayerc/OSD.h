@@ -25,6 +25,7 @@
 #include <mvrInterfaces.h>
 #include <HighDPI.h>
 #include "DSUtil/DSMPropertyBag.h"
+#include "ThemeOSD.h"
 
 enum OSD_COLORS {
 	OSD_TRANSPARENT,
@@ -108,6 +109,13 @@ class COSD : public CWnd, public CDPI
 
 	const CWnd*		m_pWndInsertAfter;
 
+	// messages in the style of the theme
+	CThemeOSD		m_themeMessage;
+	CThemeOSD		m_themeSign;
+	tile_icon_t		m_nextIcon = TILE_ICON_COUNT;
+	int				m_jumpSum  = 0; // ms
+	ULONGLONG		m_jumpTick = 0;
+
 	OSD_TYPE		m_OSDType = OSD_TYPE_NONE;
 
 	CString			m_strMessage;
@@ -159,6 +167,17 @@ public:
 		const bool bPeriodicallyDisplayed = false,
 		const int FontSize = 0,
 		LPCWSTR OSD_Font = nullptr);
+	// The next message has this icon if it is displayed in the style of the theme.
+	COSD& WithIcon(const tile_icon_t icon) { m_nextIcon = icon; return *this; }
+
+	// The messages are displayed in the style of the theme.
+	bool UseThemeStyle();
+	// These functions return false if the style of the theme is not used, then a normal message is necessary.
+	bool DisplayVolume(const int volume, const bool bMuted);
+	bool DisplaySign(const tile_icon_t icon);
+	bool DisplayJump(const int milliseconds, const CString& strTime);
+	void Reposition(const int rightSpace);
+
 	void DebugMessage(LPCWSTR format, ...);
 	void ClearMessage(bool hide = false);
 

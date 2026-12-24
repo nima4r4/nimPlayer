@@ -37,6 +37,8 @@ private:
 	int m_relativeSize = 15;
 
 	CString	m_tooltipstr;
+	CString	m_chapter;
+	bool	m_bFlat = false; // dark theme: thin border with the accent color, caption below the video
 	CWnd	m_view;
 	CRect	m_videorect;
 
@@ -49,6 +51,9 @@ private:
 	};
 	t_color m_cr1, m_cr2, m_cr3, m_cr4, m_cr5, m_cr6, m_cr7, m_cr8, m_cr9;
 
+	void UpdateVideoRect();
+	void PaintFlat(CDC& dc, const CRect& rc);
+
 	static COLORREF RGBFill(const t_color& c, int i, int k);
 
 public:
@@ -60,6 +65,9 @@ public:
 	void SetRelativeSize(int relativesize) { m_relativeSize = relativesize; }
 	void GetVideoRect(LPRECT lpRect);
 	HWND GetVideoHWND();
+
+	// only visible in the dark theme
+	void SetChapter(const CString& chapter) { m_chapter = chapter; }
 
 	void SetWindowSize();
 

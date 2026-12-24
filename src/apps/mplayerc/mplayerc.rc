@@ -3032,6 +3032,16 @@ BEGIN
     IDS_TILE_FOLDER "Folder"
     IDS_TILE_PLAYLIST "Playlist"
     IDS_TILE_VOLUME "Volume (right click: mute)"
+    IDS_TILE_MUTE "Mute"
+    IDS_TILE_JUMP_BACKWARD "%d seconds back (right click: change)"
+    IDS_TILE_JUMP_FORWARD "%d seconds forward (right click: change)"
+    IDS_JUMPBUTTON_SECONDS "%d seconds"
+    IDS_AG_JUMPBUTTON_BACKWARD "Jump back (button in the control bar)"
+    IDS_AG_JUMPBUTTON_FORWARD "Jump forward (button in the control bar)"
+    IDS_BARSIZE_SMALL "Buttons: small"
+    IDS_BARSIZE_MEDIUM "Buttons: medium"
+    IDS_BARSIZE_LARGE "Buttons: large"
+    IDS_OSD_THEMESTYLE "Messages in the style of the theme"
 END
 
 STRINGTABLE

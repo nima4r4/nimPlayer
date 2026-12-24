@@ -537,10 +537,12 @@ bool CPlayerToolBar::UpdateBarStyle()
 	}
 
 	const bool bTileBar = UseTileBar() && m_tileBar.CreateBar(this);
-	if (m_bTileBar == bTileBar) {
+	const int nBarSize = AfxGetAppSettings().nBarSize;
+	if (m_bTileBar == bTileBar && (!bTileBar || m_nBarSize == nBarSize)) {
 		return false;
 	}
 	m_bTileBar = bTileBar;
+	m_nBarSize = nBarSize;
 
 	// the toolbar must not draw over the tile bar
 	ModifyStyle(bTileBar ? 0 : WS_CLIPCHILDREN, bTileBar ? WS_CLIPCHILDREN : 0);

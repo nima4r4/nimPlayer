@@ -210,6 +210,7 @@
 // OSD
 #define IDS_R_OSD							L"OSD"
 #define IDS_RS_SHOWOSD						L"ShowOSD"
+#define IDS_RS_OSD_THEMESTYLE				L"ThemeStyle"
 #define IDS_RS_OSD_SIZE						L"Size"
 #define IDS_RS_OSD_FONT						L"Font"
 #define IDS_RS_OSD_FONTSHADOW				L"FontShadow"
@@ -232,6 +233,7 @@
 #define IDS_RS_TOOLBARCOLOROUTLINE			L"ToolbarColorOutline"
 #define IDS_RS_ACCENTCOLOR					L"AccentColor"
 #define IDS_RS_BARSTYLE						L"BarStyle"
+#define IDS_RS_BARSIZE						L"BarSize"
 #define IDS_RS_DARKMENU						L"DarkMenu"
 #define IDS_RS_DARKTITLE					L"DarkTitle"
 #define IDS_RS_DARKDIALOGS					L"DarkDialogs"
@@ -312,6 +314,8 @@
 #define IDS_RS_JUMPDISTS					L"JumpDistS"
 #define IDS_RS_JUMPDISTM					L"JumpDistM"
 #define IDS_RS_JUMPDISTL					L"JumpDistL"
+#define IDS_RS_JUMPBUTTON					L"JumpButton"
+#define IDS_RS_SETTINGSLEVEL				L"SettingsLevel"
 #define IDS_RS_REPORTFAILEDPINS				L"ReportFailedPins"
 
 #define IDS_RS_LOGOID						L"LogoID2"

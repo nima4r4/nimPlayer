@@ -45,6 +45,8 @@
 COSD::COSD(CMainFrame* pMainFrame)
 	: m_pMainFrame(pMainFrame)
 	, m_pWndInsertAfter(&wndNoTopMost)
+	, m_themeMessage(pMainFrame)
+	, m_themeSign(pMainFrame)
 	, m_nDEFFLAGS(SWP_NOACTIVATE | SWP_NOREDRAW | SWP_ASYNCWINDOWPOS | SWP_NOZORDER)
 {
 	if (SysVersion::IsWin8orLater()) {
@@ -93,6 +95,11 @@ HRESULT COSD::Create(CWnd* pWnd)
 	if (!CreateEx(dwStyleEx, AfxRegisterWndClass(0), nullptr, dwStyle, RECT{0,0,0,0}, pWnd, 0, nullptr)) {
 		DLog(L"Failed to create OSD Window");
 		return E_FAIL;
+	}
+
+	if (SysVersion::IsWin8orLater()) { // layered child windows
+		m_themeMessage.Create(pWnd);
+		m_themeSign.Create(pWnd);
 	}
 
 	const CAppSettings& s = AfxGetAppSettings();
@@ -257,6 +264,8 @@ void COSD::Stop()
 	m_bMouseOverCloseButton	= false;
 
 	ClearMessage();
+	m_themeMessage.Hide(false);
+	m_themeSign.Hide(false);
 
 	m_pMFVMB.Release();
 	m_pMVTO.Release();
@@ -717,6 +726,7 @@ void COSD::ClearMessage(bool hide)
 	if (!hide) {
 		m_nMessagePos = OSD_NOMESSAGE;
 	}
+	m_themeMessage.Hide(true);
 
 	if (m_pMFVMB) {
 		m_pMFVMB->ClearAlphaBitmap();
@@ -742,6 +752,40 @@ void COSD::DisplayMessage(
 	}
 
 	const CAppSettings& s = AfxGetAppSettings();
+
+	const tile_icon_t icon = m_nextIcon;
+	m_nextIcon = TILE_ICON_COUNT;
+
+	if (nPos != OSD_DEBUG && UseThemeStyle()) {
+		if (bPeriodicallyDisplayed && !m_bPeriodicallyDisplayed && m_themeMessage.IsActive()) {
+			return;
+		}
+		m_bPeriodicallyDisplayed = bPeriodicallyDisplayed;
+
+		if (::IsWindow(m_hWnd) && IsWindowVisible()) {
+			// the last message was displayed in the other style
+			EndTimer();
+			m_nMessagePos = OSD_NOMESSAGE;
+			PostMessageW(WM_OSD_HIDE);
+		}
+
+		CThemeOSD::content_t content;
+		content.kind     = CThemeOSD::KIND_TEXT;
+		content.text     = strMsg;
+		content.icon     = icon;
+		content.bRight   = nPos == OSD_TOPRIGHT;
+		content.fontName = OSD_Font ? OSD_Font : s.strOSDFont.GetString();
+		content.fontSize = FontSize ? std::clamp(FontSize, 8, 40) : s.nOSDSize;
+		// the periodic messages must not flicker
+		content.duration = bPeriodicallyDisplayed ? nDuration + 500 : nDuration;
+		if (content.text.IsEmpty()) {
+			m_themeMessage.Hide(true);
+		} else {
+			m_themeMessage.Show(content);
+		}
+		return;
+	}
+	m_themeMessage.Hide(false);
 
 	if (m_pMFVMB) {
 		if (bPeriodicallyDisplayed && !m_bPeriodicallyDisplayed && m_bTimerStarted) {
@@ -817,6 +861,95 @@ void COSD::DisplayMessage(
 
 		m_bPeriodicallyDisplayed = bPeriodicallyDisplayed;
 	}
+}
+
+bool COSD::UseThemeStyle()
+{
+	const CAppSettings& s = AfxGetAppSettings();
+	return m_pWnd && m_OSDType == OSD_TYPE_GDI && m_themeMessage.m_hWnd && m_themeSign.m_hWnd && s.bUseDarkTheme && s.bOSDThemeStyle;
+}
+
+bool COSD::DisplayVolume(const int volume, const bool bMuted)
+{
+	if (!UseThemeStyle()) {
+		return false;
+	}
+
+	if (m_bShowMessage) {
+		CThemeOSD::content_t content;
+		content.kind   = CThemeOSD::KIND_VOLUME;
+		content.volume = volume;
+		content.bMuted = bMuted;
+		if (bMuted) {
+			content.text = ResStr(IDS_TILE_MUTE);
+		} else {
+			content.text.Format(L"%d %%", volume);
+		}
+		content.fontName = AfxGetAppSettings().strOSDFont;
+		content.duration = 1500;
+		m_themeSign.Show(content);
+	}
+	return true;
+}
+
+bool COSD::DisplaySign(const tile_icon_t icon)
+{
+	if (!UseThemeStyle()) {
+		return false;
+	}
+
+	if (m_bShowMessage) {
+		CThemeOSD::content_t content;
+		content.kind     = CThemeOSD::KIND_SIGN;
+		content.icon     = icon;
+		content.duration = 600;
+		m_themeSign.Show(content);
+	}
+	return true;
+}
+
+bool COSD::DisplayJump(const int milliseconds, const CString& strTime)
+{
+	if (!UseThemeStyle()) {
+		return false;
+	}
+
+	if (m_bShowMessage) {
+		constexpr int duration = 1200;
+
+		// several fast jumps in the same direction are added up
+		const ULONGLONG tick = GetTickCount64();
+		if (tick - m_jumpTick < duration && (m_jumpSum > 0) == (milliseconds > 0)) {
+			m_jumpSum += milliseconds;
+		} else {
+			m_jumpSum = milliseconds;
+		}
+		m_jumpTick = tick;
+
+		const int value = std::abs(m_jumpSum);
+		const wchar_t sign = m_jumpSum < 0 ? L'\x2212' : L'+';
+
+		CThemeOSD::content_t content;
+		content.kind = CThemeOSD::KIND_JUMP;
+		if (value % 1000) {
+			content.text.Format(L"%c%d.%d s", sign, value / 1000, value % 1000 / 100);
+		} else {
+			content.text.Format(L"%c%d s", sign, value / 1000);
+		}
+		content.text2    = strTime;
+		content.icon     = m_jumpSum < 0 ? TILE_ICON_BACKWARD : TILE_ICON_FORWARD;
+		content.bRight   = m_jumpSum > 0;
+		content.fontName = AfxGetAppSettings().strOSDFont;
+		content.duration = duration;
+		m_themeSign.Show(content);
+	}
+	return true;
+}
+
+void COSD::Reposition(const int rightSpace)
+{
+	m_themeMessage.Reposition(rightSpace);
+	m_themeSign.Reposition(rightSpace);
 }
 
 void COSD::DebugMessage(LPCWSTR format, ...)
