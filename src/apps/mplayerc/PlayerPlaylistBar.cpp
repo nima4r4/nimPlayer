@@ -2376,8 +2376,8 @@ bool CPlayerPlaylistBar::RemoveItem(const UINT id)
 	if (bShown) {
 		m_list.SetRedraw(FALSE);
 		SetupList();
+		m_list.SetRedraw(); // the list does not scroll without it
 		ShowFollowing(playlist.GetPos());
-		m_list.SetRedraw();
 	}
 	SavePlaylist(index);
 
