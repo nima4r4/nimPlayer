@@ -147,7 +147,7 @@ void CPPageBase::UpdateLayout()
 		CRect rc;
 		GetClientRect(&rc);
 		m_tracker.ClearDots();
-		m_layout.Apply(this, baseSize, rc.Size());
+		m_layout.Apply(this, baseSize, rc.Size(), pSheet->GetZoom());
 	}
 }
 

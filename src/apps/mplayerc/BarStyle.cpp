@@ -116,11 +116,6 @@ namespace
 			svg.AppendFormat("<path d=\"%s\" fill=\"%s\"/>", path.GetString(), SvgColor(i < filled ? volume.on : volume.off).GetString());
 		}
 	}
-
-	// One beat per period. The unit is 1/1000 of the period and of the height.
-	const CPoint BeatPoints[] = {
-		{100, 0}, {150, -150}, {200, 0}, {260, 0}, {330, -480}, {430, 480}, {500, -170}, {540, 0}, {1000, 0}
-	};
 }
 
 bool UseTileBar()
@@ -214,34 +209,6 @@ void DrawTileIcon(CDC& dc, const CRect& rect, const tile_icon_t icon, const COLO
 	DrawSvg(&dc, rect.left, rect.top, svg);
 }
 
-CStringA MakeBeatSvg(const CSize& size, const COLORREF background, const COLORREF ink, const int phase)
-{
-	CStringA svg = BeginSvg(size, background);
-
-	const int period = size.cx * 10;
-	const int height = size.cy * 10;
-	const int y      = height / 2;
-
-	CStringA path;
-	if (phase < 0) {
-		path.Format("M0 %dH%d", y, period);
-	} else {
-		int x = -period * phase / 1000;
-		path.Format("M%d %d", x, y);
-		for (int i = 0; i < 2; i++) {
-			for (const auto& pt : BeatPoints) {
-				path.AppendFormat("L%d %d", x + (int)pt.x * period / 1000, y + (int)pt.y * height / 1100);
-			}
-			x += period;
-		}
-	}
-	svg.AppendFormat("<path d=\"%s\" fill=\"none\" stroke=\"%s\" stroke-width=\"%d\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>",
-		path.GetString(), SvgColor(ink).GetString(), std::max(height / 8, 14));
-
-	svg.Append("</svg>");
-	return svg;
-}
-
 CStringA MakeOsdSvg(const CSize& size, const int scale, const osd_image_t& image)
 {
 	CStringA svg;
@@ -333,32 +300,37 @@ CStringA MakeHeartbeatSvg(const CSize& size, const int scale, const heartbeat_t&
 
 namespace
 {
-	constexpr int BEAT_SPEED = 90; // pixels per second for 96 dpi
-
-	// distance to the start and height in 1/10 pixel, the highest value is 95
-	const CPoint BeatShape[] = {
-		{0, 0}, {32, -30}, {64, 0}, {96, 0}, {144, -95}, {208, 95}, {256, -35}, {280, 0}, {328, 0}
-	};
+	constexpr int BEAT_SPEED = 110; // pixels per second for 96 dpi
+	constexpr int BEAT_POINTS = 60 * 1000 / CBeatLine::INTERVAL; // enough for a wide window
 }
 
-void CBeatLine::Advance(const int ms, const int level)
+void CBeatLine::AddPoint(const int level)
 {
-	for (auto& beat : m_beats) {
-		beat.age += ms;
-	}
-	m_wait += ms;
+	const double sound = level > 0 ? pow(10.0, (level / 1000.0 - 1.0) * LEVEL_RANGE / 20.0) : 0.0;
 
-	const bool bRising = level >= 0 && level > m_peak + 8;
-	m_peak = std::max(m_peak, level < 0 ? 65 : level);
-	// a new beat starts with a loud sound, but the distance must be neither too small nor too large
-	if (m_wait >= 620 || (m_wait >= 400 && bRising)) {
-		m_beats.push_back({ 0, 10 + m_peak * 90 / 100 });
-		m_wait = 0;
-		m_peak = 0;
-	}
+	// A beat is the part of the sound that is louder than just before, compared with the loudest sound of the last seconds.
+	m_loudest = std::max({ sound, m_loudest * exp(-INTERVAL / 6000.0), 0.012 });
+	const double rise     = std::max(sound - m_average * 1.15, 0.0) / m_loudest;
+	const double loudness = std::clamp((level - 150) / 550.0, 0.0, 1.0); // quiet scenes stay calm
+	const double height   = std::min(0.1 * sound / m_loudest + 1.15 * rise, 1.0) * loudness;
+	m_average += (sound - m_average) * (1.0 - exp(-INTERVAL / 350.0));
 
-	while (!m_beats.empty() && m_beats.front().age > 60000) {
-		m_beats.erase(m_beats.begin());
+	// a beat begins with a peak to the top
+	m_bUp = height > m_previous * 1.4 + 0.12 || !m_bUp;
+	m_previous = height;
+
+	m_points.push_back((float)(m_bUp ? height : height * -0.75));
+	if (m_points.size() > BEAT_POINTS) {
+		m_points.pop_front();
+	}
+}
+
+void CBeatLine::Advance(const double ms, const std::function<int(double, double)>& GetLevel)
+{
+	m_offset += ms;
+	while (m_offset >= INTERVAL) {
+		m_offset -= INTERVAL;
+		AddPoint(GetLevel(m_offset + INTERVAL, m_offset));
 	}
 }
 
@@ -381,29 +353,26 @@ void CBeatLine::Draw(CDC& dc, const int scale, const line_t& line) const
 	};
 	std::vector<point_t> points;
 	points.push_back({ -2.0, base });
-	for (const auto& beat : m_beats) {
-		const double start = width - beat.age * BEAT_SPEED * unit / 1000.0;
-		if (start + 40 * unit < 0) {
+	const double step = INTERVAL * BEAT_SPEED * unit / 1000.0;
+	const int    last = (int)m_points.size() - 1;
+	const double front = width - m_offset * BEAT_SPEED * unit / 1000.0; // position of the newest point
+	for (int i = std::max(last - (int)(front / step) - 1, 0); i <= last; i++) {
+		const double x = front - (last - i) * step;
+		if (x <= points.back().x) {
 			continue;
 		}
-		for (const auto& pt : BeatShape) {
-			const double x = start + pt.x * unit / 10.0;
-			if (x <= points.back().x) {
-				continue;
-			}
-			double y = space * beat.height * pt.y / 9500.0;
-			if (bUp && y > 0) {
-				y = 0;
-			}
-			if (line.space.right > line.space.left) {
-				// flat below the texts
-				const double left  = x - (line.space.left - line.rect.left);
-				const double right = line.space.right - line.rect.left - x;
-				const double inside = std::clamp(std::min(left, right) / (12 * unit), 0.0, 1.0);
-				y *= 0.08 + 0.92 * inside;
-			}
-			points.push_back({ x, base + y });
+		double y = -space * m_points[i];
+		if (bUp && y > 0) {
+			y = 0;
 		}
+		if (line.space.right > line.space.left) {
+			// flat below the texts
+			const double left  = x - (line.space.left - line.rect.left);
+			const double right = line.space.right - line.rect.left - x;
+			const double inside = std::clamp(std::min(left, right) / (12 * unit), 0.0, 1.0);
+			y *= 0.08 + 0.92 * inside;
+		}
+		points.push_back({ x, base + y });
 	}
 	points.push_back({ std::max(points.back().x, (double)width) + 2.0, base });
 

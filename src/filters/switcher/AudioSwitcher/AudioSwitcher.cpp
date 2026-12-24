@@ -442,7 +442,7 @@ HRESULT CAudioSwitcherFilter::Transform(IMediaSample* pIn, IMediaSample* pOut)
 
 void CAudioSwitcherFilter::AddAudioLevels(const BYTE* data, const SampleFormat sampleformat, const unsigned channels, const int samples, const unsigned samplerate, const REFERENCE_TIME rtStart)
 {
-	const int blockSize = samplerate / 50; // 20 ms
+	const int blockSize = samplerate / 100; // 10 ms
 	if (blockSize <= 0 || !channels) {
 		return;
 	}
@@ -453,8 +453,8 @@ void CAudioSwitcherFilter::AddAudioLevels(const BYTE* data, const SampleFormat s
 		const int end = std::min(start + blockSize, samples);
 		double sum = 0;
 		int count = 0;
-		// a quarter of the samples is enough
-		for (int i = start; i < end; i += 4) {
+		// every second sample is enough
+		for (int i = start; i < end; i += 2) {
 			for (unsigned ch = 0; ch < channels; ch++) {
 				const size_t n = (size_t)i * channels + ch;
 				double value;
@@ -469,30 +469,35 @@ void CAudioSwitcherFilter::AddAudioLevels(const BYTE* data, const SampleFormat s
 				count++;
 			}
 		}
-		// -48 dB is silence, -12 dB is loud
+		// 0..1000 for -60..0 dB
 		const double dB = 10.0 * log10(sum / count + 1e-10);
-		const int level = std::clamp((int)((dB + 48.0) * 100.0 / 36.0), 0, 100);
+		const int level = std::clamp((int)((dB + 60.0) * 1000.0 / 60.0), 0, 1000);
 		m_levels.push_back({ m_rtSegmentStart + (REFERENCE_TIME)((rtStart + 10000000i64 * start / samplerate) * m_dRate), level });
 	}
 
-	while (m_levels.size() > 1000) {
+	while (m_levels.size() > 2000) {
 		m_levels.pop_front();
 	}
 }
 
-STDMETHODIMP_(int) CAudioSwitcherFilter::GetAudioLevel(REFERENCE_TIME rtTime)
+// Returns the loudest level between the two times, -1 if there is no sound.
+STDMETHODIMP_(int) CAudioSwitcherFilter::GetAudioLevel(REFERENCE_TIME rtStart, REFERENCE_TIME rtStop)
 {
 	CAutoLock lock(&m_csLevels);
 
 	if (m_levels.empty()) {
 		return -1;
 	}
-	for (auto it = m_levels.rbegin(); it != m_levels.rend(); ++it) {
-		if (it->time <= rtTime) {
-			return rtTime - it->time < 20000000i64 ? it->level : -1;
+	if (rtStart > m_levels.back().time + 20000000i64 || rtStop < m_levels.front().time - 20000000i64) {
+		return m_levels.back().level; // the player uses another time, for example for DVD
+	}
+	int level = -1;
+	for (auto it = m_levels.rbegin(); it != m_levels.rend() && it->time >= rtStart; ++it) {
+		if (it->time < rtStop) {
+			level = std::max(level, it->level);
 		}
 	}
-	return m_levels.back().level; // the player uses another time, for example for DVD
+	return level;
 }
 
 void CAudioSwitcherFilter::TransformMediaType(CMediaType& mt, const bool bForce16Bit/* = false*/)

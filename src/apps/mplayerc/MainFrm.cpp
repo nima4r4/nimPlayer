@@ -8882,13 +8882,24 @@ void CMainFrame::UpdateBeatLine()
 	}
 
 	if (GetMediaState() == State_Running) {
-		int level = -1;
-		if (CComQIPtr<IAudioSwitcherFilter> pASF = m_pSwitcherFilter.p) {
-			level = pASF->GetAudioLevel(m_wndSeekBar.GetPosReal());
+		// the timer is not exact
+		const ULONGLONG tick = GetPerfCounter();
+		const double ms = m_beatTick ? std::min((tick - m_beatTick) / 10000.0, 500.0) : 0.0;
+		m_beatTick = tick;
+
+		REFERENCE_TIME rtNow = m_wndSeekBar.GetPosReal();
+		if (GetPlaybackMode() == PM_FILE && m_pMS) {
+			m_pMS->GetCurrentPosition(&rtNow);
 		}
-		m_beatLine.Advance(40, level);
+		CComQIPtr<IAudioSwitcherFilter> pASF = m_pSwitcherFilter.p;
+		m_beatLine.Advance(ms, [&](const double from, const double to) {
+			const double rate = m_PlaybackRate * 10000;
+			return pASF ? pASF->GetAudioLevel(rtNow - (REFERENCE_TIME)(from * rate), rtNow - (REFERENCE_TIME)(to * rate)) : -1;
+		});
 		m_wndSeekBar.UpdateBeat();
 		m_wndFullscreenBar.UpdateBeat();
+	} else {
+		m_beatTick = 0;
 	}
 	m_wndPlaylistBar.UpdateCurrentRow();
 }
@@ -8905,6 +8916,7 @@ void CMainFrame::KillTimersStop()
 {
 	KillTimer(TIMER_BEATLINE);
 	m_beatLine.Reset();
+	m_beatTick = 0;
 	KillTimer(TIMER_STREAMPOSPOLLER2);
 	KillTimer(TIMER_STREAMPOSPOLLER);
 	KillTimer(TIMER_STATS);

@@ -211,7 +211,7 @@ int COptionsTracker::Update(CPPageBase* pPage, const bool bShowDots)
 		pPage->ScreenToClient(&rc);
 		CRect rcSize(0, 0, 0, 8);
 		pPage->MapDialogRect(&rcSize);
-		const int size = rcSize.Height() * 6 / 10;
+		const int size = std::lround(rcSize.Height() * 0.6 * pPage->GetFontZoom());
 		const int left = std::max<int>(rc.left - size - 1, 0);
 		wchar_t cls[32] = {};
 		::GetClassNameW(hWnd, cls, std::size(cls));

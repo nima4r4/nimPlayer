@@ -42,19 +42,20 @@ IMPLEMENT_DYNAMIC(CPPageSheet, CTreePropSheet)
 CPPageSheet::CPPageSheet(LPCWSTR pszCaption, CWnd* pParentWnd, UINT idPage)
 	: CTreePropSheet(pszCaption, pParentWnd, 0)
 {
-	int nWidth = 250;
+	int nWidth = 200;
 
 	if (CDPI* pDpi = dynamic_cast<CDPI*>(AfxGetMainWnd())) {
 		nWidth = pDpi->ScaleX(nWidth);
-		m_nIconSize = pDpi->ScaleX(m_nIconSize);
+		m_nBaseIconSize = pDpi->ScaleX(m_nBaseIconSize);
 	} else {
 		// this panel can be created without the main window.
 		pDpi = DNew CDPI();
 		nWidth = pDpi->ScaleX(nWidth);
-		m_nIconSize = pDpi->ScaleX(m_nIconSize);
+		m_nBaseIconSize = pDpi->ScaleX(m_nBaseIconSize);
 		delete pDpi;
 	}
 
+	m_nIconSize = m_nBaseIconSize;
 	SetTreeWidth(nWidth);
 
 	AddOptionsPage(m_quick);
@@ -227,8 +228,13 @@ void CPPageSheet::BuildPropPageArray()
 		}
 	}
 
-	// The standard font is small. Use a larger one if the sheet still fits on the monitor.
+	// The normal window enlarges its controls itself, see UpdateSheetLayout().
 	s_nFontPercent = 100;
+	if (!m_bLockPage) {
+		return;
+	}
+
+	// The standard font is small. Use a larger one if the sheet still fits on the monitor.
 	MONITORINFO mi = { sizeof(mi) };
 	if (::GetMonitorInfoW(::MonitorFromWindow(AfxGetMainWnd()->GetSafeHwnd(), MONITOR_DEFAULTTOPRIMARY), &mi)) {
 		const int height = MulDiv(mi.rcWork.bottom - mi.rcWork.top, 96, CDPI().GetDPIY());
@@ -1052,7 +1058,7 @@ BOOL CPPageSheet::OnEraseBkgnd(CDC* pDC)
 
 int CPPageSheet::ScaleUnits(const int value) const
 {
-	return MulDiv(value, m_nIconSize, 18);
+	return MulDiv(value, m_nBaseIconSize, 18);
 }
 
 CRect CPPageSheet::GetGripRect() const
@@ -1090,6 +1096,13 @@ void CPPageSheet::InitResizing()
 	m_base.mode   = GetRect(m_viewMode);
 	m_base.reset  = GetRect(m_btnReset);
 	m_base.undo   = GetRect(m_btnUndo);
+	m_base.caption = m_pPageFrame->GetCaptionHeight();
+	if (CFont* pFont = GetPageTreeControl()->GetFont()) {
+		pFont->GetLogFont(&m_lfTree);
+	}
+	if (CFont* pFont = GetFont()) {
+		pFont->GetLogFont(&m_lfSheet);
+	}
 	for (const UINT id : { (UINT)IDOK, (UINT)IDCANCEL, (UINT)ID_APPLY_NOW, (UINT)IDHELP }) {
 		if (CWnd* pButton = GetDlgItem(id)) {
 			m_base.buttons.emplace_back(id, GetRect(pButton->m_hWnd));
@@ -1117,7 +1130,8 @@ void CPPageSheet::InitResizing()
 	const CRect rcWork(mi.rcWork);
 
 	const auto& s = AfxGetAppSettings();
-	CSize size(m_base.window.cx + ScaleUnits(310), m_base.window.cy + ScaleUnits(60)); // with the third column
+	// uses most of the monitor
+	CSize size(std::clamp(rcWork.Width() * 84 / 100, ScaleUnits(1240), ScaleUnits(1800)), std::clamp(rcWork.Height() * 88 / 100, ScaleUnits(760), ScaleUnits(1100)));
 	if (s.nOptionsWidth > 0 && s.nOptionsHeight > 0) {
 		size = CSize(ScaleUnits(s.nOptionsWidth), ScaleUnits(s.nOptionsHeight));
 	}
@@ -1133,6 +1147,60 @@ void CPPageSheet::InitResizing()
 	UpdateSheetLayout();
 }
 
+// The controls grow with the window, so that all sizes look the same.
+double CPPageSheet::CalcZoom(const CSize& client) const
+{
+	const double height = (double)client.cy / std::max((int)m_base.client.cy, 1);
+	const double normal = std::min(height, (double)client.cx / std::max((int)m_base.client.cx + ScaleUnits(240), 1)); // with the third column
+	const double narrow = std::min(height, (double)client.cx / std::max((int)m_base.client.cx, 1));
+	const double zoom   = std::clamp(std::max(normal, std::min(narrow, 1.25)), 1.0, 2.4);
+
+	return std::floor(zoom * 50.0) / 50.0; // not a new font for each pixel
+}
+
+void CPPageSheet::SetZoom(const double zoom)
+{
+	if (m_zoom == zoom) {
+		return;
+	}
+	m_zoom = zoom;
+
+	const double fontZoom = COptionsLayout::FontZoom(zoom);
+	auto SetFonts = [&](LOGFONTW lf, CFont& font, const int percent, const std::vector<CWnd*>& windows) {
+		COptionsLayout::UseTextFont(lf);
+		lf.lfHeight = std::lround(lf.lfHeight * fontZoom * percent / 100);
+		CFont newFont;
+		if (lf.lfHeight && newFont.CreateFontIndirectW(&lf)) {
+			for (CWnd* pWnd : windows) {
+				if (pWnd && pWnd->m_hWnd) {
+					pWnd->SetFont(&newFont);
+				}
+			}
+			font.DeleteObject();
+			font.Attach(newFont.Detach());
+		}
+	};
+	CTreeCtrl* pTree = GetPageTreeControl();
+	SetFonts(m_lfTree, m_fontTree, 100, { pTree, &m_edSearch });
+	SetFonts(m_lfSheet, m_fontSheet, 100, { &m_btnReset, &m_btnUndo, GetDlgItem(IDOK), GetDlgItem(IDCANCEL), GetDlgItem(ID_APPLY_NOW), GetDlgItem(IDHELP) });
+
+	for (COptionsCanvas* pCanvas : std::initializer_list<COptionsCanvas*>{ &m_viewMode, &m_info, &m_side, &m_hitList }) {
+		pCanvas->SetContentZoom(zoom);
+	}
+	m_pPageFrame->SetCaptionHeight(std::lround(m_base.caption * zoom));
+
+	const int iconSize = std::lround(m_nBaseIconSize * fontZoom);
+	if (iconSize != m_nIconSize) {
+		m_nIconSize = iconSize;
+		pTree->SetImageList(nullptr, TVSIL_NORMAL);
+		m_pageImages.DeleteImageList();
+		CreatePageImages();
+		if (m_pageImages.GetSafeHandle()) {
+			pTree->SetImageList(&m_pageImages, TVSIL_NORMAL);
+		}
+	}
+}
+
 void CPPageSheet::UpdateSheetLayout()
 {
 	if (!m_bResizable || IsIconic()) {
@@ -1141,22 +1209,35 @@ void CPPageSheet::UpdateSheetLayout()
 
 	CRect rcClient;
 	GetClientRect(&rcClient);
-	const int dx = std::max((int)(rcClient.Width() - m_base.client.cx), 0);
-	const int dy = std::max((int)(rcClient.Height() - m_base.client.cy), 0);
+	SetZoom(CalcZoom(rcClient.Size()));
+
+	// the positions with the size of the controls
+	auto Zoom = [&](const int value) { return (int)std::lround(value * m_zoom); };
+	auto ZoomRect = [&](CRect& rc) { rc.SetRect(Zoom(rc.left), Zoom(rc.top), Zoom(rc.right), Zoom(rc.bottom)); };
+	layout_t base = m_base;
+	base.client = CSize(Zoom(base.client.cx), Zoom(base.client.cy));
+	for (CRect* pRect : { &base.tree, &base.search, &base.frame, &base.page, &base.info, &base.mode, &base.reset, &base.undo }) {
+		ZoomRect(*pRect);
+	}
+	for (auto& button : base.buttons) {
+		ZoomRect(button.second);
+	}
+	const int dx = std::max((int)(rcClient.Width() - base.client.cx), 0);
+	const int dy = std::max((int)(rcClient.Height() - base.client.cy), 0);
 
 	// The page gets a part of the additional width, the third column the other part.
-	const int gap       = ScaleUnits(10);
-	const int minSide   = ScaleUnits(230);
-	const int pageWidth = m_base.frame.Width();
+	const int gap       = Zoom(ScaleUnits(10));
+	const int minSide   = Zoom(ScaleUnits(200));
+	const int pageWidth = base.frame.Width();
 	int side = 0;
 	int tree = 0;
 	int page = pageWidth + dx;
 	if (dx >= minSide + gap) {
-		side = std::clamp(dx * 45 / 100, std::min(ScaleUnits(290), dx - gap), ScaleUnits(520));
+		side = std::clamp(dx * 45 / 100, std::min(Zoom(ScaleUnits(225)), dx - gap), Zoom(ScaleUnits(420)));
 		page = pageWidth + dx - gap - side;
 		const int maxPage = pageWidth * 18 / 10;
 		if (page > maxPage) {
-			tree = std::min(page - maxPage, m_base.tree.Width() * 4 / 10);
+			tree = std::min(page - maxPage, base.tree.Width() * 4 / 10);
 			side += page - maxPage - tree;
 			page = maxPage;
 		}
@@ -1174,14 +1255,14 @@ void CPPageSheet::UpdateSheetLayout()
 		return rc;
 	};
 
-	CRect rcFrame(m_base.frame);
+	CRect rcFrame(base.frame);
 	rcFrame.left  += tree;
 	rcFrame.right  = rcFrame.left + page;
 	rcFrame.bottom += dy;
-	CRect rcInfo(m_base.info);
+	CRect rcInfo(base.info);
 	if (m_info.m_hWnd) {
 		if (bSide) {
-			rcFrame.bottom += m_base.info.bottom - m_base.frame.bottom;
+			rcFrame.bottom += base.info.bottom - base.frame.bottom;
 		}
 		rcInfo.OffsetRect(tree, dy);
 		rcInfo.right = rcFrame.right;
@@ -1194,21 +1275,21 @@ void CPPageSheet::UpdateSheetLayout()
 		Move(m_side, bSide ? rcSide : CRect(0, 0, 10, 10), bSide ? SWP_SHOWWINDOW : SWP_HIDEWINDOW);
 	}
 
-	CRect rcTree(m_base.tree);
+	CRect rcTree(base.tree);
 	rcTree.right  += tree;
 	rcTree.bottom += dy;
 	Move(GetPageTreeControl()->GetSafeHwnd(), rcTree);
-	CRect rcSearch(m_base.search);
+	CRect rcSearch(base.search);
 	rcSearch.right += tree;
 	Move(m_edSearch, rcSearch);
 
-	CRect rcMode(m_base.mode);
+	CRect rcMode(base.mode);
 	rcMode.OffsetRect(0, dy);
 	rcMode.right += tree;
 	Move(m_viewMode, rcMode);
-	Move(m_btnReset, MoveBy(m_base.reset, tree, dy));
-	Move(m_btnUndo, MoveBy(m_base.undo, tree, dy));
-	for (const auto& [id, rc] : m_base.buttons) {
+	Move(m_btnReset, MoveBy(base.reset, tree, dy));
+	Move(m_btnUndo, MoveBy(base.undo, tree, dy));
+	for (const auto& [id, rc] : base.buttons) {
 		if (CWnd* pButton = GetDlgItem(id)) {
 			Move(pButton->m_hWnd, MoveBy(rc, dx, dy));
 		}
@@ -1217,8 +1298,8 @@ void CPPageSheet::UpdateSheetLayout()
 		::EndDeferWindowPos(hDWP);
 	}
 
-	m_rcPage.SetRect(rcFrame.left + m_base.page.left - m_base.frame.left, rcFrame.top + m_base.page.top - m_base.frame.top,
-		rcFrame.right - (m_base.frame.right - m_base.page.right), rcFrame.bottom - (m_base.frame.bottom - m_base.page.bottom));
+	m_rcPage.SetRect(rcFrame.left + base.page.left - base.frame.left, rcFrame.top + base.page.top - base.frame.top,
+		rcFrame.right - (base.frame.right - base.page.right), rcFrame.bottom - (base.frame.bottom - base.page.bottom));
 	if (const HWND hPage = PropSheet_GetCurrentPageHwnd(m_hWnd)) {
 		::SetWindowPos(hPage, nullptr, m_rcPage.left, m_rcPage.top, m_rcPage.Width(), m_rcPage.Height(), SWP_NOZORDER | SWP_NOACTIVATE);
 	}
@@ -1262,8 +1343,8 @@ void CPPageSheet::OnDestroy()
 		if (GetWindowPlacement(&wp)) {
 			auto& s = AfxGetAppSettings();
 			const CRect rc(wp.rcNormalPosition);
-			s.nOptionsWidth     = MulDiv(rc.Width(), 18, m_nIconSize);
-			s.nOptionsHeight    = MulDiv(rc.Height(), 18, m_nIconSize);
+			s.nOptionsWidth     = MulDiv(rc.Width(), 18, m_nBaseIconSize);
+			s.nOptionsHeight    = MulDiv(rc.Height(), 18, m_nBaseIconSize);
 			s.bOptionsMaximized = wp.showCmd == SW_SHOWMAXIMIZED;
 		}
 	}

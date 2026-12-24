@@ -648,7 +648,7 @@ BOOL CPPageAccelTbl::OnApply()
 	AfxGetMyApp()->RegisterHotkeys();
 
 	for (int i = 0; i < COL_COUNT; i++) {
-		s.AccelTblColWidths[i] = m_list.GetColumnWidth(i);
+		s.AccelTblColWidths[i] = std::lround(m_list.GetColumnWidth(i) / m_layout.GetFontZoom());
 	}
 
 	return __super::OnApply();
@@ -965,9 +965,11 @@ void CPPageAccelTbl::SetupColWidths(bool bUserValue)
 {
 	CAppSettings& s = AfxGetAppSettings();
 
+	const double zoom = m_layout.GetFontZoom(); // the saved values belong to the normal size
+
 	for (int i = COL_CMD; i < COL_COUNT; i++) {
-		int width = bUserValue ? s.AccelTblColWidths[i] : 0;
-		auto& headerW = m_headerColWidths[i];
+		int width = bUserValue ? std::lround(s.AccelTblColWidths[i] * zoom) : 0;
+		const int headerW = std::lround(m_headerColWidths[i] * zoom);
 
 		if (width <= 0 || width > 2000) {
 			m_list.SetColumnWidth(i, LVSCW_AUTOSIZE);
@@ -983,7 +985,7 @@ void CPPageAccelTbl::SetupColWidths(bool bUserValue)
 		}
 		m_list.SetColumnWidth(i, width);
 
-		s.AccelTblColWidths[i] = width;
+		s.AccelTblColWidths[i] = std::lround(width / zoom);
 	}
 }
 

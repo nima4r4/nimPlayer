@@ -113,7 +113,7 @@ public:
 	STDMETHODIMP SetAudioFilter1(const char* str_filter) override;
 	STDMETHODIMP_(int) GetAudioFilterState() override;
 	STDMETHODIMP SetAudioFiltersNotForStereo(bool bDisableForStereo) override;
-	STDMETHODIMP_(int) GetAudioLevel(REFERENCE_TIME rtTime) override;
+	STDMETHODIMP_(int) GetAudioLevel(REFERENCE_TIME rtStart, REFERENCE_TIME rtStop) override;
 
 	// IAMStreamSelect
 	STDMETHODIMP Enable(long lIndex, DWORD dwFlags) override;

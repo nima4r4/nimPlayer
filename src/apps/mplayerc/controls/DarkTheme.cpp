@@ -2057,6 +2057,17 @@ namespace DarkTheme
 			return ::MulDiv(6, static_cast<int>(DpiForWindow(hCtrl)), 96);
 		}
 
+		// The switch has the height of the text, the options can have a large font.
+		int GetSwitchHeight(HWND hCtrl) {
+			int height = ::MulDiv(16, static_cast<int>(DpiForWindow(hCtrl)), 96);
+			LOGFONTW lf = {};
+			HFONT hFont = reinterpret_cast<HFONT>(::SendMessageW(hCtrl, WM_GETFONT, 0, 0));
+			if (hFont && ::GetObjectW(hFont, sizeof(lf), &lf)) {
+				height = std::max(height, static_cast<int>(abs(lf.lfHeight)) * 6 / 5);
+			}
+			return height;
+		}
+
 		CSize GetCheckTextSize(HWND hCtrl, const int width) {
 			CString text;
 			const int len = ::GetWindowTextLengthW(hCtrl);
@@ -2079,10 +2090,9 @@ namespace DarkTheme
 		}
 
 		switch_size_t GetSwitchSize(HWND hCtrl, const CRect& rc) {
-			const int dpi = static_cast<int>(DpiForWindow(hCtrl));
 			const LONG style = ::GetWindowLongW(hCtrl, GWL_STYLE);
 			const LONG type  = style & BS_TYPEMASK;
-			const int height = std::max(std::min<int>(rc.Height(), ::MulDiv(16, dpi, 96)), 8);
+			const int height = std::max(std::min<int>(rc.Height(), GetSwitchHeight(hCtrl)), 8);
 			const int gap    = GetSwitchGap(hCtrl);
 
 			if (type != BS_RADIOBUTTON && type != BS_AUTORADIOBUTTON) {
@@ -2096,7 +2106,7 @@ namespace DarkTheme
 				}
 			}
 
-			const int box = std::min(height, ::MulDiv(14, dpi, 96));
+			const int box = std::min(height, GetSwitchHeight(hCtrl) * 7 / 8);
 			return { box, box };
 		}
 
@@ -2155,7 +2165,7 @@ namespace DarkTheme
 			}
 
 			const CRect& rc = check.rc;
-			const int needed = std::min<int>(rc.Height(), ::MulDiv(16, static_cast<int>(DpiForWindow(check.hWnd)), 96)) * 185 / 100
+			const int needed = std::min<int>(rc.Height(), GetSwitchHeight(check.hWnd)) * 185 / 100
 				+ GetSwitchGap(check.hWnd) + GetCheckTextSize(check.hWnd, 0).cx + 2;
 			if (needed <= rc.Width()) {
 				continue;

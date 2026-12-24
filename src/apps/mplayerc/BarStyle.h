@@ -20,6 +20,9 @@
 
 #pragma once
 
+#include <deque>
+#include <functional>
+
 // Style of the seek bar and of the control bar, a part of the theme
 enum bar_style_t : int {
 	BAR_STYLE_CONSOLE = 0,    // toolbar with icons
@@ -107,9 +110,6 @@ CStringA MakeTileBarSvg(const CSize& size, const int scale, const COLORREF backg
 // Draws a single icon, the background stays visible.
 void DrawTileIcon(CDC& dc, const CRect& rect, const tile_icon_t icon, const COLORREF color);
 
-// Heartbeat that runs through the "Pause" tile. The phase is 0..999, -1 gives a flat line.
-CStringA MakeBeatSvg(const CSize& size, const COLORREF background, const COLORREF ink, const int phase);
-
 // Message on the video, the background is transparent.
 struct osd_image_t {
 	CRect          plate = { 0, 0, 0, 0 }; // position without the slant, empty: no plate
@@ -134,19 +134,25 @@ enum playlist_row_t : int {
 	PLAYLIST_ROW_COUNT
 };
 
-// CBeatLine - line with heartbeats that run from the right to the left. Loud sound gives high beats, quiet sound nearly a flat line.
-// It is moved by the main window and drawn by the seek bars and by the playlist.
+// CBeatLine - line that shows the sound and runs from the right to the left like the one of a heart monitor.
+// Every point is measured. A sudden sound gives a high beat that fades like the sound, steady sound only
+// a small ripple and silence a flat line. It is moved by the main window and drawn by the seek bars,
+// by the "Pause" tile and by the playlist.
 class CBeatLine
 {
-	struct beat_t {
-		int age;    // ms
-		int height; // percent
-	};
-	std::vector<beat_t> m_beats; // the oldest one is the first
-	int m_wait = 0; // ms since the last beat
-	int m_peak = 0;
+	std::deque<float> m_points; // -1..1, the last one is the newest
+	double m_offset  = 0.0;     // ms since the newest point
+	double m_average = 0.0;     // of the sound, it follows within some tenths of a second
+	double m_loudest = 0.0;     // of the last seconds
+	double m_previous = 0.0;
+	bool   m_bUp = false;
+
+	void AddPoint(const int level);
 
 public:
+	static constexpr int INTERVAL = 30; // ms between two points
+	static constexpr int LEVEL_RANGE = 60; // dB
+
 	struct line_t {
 		CRect    rect;           // the front of the line is on the right side
 		int      baseline = 50;  // percent of the height, the beats go only up if it is below the middle
@@ -158,9 +164,10 @@ public:
 		int      opacityRight  = 70;
 	};
 
-	void Reset() { m_beats.clear(); m_wait = m_peak = 0; }
-	// The level is 0..100, -1 if it is unknown.
-	void Advance(const int ms, const int level);
+	void Reset() { *this = CBeatLine(); }
+	// GetLevel(from, to) returns the loudest level of a part of the sound, its parameters are the time that has passed
+	// since then in ms. The level is 0..1000 for -LEVEL_RANGE..0 dB, -1 if it is unknown.
+	void Advance(const double ms, const std::function<int(double, double)>& GetLevel);
 	void Draw(CDC& dc, const int scale, const line_t& line) const;
 };
 

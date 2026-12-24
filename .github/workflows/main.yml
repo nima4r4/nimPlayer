@@ -139,8 +139,8 @@ jobs:
             $bmp.Save("$PWD\shots\$name.png")
           }
           # Print a reduced picture into the log, so that it can be checked without downloading the artifact.
-          function Write-Picture($name) {
-            ffmpeg -hide_banner -loglevel error -y -i "shots\$name.png" -vf "scale='min(1024,iw)':-2" -q:v 5 "shots\$name.jpg"
+          function Write-Picture($name, $width = 1024) {
+            ffmpeg -hide_banner -loglevel error -y -i "shots\$name.png" -vf "scale='min($width,iw)':-2" -q:v 5 "shots\$name.jpg"
             $t = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\shots\$name.jpg"))
             Write-Output "PICTURE-BEGIN $name"
             for ($i = 0; $i -lt $t.Length; $i += 4000) { Write-Output $t.Substring($i, [Math]::Min(4000, $t.Length - $i)) }
@@ -155,6 +155,7 @@ jobs:
             [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr p, int id);
             [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, int[] r);
             [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+            [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
             [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, IntPtr e);
           "@
           $exe = Get-ChildItem _bin -Recurse -Filter mpc-be64.exe | Select-Object -First 1
@@ -365,7 +366,7 @@ jobs:
 
           # options, with the default theme again
           Remove-Item 'HKCU:\Software\MPC-BE\Theme' -Recurse -ErrorAction SilentlyContinue
-          foreach ($page in @(@('schnellstart', 10127), @('design', 10128), @('profile', 10129), @('formate', 10102), @('audio', 10118), @('osd', 10107), @('player', 10101), @('tasten', 10103), @('maus', 10104), @('interface', 10106), @('video', 10114), @('vollbild', 10117))) {
+          foreach ($page in @(@('schnellstart', 10127), @('design', 10128), @('profile', 10129), @('player', 10101), @('maus', 10104), @('video', 10114))) {
             Stop-Process -Name mpc-be64 -Force -ErrorAction SilentlyContinue
             Start-Sleep 1
             New-Item -Force 'HKCU:\Software\MPC-BE\Dialogs\Options' | Out-Null
@@ -423,20 +424,33 @@ jobs:
             }
           }
 
-          # the pages must use the space of a large window
+          # all pages in a large window, then the largest and the smallest one
           Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction SilentlyContinue
           Start-Sleep 3
-          foreach ($page in @(@('design', 10128, 1), @('profile', 10129, 1), @('formate', 10102, 1), @('ausgabe', 10118, 1), @('tasten', 10103, 1), @('maus', 10104, 1), @('interface', 10106, 1), @('video', 10114, 1), @('vollbild', 10117, 1), @('vollbild-normal', 10117, 0))) {
-            Stop-Process -Name mpc-be64 -Force -ErrorAction SilentlyContinue
-            Start-Sleep 1
-            New-Item -Force 'HKCU:\Software\MPC-BE\Dialogs\Options' | Out-Null
-            Set-ItemProperty 'HKCU:\Software\MPC-BE\Dialogs\Options' LastUsedPage $page[1] -Type DWord
-            Set-ItemProperty 'HKCU:\Software\MPC-BE\Dialogs\Options' OptionsMaximized $page[2] -Type DWord
-            $p = Start-Process $exe.FullName -PassThru
-            Start-Sleep 5; $p.Refresh()
-            [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]815, [IntPtr]0) | Out-Null
-            Start-Sleep 4
-            Save-Screen "gross-$($page[0])"; Write-Picture "gross-$($page[0])"
+          Stop-Process -Name mpc-be64 -Force -ErrorAction SilentlyContinue
+          Start-Sleep 1
+          Remove-Item 'HKCU:\Software\MPC-BE\Dialogs\Options' -Recurse -ErrorAction SilentlyContinue
+          $p = Start-Process $exe.FullName -PassThru
+          Start-Sleep 5; $p.Refresh()
+          [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]815, [IntPtr]0) | Out-Null
+          Start-Sleep 4
+          $sheet = [Native.Win]::FindWindow('#32770', [NullString]::Value)
+          [Native.Win]::SetCursorPos(5, 5) | Out-Null
+          foreach ($i in 0..28) {
+            [Native.Win]::PostMessage($sheet, 0x465, [IntPtr]$i, [IntPtr]0) | Out-Null # PSM_SETCURSEL
+            Start-Sleep -Milliseconds 1500
+            Save-Screen "gross-$i"; Write-Picture "gross-$i" 1400
+          }
+          [Native.Win]::PostMessage($sheet, 0x112, [IntPtr]0xF030, [IntPtr]0) | Out-Null # SC_MAXIMIZE
+          foreach ($i in 2, 7, 13) {
+            [Native.Win]::PostMessage($sheet, 0x465, [IntPtr]$i, [IntPtr]0) | Out-Null
+            Start-Sleep 2; Save-Screen "maximal-$i"; Write-Picture "maximal-$i" 1400
+          }
+          [Native.Win]::PostMessage($sheet, 0x112, [IntPtr]0xF120, [IntPtr]0) | Out-Null; Start-Sleep 1 # SC_RESTORE
+          [Native.Win]::MoveWindow($sheet, 100, 100, 300, 300, $true) | Out-Null; Start-Sleep 1
+          foreach ($i in 2, 7, 13) {
+            [Native.Win]::PostMessage($sheet, 0x465, [IntPtr]$i, [IntPtr]0) | Out-Null
+            Start-Sleep 2; Save-Screen "minimal-$i"; Write-Picture "minimal-$i" 1400
           }
           # drag the corner, close with "OK" and open again: the size is remembered
           $sheet = [Native.Win]::FindWindow('#32770', [NullString]::Value)

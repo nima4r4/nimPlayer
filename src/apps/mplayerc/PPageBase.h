@@ -46,6 +46,7 @@ public:
 	COptionsTracker m_tracker;
 	COptionsLayout m_layout;
 	void UpdateLayout();
+	double GetFontZoom() const { return m_layout.GetFontZoom(); }
 	UINT GetTemplateID() const { return (UINT)(UINT_PTR)m_pPSP->pszTemplate; }
 
 	// Controls that are no settings, for example filters of a list, are not tracked.

@@ -28,8 +28,7 @@
 #define TIMER_UPDATE 1
 #define TIMER_BEAT   2
 
-constexpr int BEAT_INTERVAL = 80;   // ms
-constexpr int BEAT_PERIOD   = 1100; // ms
+constexpr int BEAT_INTERVAL = 40; // ms
 
 namespace
 {
@@ -623,19 +622,15 @@ void CPlayerTileBar::DrawBeat(CDC& dc)
 		r.OffsetRect(0, -Scale(2));
 	}
 
-	CStringA svg = MakeBeatSvg(r.Size(), GetTileColor(PART_PLAY), GetTileInk(PART_PLAY), IsRunning() ? m_beatPhase : -1);
-	CSvgImage svgImage;
-	if (svgImage.Load(svg.GetBuffer())) {
-		int w = r.Width();
-		int h = r.Height();
-		if (HBITMAP hBitmap = svgImage.Rasterize(w, h)) {
-			CDC memdc;
-			memdc.CreateCompatibleDC(&dc);
-			HGDIOBJ hOld = memdc.SelectObject(hBitmap);
-			dc.BitBlt(r.left, r.top, w, h, &memdc, 0, 0, SRCCOPY);
-			memdc.SelectObject(hOld);
-			DeleteObject(hBitmap);
-		}
+	dc.FillSolidRect(&r, GetTileColor(PART_PLAY));
+	CBeatLine::line_t line;
+	line.rect  = r;
+	line.color = GetTileInk(PART_PLAY);
+	line.opacityLeft = line.opacityMiddle = line.opacityRight = 100;
+	if (IsRunning()) {
+		m_pMainFrame->m_beatLine.Draw(dc, Scale(100), line);
+	} else {
+		CBeatLine().Draw(dc, Scale(100), line); // flat
 	}
 }
 
@@ -778,7 +773,6 @@ void CPlayerTileBar::OnTimer(UINT_PTR nIDEvent)
 
 	if (nIDEvent == TIMER_BEAT) {
 		if (!m_rcBeat.IsRectEmpty() && IsWindowVisible() && m_bLayoutRunning) {
-			m_beatPhase = (m_beatPhase + BEAT_INTERVAL * 1000 / BEAT_PERIOD) % 1000;
 			CRect r = m_rcBeat;
 			r.top -= Scale(2);
 			InvalidateRect(r, FALSE);

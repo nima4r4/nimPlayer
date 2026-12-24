@@ -60,7 +60,6 @@ class CPlayerTileBar : public CWnd
 	CRect        m_rcClock;
 	CRect        m_rcVolumeText;
 	CRect        m_rcBeat; // heartbeat in the "Play" tile
-	int          m_beatPhase = 0;
 	CString      m_labels[TILE_COUNT];
 	bool         m_bLabels = false;
 	CSize        m_layoutSize;

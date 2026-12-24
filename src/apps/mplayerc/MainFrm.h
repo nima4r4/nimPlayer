@@ -147,6 +147,7 @@ class CMainFrame : public CFrameWnd, public CDropTarget, public CDPI
 	friend class CPlayerPlaylistBar;
 	friend class CFlyBar;
 	friend class CFullscreenBar;
+	friend class CPlayerTileBar;
 	friend class CPPageSync;
 	friend class CPPageVideo;
 	friend class CMediaControls;
@@ -1208,6 +1209,7 @@ public:
 	CPlayerPlaylistBar	m_wndPlaylistBar;
 	CFlyBar				m_wndFlyBar;
 	CBeatLine			m_beatLine;
+	ULONGLONG			m_beatTick = 0; // time of the last movement
 	void UpdateBeatLine();
 	CFullscreenBar		m_wndFullscreenBar;
 	CCaptionMenu		m_wndCaptionMenu;

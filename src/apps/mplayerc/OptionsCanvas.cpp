@@ -25,6 +25,7 @@
 #include "SvgHelper.h"
 #include "controls/DarkTheme.h"
 #include "OptionsCanvas.h"
+#include "OptionsLayout.h"
 
 namespace OptionsColor
 {
@@ -99,9 +100,18 @@ bool COptionsCanvas::Create(CWnd* pParent, const CRect& rect, const int unitsX, 
 	m_unitsX = unitsX;
 	m_unitsY = unitsY;
 	m_scale = std::max(std::min(rect.Width() * 1000 / unitsX, rect.Height() * 1000 / unitsY), 100);
+	m_baseScale = m_scale;
 
 	return !!CWnd::Create(AfxRegisterWndClass(0, ::LoadCursorW(nullptr, IDC_ARROW)), L"",
 		WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_TABSTOP, rect, pParent, id);
+}
+
+void COptionsCanvas::SetContentZoom(const double zoom)
+{
+	m_scale = std::max((int)std::lround(m_baseScale * zoom), 100);
+	if (m_hWnd) {
+		Invalidate();
+	}
 }
 
 CPoint COptionsCanvas::ToUnits(const CPoint& point) const
@@ -149,6 +159,7 @@ static void CreateCanvasFont(CFont& font, CWnd* pWnd, const int height, const bo
 	if (!pFont || !pFont->GetLogFont(&lf)) {
 		wcscpy_s(lf.lfFaceName, L"Segoe UI");
 	}
+	COptionsLayout::UseTextFont(lf);
 	lf.lfHeight  = -height;
 	lf.lfWidth   = 0;
 	lf.lfWeight  = bBold ? FW_BOLD : FW_NORMAL;
@@ -205,10 +216,18 @@ void COptionsCanvas::OnPaint()
 	dc.SetBkMode(TRANSPARENT);
 	for (const auto& text : m_texts) {
 		CFont font;
-		CreateCanvasFont(font, this, Pixels(text.size), text.bBold);
+		CRect rcText(Pixels(text.rect.left), Pixels(text.rect.top), Pixels(text.rect.right), Pixels(text.rect.bottom));
+		// a text that is a little too long gets smaller, a longer one ends with "..."
+		int size = Pixels(text.size);
+		if ((text.format & DT_SINGLELINE) && (text.format & DT_END_ELLIPSIS)) {
+			const int width = Pixels(GetTextWidth(text.text, text.size, text.bBold));
+			if (width > rcText.Width()) {
+				size = std::max(size * rcText.Width() / std::max(width, 1), size * 78 / 100);
+			}
+		}
+		CreateCanvasFont(font, this, size, text.bBold);
 		CFont* pOldFont = dc.SelectObject(&font);
 		dc.SetTextColor(text.color);
-		CRect rcText(Pixels(text.rect.left), Pixels(text.rect.top), Pixels(text.rect.right), Pixels(text.rect.bottom));
 		dc.DrawTextW(text.text, rcText, text.format);
 		dc.SelectObject(pOldFont);
 	}

@@ -233,11 +233,15 @@ private:
 
 	// one row of images for each page_image_t
 	CImageList m_pageImages;
-	int m_nIconSize = 18;
+	int m_nBaseIconSize = 18; // 18/96 inch
+	int m_nIconSize = 18;     // with the size of the window
 	void CreatePageImages();
 
 	CEdit m_edSearch;
 	CFont m_fontTree;
+	CFont m_fontSheet;
+	LOGFONTW m_lfTree  = {}; // fonts of the smallest size
+	LOGFONTW m_lfSheet = {};
 	std::vector<option_hit_t> m_pageTexts; // all texts for the search
 	COptionsHitList m_hitList{ this };
 	COptionsRing m_ring;
@@ -269,8 +273,12 @@ private:
 		CRect mode;
 		CRect reset;
 		CRect undo;
+		int   caption = 0;
 		std::vector<std::pair<UINT, CRect>> buttons;
 	} m_base;
+	double m_zoom = 1.0; // size of the controls and texts, it depends on the size of the window
+	double CalcZoom(const CSize& client) const;
+	void   SetZoom(const double zoom);
 	bool  m_bResizable = false;
 	CRect m_rcPage;
 	COptionsSide m_side;
@@ -308,6 +316,7 @@ public:
 	int GetIconSize() const { return m_nIconSize; }
 	bool IsResizable() const { return !m_bLockPage; }
 	const CRect& GetPageRect() const { return m_rcPage; }
+	double GetZoom() const { return m_zoom; }
 	CSize GetBasePageSize() const { return m_base.page.Size(); }
 protected:
 	DECLARE_MESSAGE_MAP()
