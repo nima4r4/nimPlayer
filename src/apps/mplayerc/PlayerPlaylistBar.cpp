@@ -2929,9 +2929,17 @@ void CPlayerPlaylistBar::ShowFollowing(POSITION pos)
 		}
 		m_list.Invalidate();
 	}
-	const int rows  = index - m_list.GetTopIndex();
+	// a few videos before it stay visible, but at most half of the list
+	constexpr int previous = 5;
+	int first = index;
+	for (int videos = 0; first > 0 && videos < previous && index - first < m_list.GetCountPerPage() / 2; first--) {
+		if (GetHeaderGroup(first - 1) < 0) {
+			videos++;
+		}
+	}
+	const int rows = first - m_list.GetTopIndex();
 	CRect rc;
-	if (index >= 0 && rows > 0 && m_list.GetItemRect(index, &rc, LVIR_BOUNDS)) {
+	if (index >= 0 && rows != 0 && m_list.GetItemRect(index, &rc, LVIR_BOUNDS)) {
 		m_list.Scroll(CSize(0, rows * rc.Height())); // the list stops at its end
 	}
 }
