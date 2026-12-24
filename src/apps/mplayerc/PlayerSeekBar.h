@@ -21,6 +21,7 @@
 
 #pragma once
 
+#include <array>
 #include "DSUtil/DSMPropertyBag.h"
 
 // CPlayerSeekBar
@@ -103,6 +104,13 @@ private:
 
 	std::unique_ptr<CDC> m_pEnabledThumb;
 	std::unique_ptr<CDC> m_pDisabledThumb;
+
+	// heartbeat line
+	std::array<int, 12> m_heartbeatState = {};
+	CBitmap m_heartbeatBitmap;
+	CFont m_heartbeatFont;
+	int m_heartbeatFontScale = 0;
+	void PaintHeartbeat(CDC& paintDC);
 
 public:
 	CPlayerSeekBar(CMainFrame* pMainFrame);

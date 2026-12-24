@@ -3011,6 +3011,13 @@ BEGIN
     IDS_THEME_SLATE "Schiefergrau"
     IDS_THEME_MIDNIGHT "Mitternachtsschwarz"
     IDS_THEME_CUSTOM "Eigene Farben"
+    IDS_THEME_HEARTBEAT "Herzschlag"
+    IDS_THEME_HEARTBEAT_COLORFUL "Herzschlag bunt"
+    IDS_TILE_PREVIOUS "Zurück"
+    IDS_TILE_NEXT "Weiter"
+    IDS_TILE_FOLDER "Ordner"
+    IDS_TILE_PLAYLIST "Playlist"
+    IDS_TILE_VOLUME "Lautstärke (Rechtsklick: stumm)"
 END
 
 STRINGTABLE

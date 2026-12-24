@@ -3024,6 +3024,13 @@ BEGIN
     IDS_THEME_SLATE "Slate gray"
     IDS_THEME_MIDNIGHT "Midnight black"
     IDS_THEME_CUSTOM "Custom"
+    IDS_THEME_HEARTBEAT "Heartbeat"
+    IDS_THEME_HEARTBEAT_COLORFUL "Heartbeat colorful"
+    IDS_TILE_PREVIOUS "Previous"
+    IDS_TILE_NEXT "Next"
+    IDS_TILE_FOLDER "Folder"
+    IDS_TILE_PLAYLIST "Playlist"
+    IDS_TILE_VOLUME "Volume (right click: mute)"
 END
 
 STRINGTABLE

@@ -36,6 +36,7 @@ IMPLEMENT_DYNAMIC(CPlayerToolBar, CToolBar)
 
 CPlayerToolBar::CPlayerToolBar(CMainFrame* pMainFrame)
 	: m_pMainFrame(pMainFrame)
+	, m_tileBar(pMainFrame)
 {
 	bool ok = m_svgToolbar.Load(::GetProgramDir() + L"toolbar.svg");
 	if (ok) {
@@ -409,6 +410,7 @@ BOOL CPlayerToolBar::Create(CWnd* pParentWnd)
 
 	SwitchTheme();
 	SetColor();
+	UpdateBarStyle();
 
 	return TRUE;
 }
@@ -478,6 +480,9 @@ int CPlayerToolBar::GetVolume()
 
 int CPlayerToolBar::GetMinWidth()
 {
+	if (m_bTileBar) {
+		return m_tileBar.GetMinWidth();
+	}
 	return m_nButtonHeight * 12 + 155 + m_nWidthIncrease;
 }
 
@@ -523,6 +528,40 @@ void CPlayerToolBar::SetColor()
 			Invalidate();
 		}
 	}
+}
+
+bool CPlayerToolBar::UpdateBarStyle()
+{
+	if (!::IsWindow(m_hWnd)) {
+		return false;
+	}
+
+	const bool bTileBar = UseTileBar() && m_tileBar.CreateBar(this);
+	if (m_bTileBar == bTileBar) {
+		return false;
+	}
+	m_bTileBar = bTileBar;
+
+	// the toolbar must not draw over the tile bar
+	ModifyStyle(bTileBar ? 0 : WS_CLIPCHILDREN, bTileBar ? WS_CLIPCHILDREN : 0);
+	m_volctrl.ShowWindow(bTileBar ? SW_HIDE : SW_SHOWNA);
+	if (m_tileBar.m_hWnd) {
+		m_tileBar.SetTime(m_strDisplayTime);
+		m_tileBar.ShowWindow(bTileBar ? SW_SHOWNA : SW_HIDE);
+	}
+	OnInitialUpdate();
+	Invalidate();
+
+	return true;
+}
+
+CSize CPlayerToolBar::CalcFixedLayout(BOOL bStretch, BOOL bHorz)
+{
+	CSize size = __super::CalcFixedLayout(bStretch, bHorz);
+	if (m_bTileBar) {
+		size.cy = CPlayerTileBar::GetHeight(m_pMainFrame);
+	}
+	return size;
 }
 
 void CPlayerToolBar::TintPlayIcons(HBITMAP hBitmap, const int width, const int height, const COLORREF color)
@@ -647,7 +686,9 @@ void CPlayerToolBar::UpdateDisplay(const CString& strTime)
 	m_strDisplayTime = strTime;
 	m_strDisplayInfo = strInfo;
 
-	if (::IsWindow(m_hWnd) && IsWindowVisible() && AfxGetAppSettings().bUseDarkTheme) {
+	if (m_bTileBar) {
+		m_tileBar.SetTime(strTime);
+	} else if (::IsWindow(m_hWnd) && IsWindowVisible() && AfxGetAppSettings().bUseDarkTheme) {
 		// draw directly, invalidating the toolbar would flicker
 		CClientDC dc(this);
 		DrawDisplay(dc);
@@ -852,6 +893,16 @@ void CPlayerToolBar::OnSize(UINT nType, int cx, int cy)
 void CPlayerToolBar::OnInitialUpdate()
 {
 	if (!::IsWindow(m_volctrl.m_hWnd)) {
+		return;
+	}
+
+	if (m_bTileBar) {
+		if (m_nUseDarkTheme != (int)AfxGetAppSettings().bUseDarkTheme) {
+			SwitchTheme();
+		}
+		CRect rcClient;
+		GetClientRect(&rcClient);
+		m_tileBar.MoveWindow(rcClient);
 		return;
 	}
 
@@ -1136,6 +1187,10 @@ void CPlayerToolBar::OnRButtonDown(UINT nFlags, CPoint point)
 
 INT_PTR CPlayerToolBar::OnToolHitTest(CPoint point, TOOLINFO* pTI) const
 {
+	if (m_bTileBar) {
+		return -1; // the tile bar has its own tooltips
+	}
+
 	auto id = __super::OnToolHitTest(point, pTI);
 	if (id == -1 && pTI) {
 		if (m_bGPUIconShow && m_GPUIconRect.PtInRect(point)) {

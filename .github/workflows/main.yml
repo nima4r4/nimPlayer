@@ -151,6 +151,8 @@ jobs:
             [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
             [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
             [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr p, IntPtr a, string c, string t);
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, int[] r);
             [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
             [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, IntPtr e);
           "@
@@ -178,9 +180,27 @@ jobs:
           Save-Screen 'klick-weiter'; Write-Picture 'klick-weiter'
 
           # theme presets
-          foreach ($theme in 1..6) {
+          foreach ($theme in 1..8) {
             [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr](1230 + $theme), [IntPtr]0) | Out-Null
             Start-Sleep 2; Save-Screen "thema-$theme"; Write-Picture "thema-$theme"
+          }
+
+          # the tiles of the last two themes: click "Play/Pause", set the volume, open the playlist
+          $toolbar = [Native.Win]::FindWindowEx($p.MainWindowHandle, [IntPtr]0, 'ToolbarWindow32', $null)
+          $tiles = [Native.Win]::FindWindowEx($toolbar, [IntPtr]0, $null, 'TileBar')
+          $r = [int[]]::new(4)
+          [Native.Win]::GetWindowRect($tiles, $r) | Out-Null
+          Write-Output "tile bar: $tiles $r"
+          if ($r[2] -gt $r[0]) {
+            $unit = [Math]::Min(170, ($r[2] - $r[0] - 250) / 7.6)
+            $free = ($r[2] - $r[0] - 250 - 7.6 * $unit) / 2
+            Click ($r[0] + 104 + $free + 8 + 1.8 * $unit) ($r[1] + 28)
+            Click ($r[2] - 40) ($r[1] + 28)
+            Save-Screen 'kachel-pause'; Write-Picture 'kachel-pause'
+            Click ($r[0] + 104 + $free + 8 + 1.8 * $unit) ($r[1] + 28)
+            Click ($r[0] + 104 + $free + 40 + 6.1 * $unit) ($r[1] + 28)
+            Save-Screen 'kachel-playlist'; Write-Picture 'kachel-playlist'
+            Click ($r[0] + 104 + $free + 40 + 6.1 * $unit) ($r[1] + 28)
           }
 
           # fullscreen: the bar must appear without a click, then use its playlist button

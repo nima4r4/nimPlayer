@@ -72,8 +72,9 @@ struct theme_preset_t {
 	int      green;
 	int      blue;
 	COLORREF accent;
+	int      barStyle; // bar_style_t
 };
-constexpr int THEME_PRESET_COUNT = 7;
+constexpr int THEME_PRESET_COUNT = 9;
 extern const theme_preset_t g_ThemePresets[THEME_PRESET_COUNT];
 // Returns the index of the preset that matches the current colors, or -1.
 int GetThemePreset();

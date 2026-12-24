@@ -23,6 +23,7 @@
 #include "MainFrm.h"
 #include "PPageInterface.h"
 #include "DSUtil/SysVersion.h"
+#include "BarStyle.h"
 #include "controls/DarkTheme.h"
 #include <ExtLib/ui/TreePropSheet/PropPageFrameDefault.h>
 
@@ -84,6 +85,7 @@ BOOL CPPageInterface::OnInitDialog()
 	m_nThemeRed				= m_nThemeRed_Old			= s.nThemeRed;
 	m_nThemeGreen			= m_nThemeGreen_Old			= s.nThemeGreen;
 	m_nThemeBlue			= m_nThemeBlue_Old			= s.nThemeBlue;
+	m_nBarStyle				= m_nBarStyle_Old			= s.nBarStyle;
 	m_chkDarkMenu.SetCheck(s.bDarkMenu);
 	m_chkDarkTitle.SetCheck(s.bDarkTitle);
 	m_chkDarkDialogs.SetCheck(s.bDarkDialogs);
@@ -175,6 +177,7 @@ BOOL CPPageInterface::OnApply()
 	s.nThemeRed				= m_nThemeRed;
 	s.nThemeGreen			= m_nThemeGreen;
 	s.nThemeBlue			= m_nThemeBlue;
+	s.nBarStyle				= m_nBarStyle;
 
 	ApplyOSDTransparent();
 
@@ -251,6 +254,7 @@ BOOL CPPageInterface::OnApply()
 	m_clrFaceABGR_Old		= s.clrFaceABGR;
 	m_clrOutlineABGR_Old	= s.clrOutlineABGR;
 	m_clrAccent_Old			= s.clrAccent;
+	m_nBarStyle_Old			= s.nBarStyle;
 
 	return __super::OnApply();
 }
@@ -267,6 +271,7 @@ void CPPageInterface::OnCancel()
 	s.clrFaceABGR		= m_clrFaceABGR_Old;
 	s.clrOutlineABGR	= m_clrOutlineABGR_Old;
 	s.clrAccent			= m_clrAccent_Old;
+	s.nBarStyle			= m_nBarStyle_Old;
 
 	OnThemeChange();
 	ApplyOSDTransparent();
@@ -378,6 +383,7 @@ void CPPageInterface::OnClickClrDefault()
 	s.nThemeGreen			= m_nThemeGreen			= 255;
 	s.nThemeBlue			= m_nThemeBlue			= 255;
 	s.clrAccent				= m_clrAccent			= ACCENT_COLOR_GREEN;
+	s.nBarStyle				= m_nBarStyle			= BAR_STYLE_CONSOLE;
 
 	OnThemeChange();
 
@@ -389,6 +395,7 @@ void CPPageInterface::OnClickClrDefault()
 	m_clrFaceABGR_Old		= s.clrFaceABGR;
 	m_clrOutlineABGR_Old	= s.clrOutlineABGR;
 	m_clrAccent_Old			= s.clrAccent;
+	m_nBarStyle_Old			= s.nBarStyle;
 
 	UpdateData(FALSE);
 	SelectThemePreset();
@@ -475,6 +482,7 @@ void CPPageInterface::OnSelChangeTheme()
 	m_nThemeGreen		= s.nThemeGreen;
 	m_nThemeBlue		= s.nThemeBlue;
 	m_clrAccent			= s.clrAccent;
+	m_nBarStyle			= s.nBarStyle;
 
 	UpdateData(FALSE);
 	GetDlgItem(IDC_BUTTON_CLRACCENT)->Invalidate();

@@ -31,6 +31,7 @@
 #include "DSUtil/std_helper.h"
 #include "filters/switcher/AudioSwitcher/IAudioSwitcherFilter.h"
 #include "AppSettings.h"
+#include "BarStyle.h"
 #include "DSUtil/HTTPAsync.h"
 
 #include "PPageExternalFilters.h"
@@ -701,6 +702,7 @@ void CAppSettings::ResetSettings()
 	clrFaceABGR = 0x00ffffff;
 	clrOutlineABGR = 0x00868686;
 	clrAccent = ACCENT_COLOR_GREEN;
+	nBarStyle = BAR_STYLE_CONSOLE;
 
 
 	clrFontABGR  = RGB(224, 224, 224);
@@ -1341,6 +1343,7 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	profile.ReadHex32(IDS_R_THEME, IDS_RS_TOOLBARCOLOROUTLINE, *(unsigned*)&clrOutlineABGR);
 	profile.ReadHex32(IDS_R_THEME, IDS_RS_ACCENTCOLOR, *(unsigned*)&clrAccent);
 	clrAccent &= 0x00ffffff;
+	profile.ReadInt(IDS_R_THEME, IDS_RS_BARSTYLE, nBarStyle, BAR_STYLE_CONSOLE, BAR_STYLE_COUNT - 1);
 	profile.ReadBool(IDS_R_THEME, IDS_RS_DARKMENU, bDarkMenu);
 	profile.ReadBool(IDS_R_THEME, IDS_RS_DARKTITLE, bDarkTitle);
 	profile.ReadBool(IDS_R_THEME, IDS_RS_DARKDIALOGS, bDarkDialogs);
@@ -1981,6 +1984,7 @@ void CAppSettings::SaveSettings()
 	profile.WriteHex32(IDS_R_THEME, IDS_RS_TOOLBARCOLORFACE, clrFaceABGR);
 	profile.WriteHex32(IDS_R_THEME, IDS_RS_TOOLBARCOLOROUTLINE, clrOutlineABGR);
 	profile.WriteHex32(IDS_R_THEME, IDS_RS_ACCENTCOLOR, clrAccent);
+	profile.WriteInt(IDS_R_THEME, IDS_RS_BARSTYLE, nBarStyle);
 	profile.WriteBool(IDS_R_THEME, IDS_RS_DARKMENU, bDarkMenu);
 	profile.WriteBool(IDS_R_THEME, IDS_RS_DARKTITLE, bDarkTitle);
 	profile.WriteBool(IDS_R_THEME, IDS_RS_DARKDIALOGS, bDarkDialogs);

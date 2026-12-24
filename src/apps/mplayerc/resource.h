@@ -1860,12 +1860,19 @@
 #define IDS_THEME_SLATE                 44123
 #define IDS_THEME_MIDNIGHT              44124
 #define IDS_THEME_CUSTOM                44125
+#define IDS_THEME_HEARTBEAT             44126
+#define IDS_THEME_HEARTBEAT_COLORFUL    44127
+#define IDS_TILE_PREVIOUS               44128
+#define IDS_TILE_NEXT                   44129
+#define IDS_TILE_FOLDER                 44130
+#define IDS_TILE_PLAYLIST               44131
+#define IDS_TILE_VOLUME                 44132
 
 // Next default values for new objects
 //
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        44126
+#define _APS_NEXT_RESOURCE_VALUE        44133
 #define _APS_NEXT_COMMAND_VALUE         1204
 #define _APS_NEXT_CONTROL_VALUE         22054
 #define _APS_NEXT_SYMED_VALUE           24044

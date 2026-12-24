@@ -23,6 +23,7 @@
 
 #include "PlayerVolumeCtrl.h"
 #include "SvgHelper.h"
+#include "PlayerTileBar.h"
 
 // CPlayerToolBar
 
@@ -50,6 +51,9 @@ private:
 	CImageList	m_imgListDisabled;
 
 	int			m_nWidthIncrease = 0;
+
+	CPlayerTileBar	m_tileBar;
+	bool		m_bTileBar = false; // the tile bar covers the toolbar
 
 	struct t_color {
 		int R, G, B;
@@ -91,6 +95,11 @@ public:
 	void ScaleToolbar();
 
 	void SetColor();
+
+	// Shows or hides the tile bar as the theme requires. Returns true if the layout of the main window must be updated.
+	bool UpdateBarStyle();
+
+	virtual CSize CalcFixedLayout(BOOL bStretch, BOOL bHorz) override;
 
 	// Shows the text in the time display. An empty string clears the display.
 	void UpdateDisplay(const CString& strTime);

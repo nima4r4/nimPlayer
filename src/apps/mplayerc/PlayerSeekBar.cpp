@@ -21,6 +21,9 @@
 
 #include "stdafx.h"
 #include "MainFrm.h"
+#include "Misc.h"
+#include "SvgHelper.h"
+#include "BarStyle.h"
 #include "PlayerSeekBar.h"
 
 #define SHOW_DELAY    200
@@ -75,7 +78,7 @@ BOOL CPlayerSeekBar::PreCreateWindow(CREATESTRUCT& cs)
 CSize CPlayerSeekBar::CalcFixedLayout(BOOL bStretch, BOOL bHorz)
 {
 	CSize ret = __super::CalcFixedLayout(bStretch, bHorz);
-	ret.cy = m_pMainFrame->ScaleSystemToMonitorY(ret.cy);
+	ret.cy = UseTileBar() ? m_pMainFrame->ScaleY(36) : m_pMainFrame->ScaleSystemToMonitorY(ret.cy);
 	return ret;
 }
 
@@ -206,6 +209,9 @@ CRect CPlayerSeekBar::GetChannelRect()
 
 	if (AfxGetAppSettings().bUseDarkTheme) {
 		//r.DeflateRect(1,1,1,1);
+		if (UseTileBar()) {
+			r.DeflateRect(std::min(m_pMainFrame->ScaleY(14), r.Width() / 4), 0);
+		}
 	} else {
 		const int dx  = m_scaleX8;
 		const int dy1 = m_scaleY7 + 2;
@@ -268,9 +274,168 @@ END_MESSAGE_MAP()
 
 // CPlayerSeekBar message handlers
 
+void CPlayerSeekBar::PaintHeartbeat(CDC& paintDC)
+{
+	const CAppSettings& s = AfxGetAppSettings();
+
+	CRect r;
+	GetClientRect(&r);
+	if (r.IsRectEmpty()) {
+		return;
+	}
+	const CRect channelRect(GetChannelRect());
+	const bool bEnabled = m_bEnabled && m_stop > 0;
+
+	auto PosToX = [&](const REFERENCE_TIME pos) {
+		return (int)(channelRect.left + pos * channelRect.Width() / m_stop);
+	};
+
+	// buffer, the part on the right is not available yet
+	m_rLock.SetRect(-1, -1, -1, -1);
+	int buffered = -1;
+	int progress;
+	if (m_pMainFrame->GetBufferingProgress(&progress)) {
+		buffered = channelRect.left + channelRect.Width() * progress / 100;
+		m_rLock = r;
+		m_rLock.left = buffered;
+	}
+
+	const int scale = m_pMainFrame->ScaleY(100);
+	if (m_heartbeatFontScale != scale) {
+		m_heartbeatFontScale = scale;
+		LOGFONTW lf = {};
+		lf.lfHeight  = -m_pMainFrame->ScaleY(14);
+		lf.lfWeight  = FW_SEMIBOLD;
+		lf.lfItalic  = TRUE;
+		lf.lfCharSet = DEFAULT_CHARSET;
+		lf.lfQuality = ANTIALIASED_QUALITY;
+		wcscpy_s(lf.lfFaceName, L"Segoe UI");
+		m_heartbeatFont.DeleteObject();
+		m_heartbeatFont.CreateFontIndirectW(&lf);
+	}
+
+	CDC dc;
+	dc.CreateCompatibleDC(&paintDC);
+	CBitmap bitmap;
+	bitmap.CreateCompatibleBitmap(&paintDC, r.Width(), r.Height());
+	CBitmap* pOldBitmap = dc.SelectObject(&bitmap);
+	CFont* pOldFont = dc.SelectObject(&m_heartbeatFont);
+
+	heartbeat_t bar;
+	bar.rect.SetRect(channelRect.left, m_pMainFrame->ScaleY(5), channelRect.right, m_pMainFrame->ScaleY(33));
+	bar.position   = bEnabled ? PosToX(m_pos) : -1;
+	bar.buffered   = buffered;
+	bar.background = ThemeRGB(10, 10, 14);
+	bar.channel    = ThemeRGB(36, 28, 42);
+	bar.accent     = s.clrAccent;
+
+	// The text is in the played part as soon as it fits there, before that it is on the right of the heartbeat.
+	CString text = m_pMainFrame->GetTextForBar(s.iSeekBarTextStyle);
+	if (bEnabled && !m_strChap.IsEmpty()) {
+		text = m_strChap;
+	}
+	CRect rcText(bar.rect);
+	bool bTextPlayed = false;
+	if (!text.IsEmpty()) {
+		const int margin = m_pMainFrame->ScaleY(14);
+		rcText.DeflateRect(margin, 0);
+		if (bEnabled) {
+			const int textWidth = dc.GetTextExtent(text).cx + m_pMainFrame->ScaleY(3);
+			const int right = bar.position + GetHeartbeatWidth(scale) + margin / 2;
+			const int playedWidth    = bar.position - margin - rcText.left;
+			const int remainingWidth = rcText.right - right;
+			bTextPlayed = playedWidth >= textWidth || playedWidth >= remainingWidth;
+			if (bTextPlayed) {
+				rcText.right = rcText.left + playedWidth;
+			} else {
+				rcText.left  = right;
+				rcText.right = std::min((int)rcText.right, right + textWidth);
+				bar.lineStart = rcText.right + margin / 2;
+			}
+		}
+	}
+
+	const std::array<int, 12> state = {
+		r.Width(), r.Height(), (int)channelRect.left, (int)channelRect.right, scale, bar.position, bar.buffered, bar.lineStart,
+		(int)bar.background, (int)bar.channel, (int)bar.accent, 1
+	};
+	if (state != m_heartbeatState) {
+		m_heartbeatState = state;
+		m_heartbeatBitmap.DeleteObject();
+
+		CStringA svg = MakeHeartbeatSvg(r.Size(), scale, bar);
+		CSvgImage svgImage;
+		if (svgImage.Load(svg.GetBuffer())) {
+			int w = r.Width();
+			int h = r.Height();
+			if (HBITMAP hBitmap = svgImage.Rasterize(w, h)) {
+				m_heartbeatBitmap.Attach(hBitmap);
+			}
+		}
+	}
+
+	if (m_heartbeatBitmap.GetSafeHandle()) {
+		CDC memdc;
+		memdc.CreateCompatibleDC(&paintDC);
+		CBitmap* pOld = memdc.SelectObject(&m_heartbeatBitmap);
+		dc.BitBlt(0, 0, r.Width(), r.Height(), &memdc, 0, 0, SRCCOPY);
+		memdc.SelectObject(pOld);
+	} else {
+		dc.FillSolidRect(r, bar.background);
+	}
+
+	if (bEnabled) {
+		// at the bottom of the bar, the slant is taken into account
+		auto DrawMark = [&](const REFERENCE_TIME pos, const int height, const int width, const COLORREF color) {
+			if (pos > 0 && pos < m_stop) {
+				const int x = PosToX(pos) - GetTileSlant(bar.rect.Height() - height);
+				dc.FillSolidRect(x - width / 2, bar.rect.bottom - height, width, height, color);
+			}
+		};
+
+		if (s.fChapterMarker) {
+			CAutoLock lock(&m_CBLock);
+			if (m_pChapterBag) {
+				for (DWORD idx = 0; idx < m_pChapterBag->ChapGetCount(); idx++) {
+					REFERENCE_TIME rt;
+					if (SUCCEEDED(m_pChapterBag->ChapGet(idx, &rt, nullptr))) {
+						DrawMark(rt, m_pMainFrame->ScaleY(8), std::max(1, m_pMainFrame->ScaleY(1)), rt < m_pos ? ContrastTextColor(s.clrAccent) : RGB(240, 235, 255));
+					}
+				}
+			}
+		}
+
+		REFERENCE_TIME aPos, bPos;
+		bool aEnabled, bEnabledB;
+		if (m_pMainFrame->CheckABRepeat(aPos, bPos, aEnabled, bEnabledB)) {
+			if (aEnabled) {
+				DrawMark(aPos, m_pMainFrame->ScaleY(18), std::max(2, m_pMainFrame->ScaleY(3)), RGB(242, 13, 13));
+			}
+			if (bEnabledB) {
+				DrawMark(bPos, m_pMainFrame->ScaleY(18), std::max(2, m_pMainFrame->ScaleY(3)), RGB(242, 13, 13));
+			}
+		}
+	}
+
+	if (!text.IsEmpty() && rcText.Width() > m_pMainFrame->ScaleY(20)) {
+		dc.SetBkMode(TRANSPARENT);
+		dc.SetTextColor(bTextPlayed ? ContrastTextColor(s.clrAccent) : RGB(240, 235, 255));
+		dc.DrawText(text, rcText, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+	}
+
+	paintDC.BitBlt(0, 0, r.Width(), r.Height(), &dc, 0, 0, SRCCOPY);
+	dc.SelectObject(pOldFont);
+	dc.SelectObject(pOldBitmap);
+}
+
 void CPlayerSeekBar::OnPaint()
 {
 	CPaintDC dc(this);
+
+	if (UseTileBar()) {
+		PaintHeartbeat(dc);
+		return;
+	}
 
 	const CAppSettings& s = AfxGetAppSettings();
 

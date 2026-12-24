@@ -731,6 +731,7 @@ public:
 	COLORREF		clrFaceABGR;
 	COLORREF		clrOutlineABGR;
 	COLORREF		clrAccent; // played part of the seekbar, time display, active playlist item
+	int				nBarStyle; // bar_style_t, style of the seek bar and of the control bar
 
 	bool			bShowMilliSecs;
 	bool			fUseTimeTooltip;

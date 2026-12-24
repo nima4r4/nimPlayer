@@ -21198,6 +21198,13 @@ void CMainFrame::SetColor()
 	m_wndPlaylistBar.SetColor();
 	m_wndSeekBar.SetColor();
 	m_wndPreView.SetColor();
+
+	if (m_wndToolBar.UpdateBarStyle()) {
+		// the height of the bars is different
+		m_wndSeekBar.Invalidate();
+		RecalcLayout();
+		RepaintVideo();
+	}
 }
 
 LRESULT CALLBACK CMainFrame::MenuHookProc(int nCode, WPARAM wParam, LPARAM lParam)

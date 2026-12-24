@@ -20,6 +20,7 @@
 
 #include "stdafx.h"
 #include "Misc.h"
+#include "BarStyle.h"
 #include <winddk/ntddcdrm.h>
 #include "DSUtil/FileHandle.h"
 #include "DSUtil/SysVersion.h"
@@ -536,13 +537,15 @@ COLORREF ThemeRGB(const int iR, const int iG, const int iB)
 }
 
 const theme_preset_t g_ThemePresets[THEME_PRESET_COUNT] = {
-	{ IDS_THEME_CONSOLE,  15, 255, 255, 255, ACCENT_COLOR_GREEN },
-	{ IDS_THEME_OCEAN,    20, 165, 210, 255, ACCENT_COLOR_BLUE },
-	{ IDS_THEME_VIOLET,   20, 215, 185, 255, RGB(0xB4, 0x8C, 0xFF) },
-	{ IDS_THEME_RUBY,     18, 255, 190, 195, RGB(0xFF, 0x5F, 0x6D) },
-	{ IDS_THEME_COPPER,   18, 255, 215, 185, RGB(0xFF, 0x8A, 0x4C) },
-	{ IDS_THEME_SLATE,    50, 235, 245, 255, RGB(0x5F, 0xD0, 0xC5) },
-	{ IDS_THEME_MIDNIGHT,  0, 235, 235, 235, RGB(0xE6, 0xE9, 0xEB) },
+	{ IDS_THEME_CONSOLE,  15, 255, 255, 255, ACCENT_COLOR_GREEN, BAR_STYLE_CONSOLE },
+	{ IDS_THEME_OCEAN,    20, 165, 210, 255, ACCENT_COLOR_BLUE, BAR_STYLE_CONSOLE },
+	{ IDS_THEME_VIOLET,   20, 215, 185, 255, RGB(0xB4, 0x8C, 0xFF), BAR_STYLE_CONSOLE },
+	{ IDS_THEME_RUBY,     18, 255, 190, 195, RGB(0xFF, 0x5F, 0x6D), BAR_STYLE_CONSOLE },
+	{ IDS_THEME_COPPER,   18, 255, 215, 185, RGB(0xFF, 0x8A, 0x4C), BAR_STYLE_CONSOLE },
+	{ IDS_THEME_SLATE,    50, 235, 245, 255, RGB(0x5F, 0xD0, 0xC5), BAR_STYLE_CONSOLE },
+	{ IDS_THEME_MIDNIGHT,  0, 235, 235, 235, RGB(0xE6, 0xE9, 0xEB), BAR_STYLE_CONSOLE },
+	{ IDS_THEME_HEARTBEAT,          8, 170, 140, 255, RGB(0xFF, 0x9A, 0x3D), BAR_STYLE_TILES },
+	{ IDS_THEME_HEARTBEAT_COLORFUL, 8, 170, 140, 255, RGB(0xFF, 0x9A, 0x3D), BAR_STYLE_TILES_COLORFUL },
 };
 
 int GetThemePreset()
@@ -553,7 +556,7 @@ int GetThemePreset()
 		const auto& preset = g_ThemePresets[i];
 		if (s.nThemeBrightness == preset.brightness
 				&& s.nThemeRed == preset.red && s.nThemeGreen == preset.green && s.nThemeBlue == preset.blue
-				&& s.clrAccent == preset.accent) {
+				&& s.clrAccent == preset.accent && s.nBarStyle == preset.barStyle) {
 			return i;
 		}
 	}
@@ -575,6 +578,7 @@ void SetThemePreset(const int index)
 	s.nThemeGreen      = preset.green;
 	s.nThemeBlue       = preset.blue;
 	s.clrAccent        = preset.accent;
+	s.nBarStyle        = preset.barStyle;
 }
 
 COLORREF ContrastTextColor(const COLORREF background)

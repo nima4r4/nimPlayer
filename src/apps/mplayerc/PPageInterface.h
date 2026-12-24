@@ -72,10 +72,12 @@ public:
 	COLORREF m_clrFaceABGR    = 0x00ffffff;
 	COLORREF m_clrOutlineABGR = 0x00868686;
 	COLORREF m_clrAccent      = ACCENT_COLOR_GREEN;
+	int      m_nBarStyle      = 0;
 
 	COLORREF m_clrFaceABGR_Old;
 	COLORREF m_clrOutlineABGR_Old;
 	COLORREF m_clrAccent_Old;
+	int      m_nBarStyle_Old  = 0;
 
 protected:
 	virtual void DoDataExchange(CDataExchange* pDX);
