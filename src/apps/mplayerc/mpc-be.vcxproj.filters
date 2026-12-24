@@ -219,6 +219,9 @@
     <ClCompile Include="FolderMenu.cpp">
       <Filter>Toolbars</Filter>
     </ClCompile>
+    <ClCompile Include="PlaylistGroups.cpp">
+      <Filter>Toolbars</Filter>
+    </ClCompile>
     <ClCompile Include="LayerWindow.cpp">
       <Filter>Toolbars</Filter>
     </ClCompile>
@@ -747,6 +750,9 @@
       <Filter>Toolbars</Filter>
     </ClInclude>
     <ClInclude Include="FolderMenu.h">
+      <Filter>Toolbars</Filter>
+    </ClInclude>
+    <ClInclude Include="PlaylistGroups.h">
       <Filter>Toolbars</Filter>
     </ClInclude>
     <ClInclude Include="LayerWindow.h">

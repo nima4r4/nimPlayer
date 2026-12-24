@@ -22,6 +22,7 @@
 #include "stdafx.h"
 #include <d3d9types.h>
 #include "MiniDump.h"
+#include "PlaylistGroups.h"
 #include "Misc.h"
 #include "PlayerYtDlp.h"
 #include "PPageYoutube.h"
@@ -601,6 +602,7 @@ void CAppSettings::ResetSettings()
 	bHidePlaylistFullScreen = false;
 	bShowPlaylistTooltip = true;
 	bShowPlaylistSearchBar = false;
+	nPlaylistGroup = PLAYLIST_GROUP_NONE;
 	bPlaylistNextOnError = true;
 	bPlaylistSkipInvalid = true;
 	bPlaylistDetermineDuration = false;
@@ -1038,6 +1040,7 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	profile.ReadBool(IDS_RS_PLAYLIST, IDS_RS_PLAYLIST_HIDEINFULLSCREEN, bHidePlaylistFullScreen);
 	profile.ReadBool(IDS_RS_PLAYLIST, IDS_RS_PLAYLIST_SHOWPTOOLTIP, bShowPlaylistTooltip);
 	profile.ReadBool(IDS_RS_PLAYLIST, IDS_RS_PLAYLIST_SHOWSEARCHBAR, bShowPlaylistSearchBar);
+	profile.ReadInt(IDS_RS_PLAYLIST, IDS_RS_PLAYLISTGROUP, nPlaylistGroup, PLAYLIST_GROUP_NONE, PLAYLIST_GROUP_COUNT - 1);
 	profile.ReadBool(IDS_RS_PLAYLIST, IDS_RS_PLAYLIST_NEXTONERROR, bPlaylistNextOnError);
 	profile.ReadBool(IDS_RS_PLAYLIST, IDS_RS_PLAYLIST_SKIP_INVALID, bPlaylistSkipInvalid);
 	profile.ReadBool(IDS_RS_PLAYLIST, IDS_RS_PLAYLIST_DETERMINEDURATION, bPlaylistDetermineDuration);
@@ -1797,6 +1800,7 @@ void CAppSettings::SaveSettings()
 	profile.WriteBool(IDS_RS_PLAYLIST, IDS_RS_PLAYLIST_HIDEINFULLSCREEN, bHidePlaylistFullScreen);
 	profile.WriteBool(IDS_RS_PLAYLIST, IDS_RS_PLAYLIST_SHOWPTOOLTIP, bShowPlaylistTooltip);
 	profile.WriteBool(IDS_RS_PLAYLIST, IDS_RS_PLAYLIST_SHOWSEARCHBAR, bShowPlaylistSearchBar);
+	profile.WriteInt(IDS_RS_PLAYLIST, IDS_RS_PLAYLISTGROUP, nPlaylistGroup);
 	profile.WriteBool(IDS_RS_PLAYLIST, IDS_RS_PLAYLIST_NEXTONERROR, bPlaylistNextOnError);
 	profile.WriteBool(IDS_RS_PLAYLIST, IDS_RS_PLAYLIST_SKIP_INVALID, bPlaylistSkipInvalid);
 	profile.WriteBool(IDS_RS_PLAYLIST, IDS_RS_PLAYLIST_DETERMINEDURATION, bPlaylistDetermineDuration);

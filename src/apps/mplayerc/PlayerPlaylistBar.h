@@ -25,6 +25,7 @@
 #include "PlayerListCtrl.h"
 #include "controls/ColorEdit.h"
 #include "FileItem.h"
+#include <set>
 
 class CPlaylistItem
 {
@@ -53,6 +54,10 @@ public:
 	bool m_bInvalid   = false;
 	bool m_bDirectory = false;
 
+	static constexpr LONGLONG SIZE_NOT_READ = -2;
+	LONGLONG m_size = SIZE_NOT_READ; // -1 - unknown
+	int m_order     = 0;             // original position (1 ...), if the playlist is sorted into groups
+
 public:
 	CPlaylistItem();
 	~CPlaylistItem() = default;
@@ -76,6 +81,8 @@ public:
 
 class CPlaylist : public CList<CPlaylistItem>
 {
+	void Relink(const std::vector<POSITION>& order);
+
 protected:
 	POSITION m_pos = nullptr;
 
@@ -93,6 +100,10 @@ public:
 	void SortById();
 	void Randomize();
 	void ReverseSort();
+	// The groups keep the POSITION of the items, only the order is changed.
+	void SortIntoGroups(const int mode);
+	void RestoreOrder();
+	std::vector<POSITION> GetOriginalOrder() const;
 	POSITION GetPos() const;
 	void SetPos(POSITION pos);
 	CPlaylistItem& GetNextWrap(POSITION& pos);
@@ -149,7 +160,24 @@ private:
 	void UpdateList();
 	void EnsureVisible(POSITION pos, bool bMatchPos = true);
 	void ShowFollowing(POSITION pos);
+
+	// Groups by size. The headers are items of the list without a POSITION, the items of a collapsed group are not in the list.
+	struct group_t {
+		int      index = 0;
+		int      count = 0;
+		LONGLONG size  = 0;
+	};
+	std::vector<group_t> m_groups;
+	std::set<int> m_collapsedGroups;
+	bool IsGrouped();
+	int  GetGroupIndex(const CPlaylistItem& pli) const;
+	int  GetHeaderGroup(const int nItem); // -1 if the item is not a header
+	void SetGroupMode(const int mode, const bool bRestoreOrder);
+	void ToggleGroup(const int index);
+	void CollapseGroups(const bool bCollapse);
+	void DrawGroupHeader(CDC& dc, const CRect& rcItem, const int nItem);
 	int FindItem(POSITION pos);
+	POSITION FindByOrder(const int i);
 	POSITION FindPos(int i);
 
 	CImageList* m_pDragImage;
@@ -383,7 +411,7 @@ public:
 	void Refresh();
 	bool Empty();
 	void RemoveMissingFiles();
-	void Remove(const std::vector<int>& items, const bool bDelete);
+	void Remove(const std::vector<int>& selected, const bool bDelete);
 
 	// the item is looked up by CPlaylistItem::m_id in all playlists
 	std::list<CString> GetItemFiles(const UINT id);

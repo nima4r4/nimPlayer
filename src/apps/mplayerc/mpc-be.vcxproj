@@ -128,6 +128,7 @@
     <ClCompile Include="DropHint.cpp" />
     <ClCompile Include="DiagLog.cpp" />
     <ClCompile Include="FolderMenu.cpp" />
+    <ClCompile Include="PlaylistGroups.cpp" />
     <ClCompile Include="LayerWindow.cpp" />
     <ClCompile Include="OptionsCanvas.cpp" />
     <ClCompile Include="OptionsDraw.cpp" />
@@ -284,6 +285,7 @@
     <ClInclude Include="DropHint.h" />
     <ClInclude Include="DiagLog.h" />
     <ClInclude Include="FolderMenu.h" />
+    <ClInclude Include="PlaylistGroups.h" />
     <ClInclude Include="LayerWindow.h" />
     <ClInclude Include="OptionsCanvas.h" />
     <ClInclude Include="OptionsDraw.h" />

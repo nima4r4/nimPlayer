@@ -239,6 +239,7 @@
 #define IDS_RS_BARSTYLE						L"BarStyle"
 #define IDS_RS_BARSIZE						L"BarSize"
 #define IDS_RS_PLAYLISTROWSTYLE				L"PlaylistRowStyle"
+#define IDS_RS_PLAYLISTGROUP				L"PlaylistGroup"
 #define IDS_RS_DARKMENU						L"DarkMenu"
 #define IDS_RS_DARKTITLE					L"DarkTitle"
 #define IDS_RS_DARKDIALOGS					L"DarkDialogs"

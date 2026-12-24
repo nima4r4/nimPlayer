@@ -135,7 +135,7 @@ jobs:
       # Start the player with a test video, so that changes to the interface can be checked.
       - name: Take screenshots
         continue-on-error: true
-        timeout-minutes: 20
+        timeout-minutes: 28
         shell: pwsh
         run: |
           choco install ffmpeg -y --no-progress | Select-Object -Last 3
@@ -425,6 +425,43 @@ jobs:
           [System.Windows.Forms.SendKeys]::SendWait('y'); Start-Sleep 3
           Save-Screen 'liste-geloescht'; Write-Picture 'liste-geloescht'
           Write-Output "playlist: files left $((Get-ChildItem filme\Liste).Count) of 40"
+          # groups by size
+          New-Item -ItemType Directory -Force filme\Groessen | Out-Null
+          foreach ($f in @(@('Sturmflut', 12000), @('Leuchtturm', 6100), @('Nordsee', 2400), @('Inselhopping', 940), @('Wattwanderung', 860), @('Ebbe und Flut', 730), @('Hafenrundfahrt', 710), @('Seehund', 90))) {
+            $path = "$PWD\filme\Groessen\$($f[0]).avi"
+            [IO.File]::WriteAllBytes($path, [byte[]]::new(0))
+            fsutil sparse setflag $path | Out-Null
+            $stream = [IO.File]::OpenWrite($path); $stream.SetLength($f[1] * 1MB); $stream.Close()
+          }
+          Copy-Item filme\Liste\Nummer-1.avi 'filme\Groessen\Video 1.avi'
+          Copy-Item filme\Liste\Nummer-1.avi 'filme\Groessen\Video 2.avi'
+          function Find-List($parent) {
+            $child = [IntPtr]0
+            while (($child = [Native.Win]::FindWindowEx($parent, $child, [NullString]::Value, [NullString]::Value)) -ne [IntPtr]0) {
+              if ([Native.Win]::FindWindowEx($child, [IntPtr]0, 'SysListView32', [NullString]::Value) -ne [IntPtr]0) { return [Native.Win]::FindWindowEx($child, [IntPtr]0, 'SysListView32', [NullString]::Value) }
+              $found = Find-List $child
+              if ($found) { return $found }
+            }
+          }
+          foreach ($mode in 1, 2) {
+            $p.CloseMainWindow() | Out-Null; Start-Sleep 5
+            New-Item -Force 'HKCU:\Software\MPC-BE\Playlist' -ErrorAction SilentlyContinue | Out-Null
+            Set-ItemProperty 'HKCU:\Software\MPC-BE\Playlist' PlaylistGroup $mode -Type DWord
+            $p = Start-Process $exe.FullName -ArgumentList "`"$PWD\filme\Groessen\Video 2.avi`"", '/play' -PassThru
+            Start-Sleep 6; $p.Refresh()
+            Start-Process $exe.FullName -ArgumentList "`"$PWD\filme\Groessen`"", '/add'; Start-Sleep 5
+            Save-Screen "gruppen-$mode"; Write-Picture "gruppen-$mode"
+            $list = Find-List $p.MainWindowHandle
+            if ($list) {
+              $r = [int[]]::new(4); [Native.Win]::GetWindowRect($list, $r) | Out-Null
+              Write-Output "groups: list $list $r"
+              Click ($r[0] + 60) ($r[1] + 10)
+              Save-Screen "gruppen-$mode-zu"; Write-Picture "gruppen-$mode-zu"
+              Click ($r[0] + 60) ($r[1] + 10)
+              Save-Screen "gruppen-$mode-auf"; Write-Picture "gruppen-$mode-auf"
+            }
+            Show-State "groups $mode"
+          }
           # the large folder
           $time = Get-Date
           $q = Start-Process $exe.FullName -ArgumentList "`"$PWD\filme`"", '/play' -PassThru

@@ -857,6 +857,7 @@ public:
 	bool			bHidePlaylistFullScreen;
 	bool			bShowPlaylistTooltip;
 	bool			bShowPlaylistSearchBar;
+	int				nPlaylistGroup; // playlist_group_t
 	bool			bPlaylistNextOnError;
 	bool			bPlaylistSkipInvalid;
 	bool			bPlaylistDetermineDuration;
