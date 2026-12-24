@@ -94,6 +94,7 @@ public:
 	int  GetHotItem() const { return m_hot; }
 	void SetZoom(const bool bZoom) { m_bZoom = bZoom; } // the drawing grows with the control
 	void SetContentZoom(const double zoom);                // the size of the drawing does not depend on the control
+	double GetContentZoom() const { return (double)m_scale / m_baseScale; }
 	virtual CStringW GetHelp() const { return {}; } // for the part below the mouse
 
 protected:

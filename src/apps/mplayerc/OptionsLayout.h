@@ -55,6 +55,7 @@ class COptionsLayout
 	std::vector<cut_t>  m_cuts;
 	std::vector<LOGFONTW> m_logfonts;                // fonts of the template
 	std::vector<std::unique_ptr<CFont>> m_fonts;     // the same fonts with the current size
+	std::vector<std::unique_ptr<CFont>> m_smallFonts; // for texts without enough space
 	CSize  m_size;           // size of the page that was used
 	double m_zoom     = 0.0; // size of the controls
 	double m_fontZoom = 1.0;

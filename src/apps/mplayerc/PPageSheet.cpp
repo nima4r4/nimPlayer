@@ -42,7 +42,7 @@ IMPLEMENT_DYNAMIC(CPPageSheet, CTreePropSheet)
 CPPageSheet::CPPageSheet(LPCWSTR pszCaption, CWnd* pParentWnd, UINT idPage)
 	: CTreePropSheet(pszCaption, pParentWnd, 0)
 {
-	int nWidth = 200;
+	int nWidth = 215;
 
 	if (CDPI* pDpi = dynamic_cast<CDPI*>(AfxGetMainWnd())) {
 		nWidth = pDpi->ScaleX(nWidth);
@@ -1391,6 +1391,7 @@ BOOL CTreePropSheetTreeCtrl::PreCreateWindow(CREATESTRUCT& cs)
 {
 	cs.dwExStyle |= WS_EX_CLIENTEDGE;
 	//cs.style &= ~TVS_LINESATROOT;
+	cs.style |= TVS_NOHSCROLL; // long names end with "..."
 
 	return __super::PreCreateWindow(cs);
 }

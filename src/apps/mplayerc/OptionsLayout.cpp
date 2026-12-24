@@ -22,6 +22,7 @@
 #include "resource.h"
 #include "PPageBase.h"
 #include "OptionsLayout.h"
+#include "OptionsCanvas.h"
 #include "controls/DarkTheme.h"
 
 // COptionsLayout
@@ -42,6 +43,24 @@ static bool IsOwnerDrawnListBox(const HWND hWnd)
 {
 	// the class of MFC is a list box too
 	return IsClass(hWnd, WC_LISTBOXW) && (::GetWindowLongW(hWnd, GWL_STYLE) & LBS_OWNERDRAWFIXED);
+}
+
+static bool IsText(const HWND hWnd)
+{
+	const LONG type = ::GetWindowLongW(hWnd, GWL_STYLE) & SS_TYPEMASK;
+	return IsClass(hWnd, WC_STATICW) && ::GetWindowTextLengthW(hWnd) > 0
+		&& (type == SS_LEFT || type == SS_CENTER || type == SS_RIGHT || type == SS_LEFTNOWORDWRAP);
+}
+
+static int GetLineHeight(const HWND hWnd)
+{
+	CWnd* pWnd = CWnd::FromHandle(hWnd);
+	CClientDC dc(pWnd);
+	CFont* pOldFont = dc.SelectObject(pWnd->GetFont());
+	TEXTMETRICW tm = {};
+	dc.GetTextMetricsW(&tm);
+	dc.SelectObject(pOldFont);
+	return tm.tmHeight;
 }
 
 void COptionsLayout::UseTextFont(LOGFONTW& lf)
@@ -223,11 +242,10 @@ void COptionsLayout::FindCuts()
 // The canvas enlarges its drawing. The other controls belong to a position of the drawing.
 void COptionsLayout::ApplyCanvas(CPPageBase* pPage, const item_t& canvas, const CSize& size)
 {
-	const int w = std::max((int)canvas.rect.Width(), 1);
-	const int h = std::max((int)canvas.rect.Height(), 1);
-	const double zoom = std::max(std::min((double)size.cx / w, (double)size.cy / h), 0.1);
-
 	::SetWindowPos(canvas.hWnd, nullptr, 0, 0, size.cx, size.cy, SWP_NOZORDER | SWP_NOACTIVATE);
+
+	auto pCanvas = dynamic_cast<COptionsCanvas*>(CWnd::FromHandlePermanent(canvas.hWnd));
+	const double zoom = pCanvas ? pCanvas->GetContentZoom() : 1.0;
 
 	LOGFONTW lf;
 	CFont* pFont = pPage->GetFont();
@@ -288,8 +306,10 @@ void COptionsLayout::SetFonts(const double zoom)
 }
 
 // Gives a text the free space on its right side if it is longer than its control.
+// If that is not enough, the text gets a little smaller.
 void COptionsLayout::FitTexts()
 {
+	std::vector<std::unique_ptr<CFont>> smallFonts;
 	for (const auto& item : m_items) {
 		if (item.kind != KIND_WIDE || !IsClass(item.hWnd, WC_STATICW)) {
 			continue;
@@ -300,6 +320,9 @@ void COptionsLayout::FitTexts()
 		}
 		CStringW text;
 		CWnd* pWnd = CWnd::FromHandle(item.hWnd);
+		if (item.font >= 0 && item.font < (int)m_fonts.size() && m_fonts[item.font]->GetSafeHandle()) {
+			pWnd->SetFont(m_fonts[item.font].get(), FALSE); // was maybe smaller
+		}
 		pWnd->GetWindowTextW(text);
 		if (text.IsEmpty()) {
 			continue;
@@ -346,7 +369,19 @@ void COptionsLayout::FitTexts()
 		if (width > rc.Width()) {
 			::SetWindowPos(item.hWnd, nullptr, 0, 0, width, rc.Height(), SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 		}
+
+		const int available = std::max(width, (int)rc.Width());
+		LOGFONTW lf;
+		if (rcLine.Width() > available && available > 0 && rc.Height() < GetLineHeight(item.hWnd) * 3 / 2 && pWnd->GetFont()->GetLogFont(&lf)) {
+			lf.lfHeight = lf.lfHeight * std::max(available * 100 / (rcLine.Width() + 2), 75) / 100;
+			auto font = std::make_unique<CFont>();
+			if (font->CreateFontIndirectW(&lf)) {
+				pWnd->SetFont(font.get(), FALSE);
+				smallFonts.emplace_back(std::move(font));
+			}
+		}
 	}
+	m_smallFonts.swap(smallFonts);
 }
 
 void COptionsLayout::Apply(CPPageBase* pPage, const CSize& templateSize, const CSize& size, const double zoom)
@@ -385,6 +420,9 @@ void COptionsLayout::Apply(CPPageBase* pPage, const CSize& templateSize, const C
 			height = rcCombo.Height();
 		} else if (item.kind == KIND_FIXED || item.kind == KIND_WIDE || item.kind == KIND_SPIN) {
 			height = std::max(std::lround(item.rect.Height() * fontZoom), 1L);
+			if (IsText(item.hWnd)) {
+				height = std::max(height, GetLineHeight(item.hWnd)); // otherwise the letters are cut at the bottom
+			}
 		}
 		rc.top   += (rc.Height() - height) / 2;
 		rc.bottom = rc.top + height;

@@ -293,6 +293,7 @@ BOOL CPPageMouse::OnInitDialog()
 	CRect rcMode(5, 245, 135, 258);
 	MapDialogRect(&rcMode);
 	m_mode.Init({ ResStr(IDS_MOUSE_PICTURE), ResStr(IDS_MOUSE_TABLE) }, 0, [this](int selected) { SetMode(selected == 0); });
+	m_mode.SetZoom(true);
 	m_mode.Create(this, rcMode, 260, 26, IDC_OPTIONS_MOUSEMODE);
 	SetMode(true);
 
@@ -590,17 +591,26 @@ void CPPageMouse::CPicture::Build(CSvgDraw& svg)
 	// the wheel has several sets of functions, the picture shows one of them
 	const int y = height * leftCount;
 	AddText(CRect(60, y, 2600, y + height - 15), ResStr(IDS_MOUSE_WHEEL_SETS), 112, Text());
+	// a long name gets more space
+	CStringW names[CAppSettings::MOUSE_WHEEL_SETS];
+	int widths[CAppSettings::MOUSE_WHEEL_SETS] = {};
+	int rest = m_width - 2700;
 	for (int i = 0; i < CAppSettings::MOUSE_WHEEL_SETS; i++) {
-		const int width = (m_width - 2700) / CAppSettings::MOUSE_WHEEL_SETS;
-		const CRect rc(2700 + width * i, y + 10, 2700 + width * (i + 1) - 40, y + height - 15);
+		bool bChanged = false;
+		const int row = i ? ROW_WHL_U2 + (i - 1) * 2 : ROW_WHL_U;
+		names[i].Format(L"%d: %s", i + 1, m_pPage->GetFunctionName(row, bChanged).GetString());
+		widths[i] = GetTextWidth(names[i], 100, true);
+		rest -= widths[i];
+	}
+	int x = 2700;
+	for (int i = 0; i < CAppSettings::MOUSE_WHEEL_SETS; i++) {
+		const int width = std::max(widths[i] + rest / CAppSettings::MOUSE_WHEEL_SETS, 200);
+		const CRect rc(x, y + 10, x + width - 40, y + height - 15);
+		x += width;
 		const bool bSelected = i == m_wheelSet;
 		const bool bSetHot   = GetHotItem() == ITEM_WHEEL_SET + i;
 		svg.Rect(rc.left, rc.top, rc.right, rc.bottom, 40, bSelected ? Accent() : bSetHot ? CardHot() : Card());
-		bool bChanged = false;
-		const int row = i ? ROW_WHL_U2 + (i - 1) * 2 : ROW_WHL_U;
-		CStringW text;
-		text.Format(L"%d: %s", i + 1, m_pPage->GetFunctionName(row, bChanged).GetString());
-		AddText(CRect(rc.left + 20, rc.top, rc.right - 20, rc.bottom), text, 100, bSelected ? AccentText() : Text(), DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS, bSelected);
+		AddText(CRect(rc.left + 20, rc.top, rc.right - 20, rc.bottom), names[i], 100, bSelected ? AccentText() : Text(), DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS, bSelected);
 		AddItem(ITEM_WHEEL_SET + i, rc);
 	}
 }
