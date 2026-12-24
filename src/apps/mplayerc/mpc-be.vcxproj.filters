@@ -210,6 +210,9 @@
     <ClCompile Include="CaptionMenu.cpp">
       <Filter>Toolbars</Filter>
     </ClCompile>
+    <ClCompile Include="DiagLog.cpp">
+      <Filter>Player Config</Filter>
+    </ClCompile>
     <ClCompile Include="DropHint.cpp">
       <Filter>Toolbars</Filter>
     </ClCompile>
@@ -736,6 +739,9 @@
     </ClInclude>
     <ClInclude Include="CaptionMenu.h">
       <Filter>Toolbars</Filter>
+    </ClInclude>
+    <ClInclude Include="DiagLog.h">
+      <Filter>Player Config</Filter>
     </ClInclude>
     <ClInclude Include="DropHint.h">
       <Filter>Toolbars</Filter>

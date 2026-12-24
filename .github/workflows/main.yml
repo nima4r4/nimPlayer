@@ -121,10 +121,21 @@ jobs:
           path: _bin/Upload
           if-no-files-found: error
 
+      # needed to read the reports about a player that does not respond
+      - name: Upload symbols
+        uses: actions/upload-artifact@v7
+        with:
+          name: "Symbole-Bau-${{ github.run_number }}"
+          path: |
+            _bin/**/mpc-be64.exe
+            _bin/**/mpc-be64.pdb
+            !_bin/Upload/**
+          if-no-files-found: warn
+
       # Start the player with a test video, so that changes to the interface can be checked.
       - name: Take screenshots
         continue-on-error: true
-        timeout-minutes: 14
+        timeout-minutes: 20
         shell: pwsh
         run: |
           choco install ffmpeg -y --no-progress | Select-Object -Last 3
@@ -363,6 +374,61 @@ jobs:
           Start-Sleep 3; Save-Screen 'geleert'; Write-Picture 'geleert'
           [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]830, [IntPtr]0) | Out-Null
           Start-Sleep 3; Save-Screen 'startbild'; Write-Picture 'startbild'
+
+          # endurance: seek, change the file, fullscreen, size of the window
+          Copy-Item shots\test.avi filme\Test.avi
+          foreach ($i in 1..200) {
+            New-Item -ItemType Directory -Force "filme\Serie\Staffel $i\leer" | Out-Null
+            foreach ($k in 1..15) { [IO.File]::WriteAllBytes("$PWD\filme\Serie\Staffel $i\Folge $k.avi", [byte[]]::new(0)) }
+          }
+          # a link back to the first folder must not be followed again and again
+          New-Item -ItemType Junction -Path filme\Serie\Kreis -Target "$PWD\filme" | Out-Null
+          Add-Type -Namespace Native -Name Proc -MemberDefinition @"
+            [DllImport("user32.dll")] public static extern uint GetGuiResources(IntPtr p, uint f);
+            [DllImport("kernel32.dll")] public static extern IntPtr OpenThread(uint a, bool i, uint t);
+            [DllImport("kernel32.dll")] public static extern uint SuspendThread(IntPtr t);
+            [DllImport("kernel32.dll")] public static extern uint ResumeThread(IntPtr t);
+            [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+          "@
+          Stop-Process -Name mpc-be64 -Force -ErrorAction SilentlyContinue; Start-Sleep 1
+          $p = Start-Process $exe.FullName -ArgumentList "`"$PWD\filme\Film 13`"", '/play' -PassThru
+          Start-Sleep 8; $p.Refresh()
+          function Show-State($name) {
+            $p.Refresh()
+            Write-Output "endurance ${name}: responding $($p.Responding), GDI $([Native.Proc]::GetGuiResources($p.Handle, 0)), USER $([Native.Proc]::GetGuiResources($p.Handle, 1)), handles $($p.HandleCount), threads $($p.Threads.Count), MB $([int]($p.PrivateMemorySize64 / 1MB))"
+          }
+          Show-State 'start'
+          foreach ($round in 1..5) {
+            foreach ($i in 1..40) {
+              [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr](899 + (Get-Random -Maximum 6)), [IntPtr]0) | Out-Null
+              Start-Sleep -Milliseconds 60
+            }
+            foreach ($i in 1..4) { [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr](920 - $i % 2), [IntPtr]0) | Out-Null; Start-Sleep -Milliseconds 900 }
+            foreach ($i in 1..2) { [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]830, [IntPtr]0) | Out-Null; Start-Sleep 2 }
+            Show-State "round $round"
+          }
+          Save-Screen 'dauertest'; Write-Picture 'dauertest'
+          # the large folder
+          $time = Get-Date
+          $q = Start-Process $exe.FullName -ArgumentList "`"$PWD\filme`"", '/play' -PassThru
+          $q.WaitForExit(60000) | Out-Null
+          Start-Sleep 6; Show-State "large folder, sent after $([int]((Get-Date) - $time).TotalSeconds) s"
+          Save-Screen 'grosser-ordner'; Write-Picture 'grosser-ordner'
+          # stop the main thread: the report must be written, a new start must offer to close the player
+          $id = [uint32]0
+          $main = [Native.Proc]::GetWindowThreadProcessId($p.MainWindowHandle, [ref]$id)
+          $thread = [Native.Proc]::OpenThread(2, $false, $main)
+          [Native.Proc]::SuspendThread($thread) | Out-Null
+          Start-Sleep 12
+          $q = Start-Process $exe.FullName -ArgumentList "`"$PWD\filme\Test.avi`"", '/play' -PassThru
+          Start-Sleep 9; Save-Screen 'haengt-frage'; Write-Picture 'haengt-frage'
+          [System.Windows.Forms.SendKeys]::SendWait('y')
+          Start-Sleep 10; Save-Screen 'haengt-neu'; Write-Picture 'haengt-neu'
+          Write-Output "hang: old player closed $($p.HasExited), new player running $(-not $q.HasExited)"
+          $q.CloseMainWindow() | Out-Null; Start-Sleep 5
+          Write-Output 'LOG-BEGIN'
+          Get-Content "$env:APPDATA\MPC-BE\mpcPlayerNim.log" | Where-Object { $_ -notmatch ' command (899|90[0-4])$' }
+          Write-Output 'LOG-END'
 
           # options, with the default theme again
           Remove-Item 'HKCU:\Software\MPC-BE\Theme' -Recurse -ErrorAction SilentlyContinue

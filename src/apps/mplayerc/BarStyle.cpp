@@ -459,8 +459,8 @@ bool CHeartbeatBar::Draw(CDC& dc, const CSize& size, const int scale, heartbeat_
 		(int)size.cx, (int)size.cy, (int)bar.rect.left, (int)bar.rect.top, (int)bar.rect.right, (int)bar.rect.bottom, scale, bar.position, bar.buffered,
 		(int)bar.background, (int)bar.channel, (int)bar.accent
 	};
-	const bool bChanged = state != m_state || !m_bitmap.GetSafeHandle();
-	if (bChanged) {
+	const bool bChanged = state != m_state;
+	if (bChanged || !m_bitmap.GetSafeHandle()) {
 		m_state = state;
 		m_bitmap.DeleteObject();
 		CStringA svg = MakeHeartbeatSvg(size, scale, bar);

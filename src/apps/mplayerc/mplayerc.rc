@@ -3107,6 +3107,8 @@ BEGIN
     IDS_OPTIONS_SIDE_HINT "Point at an option to read its explanation here."
     IDS_MENU_FOLDERS "Change folder"
     IDS_FOLDERS_NO_MEDIA "There are no media files in this folder."
+    IDS_FOLDERS_SEARCH "Searching for media files..."
+    IDS_NOT_RESPONDING "The running player does not respond. Close it and start again?"
     IDS_PROFILE_TITLE "Profiles"
     IDS_PROFILE_TEMPLATES "Quick selection"
     IDS_PROFILE_CINEMA "Cinema"

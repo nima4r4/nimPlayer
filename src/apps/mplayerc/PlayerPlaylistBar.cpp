@@ -3630,7 +3630,9 @@ void CPlayerPlaylistBar::DropFiles(std::list<CString>& slFiles)
 	SetForegroundWindow();
 	m_list.SetFocus();
 
-	m_pMainFrame->ParseDirs(slFiles);
+	if (!m_pMainFrame->ParseDirs(slFiles)) {
+		return;
+	}
 
 	Append(slFiles, true);
 }

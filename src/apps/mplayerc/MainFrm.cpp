@@ -101,6 +101,7 @@ namespace LAVVideo
 #include "Version.h"
 #include "Win10Api.h"
 #include "PlayerYouTube.h"
+#include "DiagLog.h"
 
 #define DEFCLIENTW		292
 #define DEFCLIENTH		200
@@ -1699,6 +1700,13 @@ void CMainFrame::OnSetFocus(CWnd* pOldWnd)
 
 BOOL CMainFrame::OnCmdMsg(UINT nID, int nCode, void* pExtra, AFX_CMDHANDLERINFO* pHandlerInfo)
 {
+	if (nCode == CN_COMMAND && !pHandlerInfo) {
+		if (m_bSearchingFolders) {
+			return TRUE;
+		}
+		DiagLog::Write(L"command %u", nID);
+	}
+
 	// let the view have first crack at the command
 	if (m_wndView.OnCmdMsg(nID, nCode, pExtra, pHandlerInfo)) {
 		return TRUE;
@@ -6260,7 +6268,9 @@ void CMainFrame::DropFiles(std::list<CString>& slFiles, const CDropHint::zone_t 
 		return;
 	}
 
-	ParseDirs(slFiles);
+	if (!ParseDirs(slFiles)) {
+		return;
+	}
 	AddSimilarFiles(slFiles);
 
 	m_wndPlaylistBar.Open(slFiles, true);
@@ -15191,45 +15201,149 @@ inline bool Check_DVD_BD_Folder(const CString& path)
 }
 
 
-static void RecurseAddDir(const CString& path, std::list<CString>& sl)
-{
-	WIN32_FIND_DATAW fd = {0};
+struct folderSearch_t {
+	std::atomic_bool bCancel = false;
+	bool bHasMedia = false;
+};
 
-	HANDLE hFind = FindFirstFileW(path + L"*.*", &fd);
+// Adds the subdirectories with media files.
+static void RecurseAddDir(const CString& path, std::list<CString>& sl, folderSearch_t& search, const bool bRoot, const bool bInLink)
+{
+	if (!bRoot) {
+		sl.emplace_back(path);
+	}
+	const auto itFolder = bRoot ? sl.end() : std::prev(sl.end());
+
+	struct subfolder_t {
+		CString path;
+		bool bLink;
+	};
+	std::vector<subfolder_t> subfolders;
+	bool bMedia = false;
+	bool bDisc  = false;
+
+	auto& formats = AfxGetAppSettings().m_Formats;
+	WIN32_FIND_DATAW fd = {0};
+	const HANDLE hFind = FindFirstFileW(path + L"*.*", &fd);
 	if (hFind != INVALID_HANDLE_VALUE) {
 		do {
-			CString f_name = fd.cFileName;
+			const CString f_name = fd.cFileName;
 
-			if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && (f_name != L".") && (f_name != L"..")) {
-				const CString fullpath = GetAddSlash(path + f_name);
-
-				sl.emplace_back(fullpath);
-				if (Check_DVD_BD_Folder(fullpath)) {
-					break;
+			if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+				if (f_name == L"." || f_name == L"..") {
+					continue;
 				}
-				RecurseAddDir(fullpath, sl);
-			} else {
-				continue;
+				const bool bLink = (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)
+					&& (fd.dwReserved0 == IO_REPARSE_TAG_SYMLINK || fd.dwReserved0 == IO_REPARSE_TAG_MOUNT_POINT);
+				if (bLink && bInLink) {
+					continue; // the links can lead back to this directory
+				}
+				bDisc = bDisc || f_name.CompareNoCase(L"VIDEO_TS") == 0 || f_name.CompareNoCase(L"BDMV") == 0;
+				subfolders.push_back({ GetAddSlash(path + f_name), bLink });
+			} else if (!bMedia) {
+				const auto mfc = formats.FindMediaByExt(GetFileExt(f_name).MakeLower());
+				bMedia = mfc && mfc->GetFileType() != TPlaylist;
 			}
-		} while (FindNextFileW(hFind, &fd));
+		} while (!search.bCancel && FindNextFileW(hFind, &fd));
 
 		FindClose(hFind);
 	}
+
+	search.bHasMedia = search.bHasMedia || bMedia;
+	if (!bRoot && !bMedia && !bDisc && !Check_DVD_BD_Folder(path)) {
+		sl.erase(itFolder);
+	}
+
+	for (const auto& subfolder : subfolders) {
+		if (search.bCancel) {
+			return;
+		}
+		if (Check_DVD_BD_Folder(subfolder.path)) {
+			sl.emplace_back(subfolder.path);
+			search.bHasMedia = true;
+			break;
+		}
+		RecurseAddDir(subfolder.path, sl, search, false, bInLink || subfolder.bLink);
+	}
 }
 
-void CMainFrame::ParseDirs(std::list<CString>& sl)
+bool CMainFrame::ParseDirs(std::list<CString>& sl, bool* pHasMedia/* = nullptr*/)
 {
-	std::vector<CString> tmp{ sl.cbegin(), sl.cend() };
-	for (auto fn : tmp) {
-		if (::PathIsDirectoryW(fn) && ::PathFileExistsW(fn)) {
-			AddSlash(fn);
-			if (Check_DVD_BD_Folder(fn)) {
-				continue;
-			}
+	if (pHasMedia) {
+		*pHasMedia = false;
+	}
+	if (m_bSearchingFolders) {
+		return false;
+	}
 
-			RecurseAddDir(GetAddSlash(fn), sl);
+	// The search can take long, for example on a network drive. So it has its own thread and the window is still painted.
+	folderSearch_t search;
+	std::list<CString> folders;
+	std::thread thread([&, paths = std::vector<CString>(sl.cbegin(), sl.cend())] {
+		for (auto fn : paths) {
+			if (!search.bCancel && ::PathIsDirectoryW(fn) && ::PathFileExistsW(fn)) {
+				AddSlash(fn);
+				if (Check_DVD_BD_Folder(fn)) {
+					search.bHasMedia = true;
+					continue;
+				}
+				RecurseAddDir(fn, folders, search, true, false);
+			}
+		}
+	});
+	HANDLE hThread = thread.native_handle();
+
+	if (::WaitForSingleObject(hThread, 300) == WAIT_TIMEOUT) {
+		CWaitCursor wait;
+		m_bSearchingFolders = true;
+		BeginModalState();
+
+		CComPtr<IProgressDialog> pDialog;
+		if (SUCCEEDED(pDialog.CoCreateInstance(CLSID_ProgressDialog))) {
+			pDialog->SetTitle(L"MPC-BE");
+			pDialog->SetLine(1, ResStr(IDS_FOLDERS_SEARCH), FALSE, nullptr);
+			pDialog->StartProgressDialog(m_hWnd, nullptr, PROGDLG_MARQUEEPROGRESS | PROGDLG_NOMINIMIZE, nullptr);
+		}
+
+		bool bQuit = false;
+		WPARAM exitCode = 0;
+		for (;;) {
+			if (::MsgWaitForMultipleObjects(1, &hThread, FALSE, 100, QS_ALLINPUT) == WAIT_OBJECT_0) {
+				break;
+			}
+			if (bQuit || (pDialog && pDialog->HasUserCancelled())) {
+				search.bCancel = true;
+			}
+			MSG msg;
+			while (::PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+				if (msg.message == WM_QUIT) {
+					bQuit = true;
+					exitCode = msg.wParam;
+				} else if (msg.message != WM_CLOSE && msg.message != WM_SYSCOMMAND) {
+					::TranslateMessage(&msg);
+					::DispatchMessageW(&msg);
+				}
+			}
+		}
+
+		EndModalState();
+		if (pDialog) {
+			pDialog->StopProgressDialog();
+			SetForegroundWindow();
+		}
+		m_bSearchingFolders = false;
+		if (bQuit) {
+			::PostQuitMessage((int)exitCode);
 		}
 	}
+	thread.join();
+
+	DiagLog::Write(L"folder search: %u folders with media files%s", (UINT)folders.size(), search.bCancel ? L", cancelled" : L"");
+	if (pHasMedia) {
+		*pHasMedia = search.bHasMedia;
+	}
+	sl.splice(sl.end(), folders);
+	return !search.bCancel;
 }
 
 int CMainFrame::SearchInDir(const bool bForward)
@@ -18429,6 +18543,8 @@ void CMainFrame::DisplayCurrentChannelInfo()
 void CMainFrame::SetLoadState(MPC_LOADSTATE iState)
 {
 	m_eMediaLoadState = iState;
+	static constexpr LPCWSTR names[] = { L"closed", L"loading", L"loaded", L"closing" };
+	DiagLog::Write(L"media: %s", (size_t)iState < std::size(names) ? names[iState] : L"?");
 	SendAPICommand(CMD_STATE, L"%d", m_eMediaLoadState);
 
 	m_bOpening = true;
@@ -19539,11 +19655,7 @@ bool CMainFrame::SelectDirectory(std::list<CString>& paths)
 
 		paths.clear();
 		paths.emplace_back(path);
-		if (recur) {
-			RecurseAddDir(path, paths);
-		}
-
-		return true;
+		return !recur || ParseDirs(paths);
 	}
 
 	return false;
@@ -19556,36 +19668,15 @@ void CMainFrame::SetLastOpenDir(const CString& path)
 	AfxGetProfile().WriteString(IDS_R_SETTINGS, IDS_RS_LAST_OPEN_DIR, s.strLastOpenDir);
 }
 
-static bool HasMediaFiles(const CString& folder)
-{
-	auto& formats = AfxGetAppSettings().m_Formats;
-	bool bFound = false;
-	WIN32_FIND_DATAW fd;
-	const HANDLE hFind = ::FindFirstFileW(folder + L"*", &fd);
-	if (hFind != INVALID_HANDLE_VALUE) {
-		do {
-			if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
-				const auto mfc = formats.FindMediaByExt(GetFileExt(fd.cFileName).MakeLower());
-				bFound = mfc && mfc->GetFileType() != TPlaylist;
-			}
-		} while (!bFound && ::FindNextFileW(hFind, &fd));
-		::FindClose(hFind);
-	}
-	return bFound;
-}
-
 void CMainFrame::OpenFolder(const CString& path)
 {
 	std::list<CString> sl;
 	sl.emplace_back(GetAddSlash(path));
-	{
-		CWaitCursor wait;
-		ParseDirs(sl);
-		if (std::none_of(sl.cbegin(), sl.cend(), HasMediaFiles)) {
-			sl.clear();
-		}
+	bool bHasMedia;
+	if (!ParseDirs(sl, &bHasMedia)) {
+		return;
 	}
-	if (sl.empty()) {
+	if (!bHasMedia) {
 		// the playlist stays as it is
 		AfxMessageBox(ResStr(IDS_FOLDERS_NO_MEDIA), MB_ICONINFORMATION | MB_OK);
 		return;

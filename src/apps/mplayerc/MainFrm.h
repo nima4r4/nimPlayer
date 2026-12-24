@@ -774,7 +774,8 @@ public:
 	bool StopCapture();
 
 	bool DoAfterPlaybackEvent();
-	void ParseDirs(std::list<CString>& sl);
+	// adds the subdirectories, returns false if the user cancelled the search
+	bool ParseDirs(std::list<CString>& sl, bool* pHasMedia = nullptr);
 	int SearchInDir(const bool bForward);
 
 	virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
@@ -1210,6 +1211,7 @@ public:
 	CFlyBar				m_wndFlyBar;
 	CBeatLine			m_beatLine;
 	ULONGLONG			m_beatTick = 0; // time of the last movement
+	bool m_bSearchingFolders = false;
 	void UpdateBeatLine();
 	CFullscreenBar		m_wndFullscreenBar;
 	CCaptionMenu		m_wndCaptionMenu;

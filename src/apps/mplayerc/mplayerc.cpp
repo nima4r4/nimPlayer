@@ -25,6 +25,7 @@
 #include "CmdLineHelpDlg.h"
 #include <Tlhelp32.h>
 #include "MainFrm.h"
+#include "DiagLog.h"
 #include "Misc.h"
 #include "controls/DarkTheme.h"
 #include <winternl.h>
@@ -1033,7 +1034,25 @@ BOOL CMPlayerCApp::InitInstance()
 		if (result == WAIT_OBJECT_0 || result == WAIT_ABANDONED) {
 			const HWND hWnd = ::FindWindowW(MPC_WND_CLASS_NAMEW, nullptr);
 			if (hWnd) {
-				SendMessageW(hWnd, WM_RESTORE, 0, 0);
+				DWORD_PTR dwResult;
+				if (!::SendMessageTimeoutW(hWnd, WM_NULL, 0, 0, SMTO_NORMAL, 5000, &dwResult) && ::IsWindow(hWnd)) {
+					// the running player hangs, it would swallow each new start
+					if (MessageBoxW(nullptr, ResStr(IDS_NOT_RESPONDING), L"MPC-BE", MB_ICONQUESTION | MB_YESNO | MB_SETFOREGROUND) != IDYES) {
+						m_mutexOneInstance.Close();
+						return FALSE;
+					}
+					DWORD dwHungId = 0;
+					GetWindowThreadProcessId(hWnd, &dwHungId);
+					if (const HANDLE hProcess = dwHungId ? ::OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, dwHungId) : nullptr) {
+						::TerminateProcess(hProcess, 1);
+						::WaitForSingleObject(hProcess, 5000);
+						::CloseHandle(hProcess);
+					}
+				}
+			}
+			if (hWnd && ::IsWindow(hWnd)) {
+				DWORD_PTR dwResult;
+				::SendMessageTimeoutW(hWnd, WM_RESTORE, 0, 0, SMTO_NORMAL, 5000, &dwResult);
 				DWORD dwProcessId = 0;
 				if (GetWindowThreadProcessId(hWnd, &dwProcessId) && dwProcessId) {
 					VERIFY(AllowSetForegroundWindow(dwProcessId));
@@ -1117,6 +1136,8 @@ BOOL CMPlayerCApp::InitInstance()
 			}
 		}
 	}
+
+	DiagLog::Start(appSavePath);
 
 	m_HistoryFile.SetFilename(appSavePath + MPC_HISTORY_FILENAME);
 	{
@@ -1366,6 +1387,8 @@ UINT CMPlayerCApp::GetVKFromAppCommand(UINT nAppCommand)
 
 int CMPlayerCApp::ExitInstance()
 {
+	DiagLog::Write(L"exit");
+
 	if (m_s.bResetSettings) {
 		if (m_strSettingsToLoad.GetLength()) {
 			// keep a copy, it is used if the file cannot be read

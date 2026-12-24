@@ -2173,12 +2173,14 @@
 #define IDS_OPTIONS_SIDE_HINT           44406
 #define IDS_MENU_FOLDERS                44407
 #define IDS_FOLDERS_NO_MEDIA            44408
+#define IDS_FOLDERS_SEARCH              44409
+#define IDS_NOT_RESPONDING              44410
 
 // Next default values for new objects
 //
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        44409
+#define _APS_NEXT_RESOURCE_VALUE        44411
 #define _APS_NEXT_COMMAND_VALUE         1204
 #define _APS_NEXT_CONTROL_VALUE         22054
 #define _APS_NEXT_SYMED_VALUE           24044
