@@ -20,6 +20,7 @@
 
 #include "stdafx.h"
 #include "BarStyle.h"
+#include "SvgHelper.h"
 #include "OptionsDraw.h"
 
 namespace
@@ -38,13 +39,6 @@ namespace
 		"M3 11l9-8l9 8M6 9v11h12V9",
 		"M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4M14 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M12 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
 	};
-
-	CStringA SvgColor(const COLORREF color)
-	{
-		CStringA str;
-		str.Format("#%02x%02x%02x", GetRValue(color), GetGValue(color), GetBValue(color));
-		return str;
-	}
 
 	CStringA SvgOpacity(const int opacity)
 	{
@@ -108,9 +102,7 @@ void CSvgDraw::Line(const CStringA& path, const COLORREF color, const int width)
 
 void CSvgDraw::Icon(const int left, const int top, const int size, const option_icon_t icon, const COLORREF color)
 {
-	const int scale = size * 1000 / 24;
-	m_svg.AppendFormat("<g transform=\"translate(%d %d) scale(%d.%03d)\"><path d=\"%s\" fill=\"none\" stroke=\"%s\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g>",
-		left, top, scale / 1000, scale % 1000, OptionIcons[icon], SvgColor(color).GetString());
+	m_svg.Append(SvgIcon(left, top, size, OptionIcons[icon], color));
 }
 
 //

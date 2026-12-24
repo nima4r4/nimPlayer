@@ -309,98 +309,26 @@ void CPlayerSeekBar::PaintHeartbeat(CDC& paintDC)
 		m_rLock.left = buffered;
 	}
 
-	const int scale = m_pMainFrame->ScaleY(100);
-	if (m_heartbeatFontScale != scale) {
-		m_heartbeatFontScale = scale;
-		LOGFONTW lf = {};
-		lf.lfHeight  = -m_pMainFrame->ScaleY(14);
-		lf.lfWeight  = FW_SEMIBOLD;
-		lf.lfItalic  = TRUE;
-		lf.lfCharSet = DEFAULT_CHARSET;
-		lf.lfQuality = ANTIALIASED_QUALITY;
-		wcscpy_s(lf.lfFaceName, L"Segoe UI");
-		m_heartbeatFont.DeleteObject();
-		m_heartbeatFont.CreateFontIndirectW(&lf);
-	}
-
 	CDC dc;
 	dc.CreateCompatibleDC(&paintDC);
 	CBitmap bitmap;
 	bitmap.CreateCompatibleBitmap(&paintDC, r.Width(), r.Height());
 	CBitmap* pOldBitmap = dc.SelectObject(&bitmap);
-	CFont* pOldFont = dc.SelectObject(&m_heartbeatFont);
 
 	heartbeat_t bar;
 	bar.rect.SetRect(channelRect.left, m_pMainFrame->ScaleY(5), channelRect.right, m_pMainFrame->ScaleY(33));
 	bar.position   = bEnabled ? PosToX(m_pos) : -1;
 	bar.buffered   = buffered;
-	bar.background = ThemeRGB(10, 10, 14);
-	bar.channel    = ThemeRGB(36, 28, 42);
-	bar.accent     = s.clrAccent;
-	int lineStart = bar.rect.left + m_pMainFrame->ScaleY(4);
 
-	// The text is in the played part as soon as it fits there next to the heartbeat, before that it is in the remaining part.
 	CString text = m_pMainFrame->GetTextForBar(s.iSeekBarTextStyle);
 	if (bEnabled && !m_strChap.IsEmpty()) {
 		text = m_strChap;
 	}
-	const int margin = m_pMainFrame->ScaleY(14);
-	CRect rcText(bar.rect);
-	rcText.DeflateRect(margin, 0);
-	bool bTextPlayed = false;
-	if (bEnabled) {
-		if (!text.IsEmpty()) {
-			const int textWidth = dc.GetTextExtent(text).cx + m_pMainFrame->ScaleY(4);
-			const int playedRight    = bar.position - GetHeartbeatWidth(scale) - margin / 2;
-			const int remainingLeft  = bar.position + margin;
-			const int playedWidth    = playedRight - rcText.left;
-			const int remainingWidth = rcText.right - remainingLeft;
-			bTextPlayed = playedWidth >= textWidth || playedWidth >= remainingWidth;
-			if (bTextPlayed) {
-				rcText.right  = std::min(playedRight, (int)rcText.left + textWidth);
-				lineStart = rcText.right + margin / 2;
-			} else {
-				rcText.left = remainingLeft;
-			}
-		}
-	}
-
-	const std::array<int, 12> state = {
-		r.Width(), r.Height(), (int)channelRect.left, (int)channelRect.right, scale, bar.position, bar.buffered, 0,
-		(int)bar.background, (int)bar.channel, (int)bar.accent, 1
-	};
-	if (state != m_heartbeatState) {
-		m_heartbeatState = state;
+	if (m_heartbeatBar.Draw(dc, r.Size(), m_pMainFrame->ScaleY(100), bar, text, m_pMainFrame->m_beatLine)) {
 		Invalidate(FALSE); // maybe only a part of the bar is painted now
-		m_heartbeatBitmap.DeleteObject();
-
-		CStringA svg = MakeHeartbeatSvg(r.Size(), scale, bar);
-		CSvgImage svgImage;
-		if (svgImage.Load(svg.GetBuffer())) {
-			int w = r.Width();
-			int h = r.Height();
-			if (HBITMAP hBitmap = svgImage.Rasterize(w, h)) {
-				m_heartbeatBitmap.Attach(hBitmap);
-			}
-		}
-	}
-
-	if (m_heartbeatBitmap.GetSafeHandle()) {
-		CDC memdc;
-		memdc.CreateCompatibleDC(&paintDC);
-		CBitmap* pOld = memdc.SelectObject(&m_heartbeatBitmap);
-		dc.BitBlt(0, 0, r.Width(), r.Height(), &memdc, 0, 0, SRCCOPY);
-		memdc.SelectObject(pOld);
-	} else {
-		dc.FillSolidRect(r, bar.background);
 	}
 
 	if (bEnabled) {
-		CBeatLine::line_t line;
-		line.rect.SetRect(lineStart, bar.rect.top, bar.position - m_pMainFrame->ScaleY(2), bar.rect.bottom);
-		line.color = ContrastTextColor(s.clrAccent);
-		m_pMainFrame->m_beatLine.Draw(dc, scale, line);
-
 		// at the bottom of the bar
 		auto DrawMark = [&](const REFERENCE_TIME pos, const int height, const int width, const COLORREF color) {
 			if (pos > 0 && pos < m_stop) {
@@ -437,14 +365,9 @@ void CPlayerSeekBar::PaintHeartbeat(CDC& paintDC)
 		}
 	}
 
-	if (!text.IsEmpty() && rcText.Width() > m_pMainFrame->ScaleY(20)) {
-		dc.SetBkMode(TRANSPARENT);
-		dc.SetTextColor(bTextPlayed ? ContrastTextColor(s.clrAccent) : RGB(240, 235, 255));
-		dc.DrawText(text, rcText, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
-	}
+	m_heartbeatBar.DrawText(dc);
 
 	paintDC.BitBlt(0, 0, r.Width(), r.Height(), &dc, 0, 0, SRCCOPY);
-	dc.SelectObject(pOldFont);
 	dc.SelectObject(pOldBitmap);
 }
 

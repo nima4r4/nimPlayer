@@ -400,7 +400,7 @@ void CPPageSheet::LoadPageTexts()
 		}
 
 		if (pageID == IDD_PPAGEDESIGN) {
-			for (const UINT id : { IDS_DESIGN_THEMES, IDS_DESIGN_ACCENT, IDS_DESIGN_BRIGHTNESS, IDS_DESIGN_SIZE, IDS_DESIGN_MESSAGES, IDS_DESIGN_TRANSPARENCY, IDS_DESIGN_PLAYLIST_ROW, IDS_MENU_IN_CAPTION }) {
+			for (const UINT id : { IDS_DESIGN_THEMES, IDS_DESIGN_ACCENT, IDS_DESIGN_BRIGHTNESS, IDS_DESIGN_SIZE, IDS_OSD_THEMESTYLE, IDS_DESIGN_TRANSPARENCY, IDS_DESIGN_PLAYLIST_ROW, IDS_MENU_IN_CAPTION }) {
 				Add(ResStr(id), i, 0);
 			}
 			for (const auto& preset : g_ThemePresets) {
@@ -1441,12 +1441,12 @@ void COptionsSide::Build(CSvgDraw& svg)
 	const int left  = 130;
 	const int right = m_width - 130;
 	svg.Rect(0, 0, m_width, m_height, 60, Card());
-	AddText(CRect(left, 60, right, 300), ResStr(IDS_OPTIONS_PREVIEW), 140, Text(), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS, true);
+	AddText(CRect(left, 60, right, 300), ResStr(IDS_DESIGN_PREVIEW), 140, Text(), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS, true);
 
 	const auto& s = AfxGetAppSettings();
 	const bool bTiles = s.nBarStyle != BAR_STYLE_CONSOLE;
 	mini_player_t player;
-	player.back           = ThemeRGB(10, 10, 14);
+	player.back           = TileBarColor();
 	player.tile           = bTiles ? ThemeRGB(55, 40, 74) : ThemeRGB(45, 50, 55);
 	player.accent         = s.clrAccent;
 	player.barStyle       = s.nBarStyle;

@@ -71,6 +71,7 @@
 #include "OSD.h"
 #include "CaptionMenu.h"
 #include "DropHint.h"
+#include "FolderMenu.h"
 #include "LcdSupport.h"
 #include "MpcApi.h"
 #include "filters/renderer/SyncClock/SyncClock.h"
@@ -922,6 +923,7 @@ public:
 	afx_msg void OnMenuNavSubtitleOptions();
 	afx_msg void OnMenuNavJumpTo();
 	afx_msg void OnMenuRecentFiles();
+	afx_msg void OnMenuFolders();
 	afx_msg void OnMenuFavorites();
 	afx_msg void OnUpdateMenuNavSubtitle(CCmdUI* pCmdUI);
 	afx_msg void OnUpdateMenuNavAudio(CCmdUI* pCmdUI);
@@ -1210,6 +1212,7 @@ public:
 	CFullscreenBar		m_wndFullscreenBar;
 	CCaptionMenu		m_wndCaptionMenu;
 	CDropHint			m_wndDropHint;
+	CFolderMenu			m_wndFolderMenu;
 	CPreView			m_wndPreView; // SmartSeek
 	bool				m_bWndPreViewOn = false;
 
@@ -1273,6 +1276,8 @@ public:
 	void		SendPlaylistToApi();
 	afx_msg void OnFileOpenDirectory();
 	bool SelectDirectory(std::list<CString>& paths); // shows a dialog, the list includes the subdirectories if selected
+	void OpenFolder(const CString& path); // with the subdirectories
+	void SetLastOpenDir(const CString& path);
 
 	void		SendCurrentPositionToApi(bool fNotifySeek = false);
 	void		ShowOSDCustomMessageApi(MPC_OSDDATA *osdData);

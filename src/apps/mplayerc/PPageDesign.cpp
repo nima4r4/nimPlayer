@@ -302,7 +302,7 @@ void CPPageDesign::CCanvas::Build(CSvgDraw& svg)
 	}
 
 	top += 320;
-	AddText(CRect(60, top, 2150, top + 240), ResStr(IDS_DESIGN_MESSAGES), 125, Text());
+	AddText(CRect(60, top, 2150, top + 240), ResStr(IDS_OSD_THEMESTYLE), 125, Text());
 	DrawSwitch(svg, SLIDER_RIGHT - 360, top + 22, 360, 195, s.bOSDThemeStyle ? SWITCH_ON : SWITCH_OFF, Switch());
 	AddItem(ITEM_MESSAGE, CRect(60, top, SLIDER_RIGHT, top + 240));
 
@@ -331,7 +331,7 @@ void CPPageDesign::CCanvas::Build(CSvgDraw& svg)
 	const int previewLeft = 2900;
 	Title(previewLeft, 2130, IDS_DESIGN_PREVIEW);
 	mini_player_t player;
-	player.back     = ThemeRGB(10, 10, 14);
+	player.back     = TileBarColor();
 	player.tile     = bTiles ? ThemeRGB(55, 40, 74) : ThemeRGB(45, 50, 55);
 	player.accent   = s.clrAccent;
 	player.barStyle = s.nBarStyle;

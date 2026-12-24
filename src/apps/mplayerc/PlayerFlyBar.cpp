@@ -24,11 +24,6 @@
 #include "BarStyle.h"
 #include "PlayerFlyBar.h"
 
-namespace
-{
-	COLORREF BarColor() { return ThemeRGB(10, 10, 14); }
-}
-
 // CFlyBar
 
 IMPLEMENT_DYNAMIC(CFlyBar, CWnd)
@@ -169,7 +164,7 @@ CString CFlyBar::GetState() const
 
 	CString state;
 	state.Format(L"%d,%d,%d,%d,%d,%d,%d,%06x,%06x,%d,%s", rc.Width(), rc.Height(), m_hot, m_pressed, s.fFlybarOnTop, m_pMainFrame->m_bFullScreen,
-		m_pMainFrame->IsZoomed(), s.clrAccent, BarColor(), IsPartEnabled(PART_INFO), GetTitle().GetString());
+		m_pMainFrame->IsZoomed(), s.clrAccent, TileBarColor(), IsPartEnabled(PART_INFO), GetTitle().GetString());
 	return state;
 }
 
@@ -343,7 +338,7 @@ void CFlyBar::OnPaint()
 	m_state = GetState();
 
 	const auto& s = AfxGetAppSettings();
-	const COLORREF back = BarColor();
+	const COLORREF back = TileBarColor();
 	const COLORREF text = RGB(245, 240, 255);
 
 	CDC dc;
@@ -385,15 +380,7 @@ void CFlyBar::OnPaint()
 		const int fontHeight = Scale(16);
 		if (m_fontHeight != fontHeight) {
 			m_fontHeight = fontHeight;
-			LOGFONTW lf = {};
-			lf.lfHeight  = -fontHeight;
-			lf.lfWeight  = FW_SEMIBOLD;
-			lf.lfItalic  = TRUE;
-			lf.lfCharSet = DEFAULT_CHARSET;
-			lf.lfQuality = ANTIALIASED_QUALITY;
-			wcscpy_s(lf.lfFaceName, L"Segoe UI");
-			m_font.DeleteObject();
-			m_font.CreateFontIndirectW(&lf);
+			CreateBarFont(m_font, fontHeight, FW_SEMIBOLD);
 		}
 		CFont* pOldFont = dc.SelectObject(&m_font);
 		dc.SetBkMode(TRANSPARENT);

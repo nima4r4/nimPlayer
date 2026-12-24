@@ -106,10 +106,7 @@ private:
 	std::unique_ptr<CDC> m_pDisabledThumb;
 
 	// heartbeat line
-	std::array<int, 12> m_heartbeatState = {};
-	CBitmap m_heartbeatBitmap;
-	CFont m_heartbeatFont;
-	int m_heartbeatFontScale = 0;
+	CHeartbeatBar m_heartbeatBar;
 	void PaintHeartbeat(CDC& paintDC);
 
 public:

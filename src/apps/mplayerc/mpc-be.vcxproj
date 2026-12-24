@@ -126,6 +126,7 @@
     <ClCompile Include="ThemeOSD.cpp" />
     <ClCompile Include="CaptionMenu.cpp" />
     <ClCompile Include="DropHint.cpp" />
+    <ClCompile Include="FolderMenu.cpp" />
     <ClCompile Include="LayerWindow.cpp" />
     <ClCompile Include="OptionsCanvas.cpp" />
     <ClCompile Include="OptionsDraw.cpp" />
@@ -280,6 +281,7 @@
     <ClInclude Include="ThemeOSD.h" />
     <ClInclude Include="CaptionMenu.h" />
     <ClInclude Include="DropHint.h" />
+    <ClInclude Include="FolderMenu.h" />
     <ClInclude Include="LayerWindow.h" />
     <ClInclude Include="OptionsCanvas.h" />
     <ClInclude Include="OptionsDraw.h" />

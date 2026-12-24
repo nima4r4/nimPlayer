@@ -90,6 +90,11 @@ enum bar_size_t : int {
 	BAR_SIZE_COUNT
 };
 
+// Background of the bars with the slanted tiles
+COLORREF TileBarColor();
+// Italic font of these bars, the height is given in pixels.
+void CreateBarFont(CFont& font, const int height, const int weight);
+
 COLORREF BlendColor(const COLORREF color1, const COLORREF color2, const int percent2);
 
 // The top of a tile is shifted to the right and the bottom to the left by this value, relative to its center.
@@ -172,3 +177,24 @@ struct heartbeat_t {
 // Space that the heartbeat needs at the end of the played part.
 int GetHeartbeatWidth(const int scale);
 CStringA MakeHeartbeatSvg(const CSize& size, const int scale, const heartbeat_t& bar);
+
+// CHeartbeatBar - draws the seek bar with the heartbeats and the name, in the window and in fullscreen mode
+class CHeartbeatBar
+{
+	CBitmap m_bitmap; // without the line and the text
+	std::array<int, 12> m_state = {};
+	CFont   m_font;
+	int     m_fontScale = 0;
+
+	CString m_text;
+	CRect   m_rcText;
+	bool    m_bTextPlayed  = false;
+	int     m_minTextWidth = 0;
+
+public:
+	// Only the rectangle and the positions of "bar" are used, the colors are those of the theme.
+	// Returns true if the bar looks different than before, apart from the line and the text.
+	bool Draw(CDC& dc, const CSize& size, const int scale, heartbeat_t bar, const CString& text, const CBeatLine& beats);
+	// The text is above everything else.
+	void DrawText(CDC& dc);
+};

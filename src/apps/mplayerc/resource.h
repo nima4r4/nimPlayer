@@ -402,6 +402,8 @@
 #define ID_JUMP_FORWARD_120S            1257
 #define ID_JUMP_BACKWARD_120S           1258
 #define ID_JUMP_SECONDS_END             1258
+// list with the neighbours of the open folder
+#define ID_MENU_FOLDERS                 1259
 //
 #define ID_SUBMENU_OPENDISC             1900
 #define ID_SUBMENU_RECENTFILES          1901
@@ -1914,13 +1916,11 @@
 #define IDS_QUICK_TITLE                 44144
 #define IDS_QUICK_POSITION              44145
 #define IDS_QUICK_POSITION_TEXT         44146
-#define IDS_QUICK_PREVIEW               44147
 #define IDS_QUICK_PREVIEW_TEXT          44148
 #define IDS_QUICK_CHAPTERS              44149
 #define IDS_QUICK_CHAPTERS_TEXT         44150
 #define IDS_QUICK_PLAYLIST              44151
 #define IDS_QUICK_PLAYLIST_TEXT         44152
-#define IDS_QUICK_FULLSCREEN            44153
 #define IDS_QUICK_FULLSCREEN_TEXT       44154
 #define IDS_QUICK_SUBTITLES             44155
 #define IDS_QUICK_SUBTITLES_TEXT        44156
@@ -1933,7 +1933,6 @@
 #define IDS_DESIGN_ACCENT               44163
 #define IDS_DESIGN_BRIGHTNESS           44164
 #define IDS_DESIGN_SIZE                 44165
-#define IDS_DESIGN_MESSAGES             44166
 #define IDS_DESIGN_PREVIEW              44167
 #define IDS_DESIGN_MORE                 44168
 #define IDS_PROFILE_TITLE               44169
@@ -2093,7 +2092,6 @@
 #define IDS_HELP_SYNC_CHECK6            44323
 #define IDS_HELP_SYNC_CHECK7            44324
 #define IDS_HELP_FULLSCREEN             44325
-#define IDS_HELP_FULLSCREEN_CHECK1      44326
 #define IDS_HELP_FULLSCREEN_CHECK4      44327
 #define IDS_HELP_FULLSCREEN_CHECK5      44328
 #define IDS_HELP_FULLSCREEN_CHECK6      44329
@@ -2172,14 +2170,15 @@
 #define IDS_PLAYLIST_FILE               44402
 #define IDS_PLAYLIST_SEARCH_TIP         44403
 #define IDS_PLAYLIST_MENU_TIP           44404
-#define IDS_OPTIONS_PREVIEW             44405
 #define IDS_OPTIONS_SIDE_HINT           44406
+#define IDS_MENU_FOLDERS                44407
+#define IDS_FOLDERS_NO_MEDIA            44408
 
 // Next default values for new objects
 //
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        44407
+#define _APS_NEXT_RESOURCE_VALUE        44409
 #define _APS_NEXT_COMMAND_VALUE         1204
 #define _APS_NEXT_CONTROL_VALUE         22054
 #define _APS_NEXT_SYMED_VALUE           24044

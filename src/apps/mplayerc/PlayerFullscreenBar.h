@@ -58,8 +58,7 @@ class CFullscreenBar : public CWnd
 	// Themes with tiles: the seek bar with the heartbeats and below it the same buttons as in the window.
 	CPlayerTileBar m_tileBar;
 	bool m_bTiles = false;
-	CBitmap m_seekBitmap;
-	std::array<int, 5> m_seekState = {};
+	CHeartbeatBar m_heartbeatBar;
 
 	CRect m_rects[PART_COUNT];
 	image_t m_icons;

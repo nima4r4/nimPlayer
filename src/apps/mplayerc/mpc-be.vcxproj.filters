@@ -213,6 +213,9 @@
     <ClCompile Include="DropHint.cpp">
       <Filter>Toolbars</Filter>
     </ClCompile>
+    <ClCompile Include="FolderMenu.cpp">
+      <Filter>Toolbars</Filter>
+    </ClCompile>
     <ClCompile Include="LayerWindow.cpp">
       <Filter>Toolbars</Filter>
     </ClCompile>
@@ -735,6 +738,9 @@
       <Filter>Toolbars</Filter>
     </ClInclude>
     <ClInclude Include="DropHint.h">
+      <Filter>Toolbars</Filter>
+    </ClInclude>
+    <ClInclude Include="FolderMenu.h">
       <Filter>Toolbars</Filter>
     </ClInclude>
     <ClInclude Include="LayerWindow.h">

@@ -29,7 +29,7 @@ jobs:
 
       - name: Prepare MSYS
         run: |
-          curl -sSL https://github.com/Aleksoid1978/MSYS/raw/main/MSYS_MinGW-w64_GCC_1521_x86-x64.7z -o MSYS.7z
+          curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors https://github.com/Aleksoid1978/MSYS/raw/main/MSYS_MinGW-w64_GCC_1521_x86-x64.7z -o MSYS.7z
           7z x MSYS.7z -oC:\\MSYS
           echo '@ECHO OFF' > environments.bat
           echo 'SET "MPCBE_MSYS=C:\\MSYS"' >> environments.bat
@@ -124,7 +124,7 @@ jobs:
       # Start the player with a test video, so that changes to the interface can be checked.
       - name: Take screenshots
         continue-on-error: true
-        timeout-minutes: 12
+        timeout-minutes: 14
         shell: pwsh
         run: |
           choco install ffmpeg -y --no-progress | Select-Object -Last 3
@@ -250,6 +250,15 @@ jobs:
             Click $list $y
             Save-Screen 'kachel-playlist'; Write-Picture 'kachel-playlist'
             Click $list $y
+            # the small arrow opens the list of folders, a click on the video only closes it
+            $bmp = [System.Drawing.Bitmap]::FromFile("$PWD\shots\thema-8.png")
+            $violet = [System.Drawing.Color]::FromArgb(0xA8, 0x86, 0xFF).ToArgb()
+            $arrow = @(for ($x = $r[0]; $x -lt $r[2] - 60; $x++) { if ($bmp.GetPixel($x, $r[1] + 9).ToArgb() -eq $violet) { $x } })[-1] - 8
+            $bmp.Dispose()
+            Click $arrow $y
+            Save-Screen 'ordner-klick'; Write-Picture 'ordner-klick'
+            Click ($r[0] + 20) ($r[1] - 120)
+            Save-Screen 'ordner-geschlossen'; Write-Picture 'ordner-geschlossen'
           }
 
           # menu in the title bar
@@ -323,12 +332,31 @@ jobs:
 
           # clearing the playlist must not leave fullscreen
           Set-ItemProperty 'HKCU:\Software\MPC-BE\Theme' PlaylistRowStyle 0 -Type DWord -ErrorAction SilentlyContinue
-          $p = Start-Process $exe.FullName -ArgumentList "`"$PWD\shots\test.avi`"", '/play' -PassThru
+          # neighbouring folders, only three of them have a video
+          foreach ($i in 1..25) { New-Item -ItemType Directory -Force "filme\Film $i" | Out-Null }
+          foreach ($i in 12, 13, 15) { Copy-Item shots\test.avi "filme\Film $i\Video $i.avi" }
+          New-Item -ItemType Directory -Force 'filme\Film 13\Extras' | Out-Null
+          Copy-Item shots\test.avi 'filme\Film 13\Extras\Extra.avi'
+          $p = Start-Process $exe.FullName -ArgumentList "`"$PWD\filme\Film 12\Video 12.avi`"", '/play' -PassThru
           Start-Sleep 8; $p.Refresh()
           [Native.Win]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
+          function Open-Folders { [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]1259, [IntPtr]0) | Out-Null; Start-Sleep 1 }
+          [Native.Win]::SetCursorPos(200, 200) | Out-Null
+          Open-Folders; [System.Windows.Forms.SendKeys]::SendWait('{DOWN}'); Start-Sleep 1
+          Save-Screen 'ordner-menue'; Write-Picture 'ordner-menue'
+          [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 5
+          Open-Folders; Save-Screen 'ordner-gewechselt'; Write-Picture 'ordner-gewechselt'
+          [System.Windows.Forms.SendKeys]::SendWait('{DOWN}{ENTER}'); Start-Sleep 2
+          Save-Screen 'ordner-leer'; Write-Picture 'ordner-leer'
+          [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 1
           [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]830, [IntPtr]0) | Out-Null
           Start-Sleep 3
-          Click ($screen.Width - 46) ($screen.Height - 14)
+          [Native.Win]::SetCursorPos($screen.Width / 3, $screen.Height - 24) | Out-Null
+          Open-Folders
+          [Native.Win]::mouse_event(0x800, 0, 0, [uint32]::MaxValue - 119, [IntPtr]0); Start-Sleep 1
+          Save-Screen 'ordner-vollbild'; Write-Picture 'ordner-vollbild'
+          [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
+          Click ($screen.Width - 58) ($screen.Height - 18)
           Save-Screen 'leeren-frage'; Write-Picture 'leeren-frage'
           [System.Windows.Forms.SendKeys]::SendWait('y')
           Start-Sleep 3; Save-Screen 'geleert'; Write-Picture 'geleert'

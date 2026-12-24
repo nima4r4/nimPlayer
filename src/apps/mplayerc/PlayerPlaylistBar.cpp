@@ -2382,6 +2382,75 @@ bool CPlayerPlaylistBar::RemoveItem(const UINT id)
 	return bWasCurrent && bShown && next;
 }
 
+static bool IsInFolder(const CString& path, const CString& folder)
+{
+	return !folder.IsEmpty() && _wcsnicmp(path, folder, folder.GetLength()) == 0;
+}
+
+static CString GetParentFolder(const CString& folder)
+{
+	return GetAddSlash(GetFolderPath(GetRemoveSlash(folder)));
+}
+
+CString CPlayerPlaylistBar::GetFolder()
+{
+	auto IsLocalFile = [](const CString& path) {
+		return !path.IsEmpty() && path.Find(L"://") < 0;
+	};
+
+	// the folder that includes all files
+	CString common;
+	bool bFiles = false;
+	POSITION pos = curPlayList.GetHeadPosition();
+	while (pos) {
+		const CPlaylistItem& pli = curPlayList.GetNext(pos);
+		const CString path = pli.m_fi.GetPath();
+		if (pli.m_bDirectory || pli.m_type != CPlaylistItem::file || !IsLocalFile(path)) {
+			continue;
+		}
+		const CString folder = GetAddSlash(GetFolderPath(path));
+		if (!bFiles) {
+			bFiles = true;
+			common = folder;
+		}
+		while (!common.IsEmpty() && !IsInFolder(folder, common)) {
+			const CString parent = GetParentFolder(common);
+			common = parent.GetLength() < common.GetLength() ? parent : CString();
+		}
+	}
+
+	const CString lastFolder = GetAddSlash(AfxGetAppSettings().strLastOpenDir);
+	if (!bFiles) {
+		return m_strFolder.IsEmpty() ? lastFolder : m_strFolder;
+	}
+
+	// the folder that was opened may have subfolders
+	if (m_bFolderKnown) {
+		if (IsInFolder(common, m_strFolder)) {
+			return m_strFolder;
+		}
+	} else if (IsInFolder(common, lastFolder) && !::PathIsRootW(lastFolder)) {
+		return lastFolder;
+	}
+
+	if (common.IsEmpty() || ::PathIsRootW(common)) {
+		// files from different places
+		const CString path = GetCurFileName();
+		if (IsLocalFile(path)) {
+			common = GetAddSlash(GetFolderPath(path));
+		}
+	}
+
+	// the folder of a disc
+	for (LPCWSTR name : { L"PLAYLIST", L"BDMV", L"VIDEO_TS" }) {
+		if (GetFileName(GetRemoveSlash(common)).CompareNoCase(name) == 0) {
+			common = GetParentFolder(common);
+		}
+	}
+
+	return common;
+}
+
 void CPlayerPlaylistBar::Open(const CString& fn)
 {
 	std::list<CString> fns;
@@ -2397,6 +2466,17 @@ void CPlayerPlaylistBar::Open(std::list<CString>& fns, const bool bMulti, CSubti
 	SelectDefaultPlaylist();
 
 	Empty();
+
+	// the first entry is a folder if a whole folder is opened, the others are its subfolders
+	m_bFolderKnown = true;
+	m_strFolder.Empty();
+	if (!fns.empty() && ::PathIsDirectoryW(fns.front())) {
+		const CString folder = GetAddSlash(fns.front());
+		if (std::all_of(fns.cbegin(), fns.cend(), [&](const CString& fn) { return IsInFolder(GetAddSlash(fn), folder); })) {
+			m_strFolder = folder;
+		}
+	}
+
 	ResolveLinkFiles(fns);
 	Append(fns, bMulti, subs, bCheck);
 }
@@ -4520,12 +4600,12 @@ void CPlayerPlaylistBar::OnSetFocus(CWnd* pOldWnd)
 
 int CPlayerPlaylistBar::GetHeaderHeight() const
 {
-	return m_iTFontSize + m_pMainFrame->ScaleY(16);
+	return m_iTFontSize + m_pMainFrame->ScaleY(20);
 }
 
 int CPlayerPlaylistBar::GetFooterHeight() const
 {
-	return m_iTFontSize + m_pMainFrame->ScaleY(16);
+	return m_iTFontSize + m_pMainFrame->ScaleY(26);
 }
 
 void CPlayerPlaylistBar::TCalcLayout()
@@ -4791,7 +4871,7 @@ void CPlayerPlaylistBar::TDrawButton(CDC& dc, const int index)
 	const auto& s = AfxGetAppSettings();
 	const COLORREF back = s.bUseDarkTheme ? m_crBackground : m_crBkBar;
 	const COLORREF ink  = s.bUseDarkTheme ? RGB(255, 255, 255) : RGB(0, 0, 0);
-	COLORREF color = BlendColor(ink, back, 50);
+	COLORREF color = BlendColor(ink, back, 35);
 	if (index == m_button_idx) {
 		color = s.bUseDarkTheme ? s.clrAccent : ink;
 	} else if (index == SEARCH && s.bShowPlaylistSearchBar) {
@@ -4812,7 +4892,7 @@ void CPlayerPlaylistBar::TDrawButton(CDC& dc, const int index)
 	case CLEAR:      icon = TILE_ICON_CLEAR_LIST; break;
 	case MENU:       icon = TILE_ICON_DOTS;       break;
 	}
-	const int size = m_iTFontSize + m_pMainFrame->ScaleY(4);
+	const int size = m_iTFontSize + m_pMainFrame->ScaleY(index == CLOSE ? 6 : 11);
 	const CPoint pt(button.r.left + (button.r.Width() - size) / 2, button.r.top + (button.r.Height() - size) / 2);
 	DrawTileIcon(dc, CRect(pt, CSize(size, size)), icon, color);
 }
@@ -5637,7 +5717,7 @@ void CPlayerPlaylistBar::SetColor()
 		m_crTH = ColorBrightness(+80, m_crTN);      // text normal lighten
 		m_crTS = ThemeRGB(0xFF, 0xFF, 0xFF);        // text selected
 
-		m_crBackground = UseTileBar() ? ThemeRGB(10, 10, 14) : ThemeRGB(10, 15, 20); // background
+		m_crBackground = UseTileBar() ? TileBarColor() : ThemeRGB(10, 15, 20); // background
 		m_crDragImage = m_crBackground;             // drag'n'drop image
 		m_crActiveItem = AfxGetAppSettings().clrAccent; // active item
 		m_crSelectedItem = ThemeRGB(165, 170, 175); // selected item

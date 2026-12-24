@@ -46,5 +46,9 @@ public:
 	bool IsLoad() { return m_pSvgImage && m_pRasterizer; }
 };
 
+CStringA SvgColor(const COLORREF color);
+// Line drawing for 24x24, scaled to the size. All values are integers because the decimal separator depends on the locale.
+CStringA SvgIcon(const int left, const int top, const int size, const char* path, const COLORREF color);
+
 // Draws an image with transparent parts in its original size.
 bool DrawSvg(CDC* pDC, const int x, const int y, CStringA svg);

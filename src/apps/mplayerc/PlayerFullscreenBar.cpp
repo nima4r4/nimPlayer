@@ -50,8 +50,8 @@ namespace
 	{
 		CStringA svg;
 		svg.Format("<svg width=\"%d\" height=\"%d\" xmlns=\"http://www.w3.org/2000/svg\">"
-			"<rect x=\"0\" y=\"0\" width=\"%d\" height=\"%d\" rx=\"%d\" ry=\"%d\" fill=\"#%02x%02x%02x\"/></svg>",
-			w, h, w, h, h / 2, h / 2, GetRValue(color), GetGValue(color), GetBValue(color));
+			"<rect x=\"0\" y=\"0\" width=\"%d\" height=\"%d\" rx=\"%d\" ry=\"%d\" fill=\"%s\"/></svg>",
+			w, h, w, h, h / 2, h / 2, SvgColor(color).GetString());
 		return svg;
 	}
 }
@@ -237,16 +237,6 @@ bool CFullscreenBar::UpdateLayout()
 			m_tileBar.ShowWindow(SW_SHOWNA);
 		}
 
-		LOGFONTW lf = {};
-		lf.lfHeight  = -m_pMainFrame->ScaleY(14);
-		lf.lfWeight  = FW_SEMIBOLD;
-		lf.lfItalic  = TRUE;
-		lf.lfCharSet = DEFAULT_CHARSET;
-		lf.lfQuality = ANTIALIASED_QUALITY;
-		wcscpy_s(lf.lfFaceName, L"Segoe UI");
-		m_font.DeleteObject();
-		m_font.CreateFontIndirectW(&lf);
-
 		Invalidate();
 		return true;
 	}
@@ -406,72 +396,18 @@ void CFullscreenBar::UpdateBeat()
 
 void CFullscreenBar::PaintSeekBar(CDC& dc)
 {
-	const auto& s = AfxGetAppSettings();
 	const CRect& rcSeek = m_rects[PART_SEEK];
-	const int scale = m_pMainFrame->ScaleY(100);
-
 	const REFERENCE_TIME rtDur = GetDuration();
 	const REFERENCE_TIME rtPos = rtDur <= 0 ? 0 : std::clamp(m_pressed == PART_SEEK ? m_rtSeek : m_pMainFrame->m_wndSeekBar.GetPosReal(), 0LL, rtDur);
 
 	heartbeat_t bar;
-	bar.rect       = rcSeek;
-	bar.position   = rtDur > 0 ? rcSeek.left + (int)(rtPos * rcSeek.Width() / rtDur) : -1;
-	bar.background = ThemeRGB(10, 10, 14);
-	bar.channel    = ThemeRGB(36, 28, 42);
-	bar.accent     = s.clrAccent;
+	bar.rect     = rcSeek;
+	bar.position = rtDur > 0 ? rcSeek.left + (int)(rtPos * rcSeek.Width() / rtDur) : -1;
 
 	const CSize size(m_rcBar.Width(), rcSeek.bottom + m_pMainFrame->ScaleY(3));
-	const std::array<int, 5> state = { (int)size.cx, (int)size.cy, bar.position, (int)bar.background, (int)bar.accent };
-	if (state != m_seekState || !m_seekBitmap.GetSafeHandle()) {
-		m_seekState = state;
-		m_seekBitmap.DeleteObject();
-		CStringA svg = MakeHeartbeatSvg(size, scale, bar);
-		CSvgImage svgImage;
-		if (svgImage.Load(svg.GetBuffer())) {
-			int w = size.cx;
-			int h = size.cy;
-			if (HBITMAP hBitmap = svgImage.Rasterize(w, h)) {
-				m_seekBitmap.Attach(hBitmap);
-			}
-		}
-	}
-	if (m_seekBitmap.GetSafeHandle()) {
-		CDC memdc;
-		memdc.CreateCompatibleDC(&dc);
-		CBitmap* pOld = memdc.SelectObject(&m_seekBitmap);
-		dc.BitBlt(0, 0, size.cx, size.cy, &memdc, 0, 0, SRCCOPY);
-		memdc.SelectObject(pOld);
-	}
-	if (bar.position < 0) {
-		return;
-	}
-
-	// The name is in the played part as soon as it fits there.
-	const CString text = m_pMainFrame->GetFileNameOrTitleOrPath();
-	const int margin    = m_pMainFrame->ScaleY(14);
-	const int textWidth = dc.GetTextExtent(text).cx + m_pMainFrame->ScaleY(4);
-	CRect rcText(rcSeek);
-	rcText.DeflateRect(margin, 0);
-	const int playedRight = bar.position - GetHeartbeatWidth(scale) - margin / 2;
-	const bool bPlayed = playedRight - rcText.left >= textWidth || playedRight - rcText.left >= rcText.right - bar.position - margin;
-	int lineStart = rcSeek.left + m_pMainFrame->ScaleY(4);
-	if (bPlayed) {
-		rcText.right = std::min(playedRight, (int)rcText.left + textWidth);
-		lineStart = rcText.right + margin / 2;
-	} else {
-		rcText.left = bar.position + margin;
-	}
-
-	CBeatLine::line_t line;
-	line.rect.SetRect(lineStart, rcSeek.top, bar.position - m_pMainFrame->ScaleY(2), rcSeek.bottom);
-	line.color = ContrastTextColor(s.clrAccent);
-	m_pMainFrame->m_beatLine.Draw(dc, scale, line);
-
-	if (rcText.Width() > m_pMainFrame->ScaleY(20)) {
-		dc.SetBkMode(TRANSPARENT);
-		dc.SetTextColor(bPlayed ? ContrastTextColor(s.clrAccent) : RGB(240, 235, 255));
-		dc.DrawTextW(text, &rcText, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
-	}
+	const CString text = rtDur > 0 ? CString(m_pMainFrame->GetFileNameOrTitleOrPath()) : CString();
+	m_heartbeatBar.Draw(dc, size, m_pMainFrame->ScaleY(100), bar, text, m_pMainFrame->m_beatLine);
+	m_heartbeatBar.DrawText(dc);
 }
 
 BOOL CFullscreenBar::PreTranslateMessage(MSG* pMsg)
@@ -496,7 +432,7 @@ void CFullscreenBar::OnPaint()
 	bitmap.CreateCompatibleBitmap(&paintDC, rc.Width(), rc.Height());
 	CBitmap* pOldBitmap = dc.SelectObject(&bitmap);
 	CFont* pOldFont = dc.SelectObject(&m_font);
-	dc.FillSolidRect(rc, m_bTiles ? ThemeRGB(10, 10, 14) : BarColor());
+	dc.FillSolidRect(rc, m_bTiles ? TileBarColor() : BarColor());
 
 	if (m_bTiles) {
 		PaintSeekBar(dc);

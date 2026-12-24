@@ -237,6 +237,7 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_COMMAND(ID_MENU_SUBTITLELANG, OnMenuNavSubtitle)
 	ON_COMMAND(ID_MENU_JUMPTO, OnMenuNavJumpTo)
 	ON_COMMAND(ID_MENU_RECENT_FILES, OnMenuRecentFiles)
+	ON_COMMAND(ID_MENU_FOLDERS, OnMenuFolders)
 	ON_COMMAND(ID_MENU_FAVORITES, OnMenuFavorites)
 
 	ON_UPDATE_COMMAND_UI(IDC_PLAYERSTATUS, OnUpdatePlayerStatus)
@@ -660,6 +661,7 @@ CMainFrame::CMainFrame() :
 	m_wndFullscreenBar(this),
 	m_wndCaptionMenu(this),
 	m_wndDropHint(this),
+	m_wndFolderMenu(this),
 	m_wndPreView(this),
 	m_wndPlaylistBar(this),
 	m_wndCaptureBar(this),
@@ -1369,6 +1371,10 @@ BOOL CMainFrame::PreCreateWindow(CREATESTRUCT& cs)
 
 BOOL CMainFrame::PreTranslateMessage(MSG* pMsg)
 {
+	if (m_wndFolderMenu.HandleMessage(pMsg)) {
+		return TRUE;
+	}
+
 	if (pMsg->message == WM_KEYDOWN) {
 		if (pMsg->wParam == VK_ESCAPE) {
 			const bool bEscapeNotAssigned = !AssignedKeyToCmd(VK_ESCAPE);
@@ -2373,6 +2379,10 @@ void CMainFrame::OnSysCommand(UINT nID, LPARAM lParam)
 void CMainFrame::OnActivateApp(BOOL bActive, DWORD dwThreadID)
 {
 	__super::OnActivateApp(bActive, dwThreadID);
+
+	if (!bActive) {
+		m_wndFolderMenu.Close();
+	}
 
 	if (bActive) {
 		if (!m_bHideCursor) {
@@ -8878,9 +8888,9 @@ void CMainFrame::UpdateBeatLine()
 		}
 		m_beatLine.Advance(40, level);
 		m_wndSeekBar.UpdateBeat();
+		m_wndFullscreenBar.UpdateBeat();
 	}
 	m_wndPlaylistBar.UpdateCurrentRow();
-	m_wndFullscreenBar.UpdateBeat();
 }
 
 void CMainFrame::SetTimersPlay()
@@ -19513,8 +19523,7 @@ bool CMainFrame::SelectDirectory(std::list<CString>& paths)
 
 	if (!path.IsEmpty()) {
 		AddSlash(path);
-		s.strLastOpenDir = path;
-		AfxGetProfile().WriteString(IDS_R_SETTINGS, IDS_RS_LAST_OPEN_DIR, s.strLastOpenDir);
+		SetLastOpenDir(path);
 
 		paths.clear();
 		paths.emplace_back(path);
@@ -19526,6 +19535,104 @@ bool CMainFrame::SelectDirectory(std::list<CString>& paths)
 	}
 
 	return false;
+}
+
+void CMainFrame::SetLastOpenDir(const CString& path)
+{
+	auto& s = AfxGetAppSettings();
+	s.strLastOpenDir = path;
+	AfxGetProfile().WriteString(IDS_R_SETTINGS, IDS_RS_LAST_OPEN_DIR, s.strLastOpenDir);
+}
+
+static bool HasMediaFiles(const CString& folder)
+{
+	auto& formats = AfxGetAppSettings().m_Formats;
+	bool bFound = false;
+	WIN32_FIND_DATAW fd;
+	const HANDLE hFind = ::FindFirstFileW(folder + L"*", &fd);
+	if (hFind != INVALID_HANDLE_VALUE) {
+		do {
+			if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+				const auto mfc = formats.FindMediaByExt(GetFileExt(fd.cFileName).MakeLower());
+				bFound = mfc && mfc->GetFileType() != TPlaylist;
+			}
+		} while (!bFound && ::FindNextFileW(hFind, &fd));
+		::FindClose(hFind);
+	}
+	return bFound;
+}
+
+void CMainFrame::OpenFolder(const CString& path)
+{
+	std::list<CString> sl;
+	sl.emplace_back(GetAddSlash(path));
+	{
+		CWaitCursor wait;
+		ParseDirs(sl);
+		if (std::none_of(sl.cbegin(), sl.cend(), HasMediaFiles)) {
+			sl.clear();
+		}
+	}
+	if (sl.empty()) {
+		// the playlist stays as it is
+		AfxMessageBox(ResStr(IDS_FOLDERS_NO_MEDIA), MB_ICONINFORMATION | MB_OK);
+		return;
+	}
+
+	SetLastOpenDir(sl.front());
+	m_wndPlaylistBar.Open(sl, true);
+	OpenCurPlaylistItem();
+}
+
+// List with the folder of the playlist and its neighbours. The root of a drive has no neighbours, its folders are shown instead.
+void CMainFrame::OnMenuFolders()
+{
+	if (m_eMediaLoadState == MLS_LOADING || m_bClosingState || !IsWindow(m_wndPlaylistBar)
+			|| m_bIsMadVRExclusiveMode || m_bIsMPCVRExclusiveMode || CursorOnD3DFullScreenWindow()) {
+		return;
+	}
+
+	const CString folder = GetAddSlash(m_wndPlaylistBar.GetFolder());
+	const CString folderNoSlash = GetRemoveSlash(folder);
+	const bool bRoot = ::PathIsRootW(folder) || ::PathIsRootW(folderNoSlash);
+	const CString parent = bRoot ? folder : CString(GetAddSlash(GetFolderPath(folderNoSlash)));
+	const CString name = bRoot ? CString() : CString(GetFileName(folderNoSlash));
+
+	std::vector<CString> names;
+	{
+		CWaitCursor wait;
+		WIN32_FIND_DATAW fd;
+		const HANDLE hFind = ::FindFirstFileExW(parent + L"*", FindExInfoBasic, &fd, FindExSearchLimitToDirectories, nullptr, FIND_FIRST_EX_LARGE_FETCH);
+		if (hFind != INVALID_HANDLE_VALUE) {
+			do {
+				const CString fileName(fd.cFileName);
+				if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && fileName != L"." && fileName != L".."
+						&& (!(fd.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN) || fileName.CompareNoCase(name) == 0)) {
+					names.emplace_back(fileName);
+				}
+			} while (::FindNextFileW(hFind, &fd));
+			::FindClose(hFind);
+		}
+	}
+	std::sort(names.begin(), names.end(), [](const CString& a, const CString& b) {
+		return StrCmpLogicalW(a, b) < 0;
+	});
+	const auto it = std::find_if(names.cbegin(), names.cend(), [&](const CString& str) { return str.CompareNoCase(name) == 0; });
+	const int current = it != names.cend() ? (int)std::distance(names.cbegin(), it) : -1;
+
+	CPoint point;
+	GetCursorPos(&point);
+	CRect anchor(point, CSize(1, 1));
+	if (auto pTileBar = dynamic_cast<CPlayerTileBar*>(CWnd::FromHandlePermanent(::WindowFromPoint(point)))) {
+		anchor = pTileBar->GetFolderRect();
+	}
+
+	const bool bOpen = m_wndFolderMenu.Open(anchor, parent, names, current, [this, parent, names](const int index) {
+		OpenFolder(parent + names[index]);
+	});
+	if (!bOpen) {
+		::MessageBeep(MB_ICONINFORMATION);
+	}
 }
 
 void CMainFrame::OnFileOpenDirectory()

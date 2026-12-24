@@ -137,13 +137,8 @@ bool CSvgImage::Load(UINT resid, const COLORREF clrMain, const COLORREF clrAccen
 {
 	CStringA svgData;
 	if (LoadResource(resid, svgData, L"FILE")) {
-		auto ToHex = [](const COLORREF color) {
-			CStringA str;
-			str.Format("#%02x%02x%02x", GetRValue(color), GetGValue(color), GetBValue(color));
-			return str;
-		};
-		svgData.Replace("#E6E9EB", ToHex(clrMain));
-		svgData.Replace("#3DDC84", ToHex(clrAccent));
+		svgData.Replace("#E6E9EB", SvgColor(clrMain));
+		svgData.Replace("#3DDC84", SvgColor(clrAccent));
 
 		return Load(svgData.GetBuffer());
 	}
@@ -216,6 +211,22 @@ bool CSvgImage::Rasterize(CBitmap& bitmap, int& w, int& h) // not tested
 	}
 
 	return false;
+}
+
+CStringA SvgColor(const COLORREF color)
+{
+	CStringA str;
+	str.Format("#%02x%02x%02x", GetRValue(color), GetGValue(color), GetBValue(color));
+	return str;
+}
+
+CStringA SvgIcon(const int left, const int top, const int size, const char* path, const COLORREF color)
+{
+	const int scale = size * 1000 / 24;
+	CStringA str;
+	str.Format("<g transform=\"translate(%d %d) scale(%d.%03d)\"><path d=\"%s\" fill=\"none\" stroke=\"%s\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g>",
+		left, top, scale / 1000, scale % 1000, path, SvgColor(color).GetString());
+	return str;
 }
 
 bool DrawSvg(CDC* pDC, const int x, const int y, CStringA svg)

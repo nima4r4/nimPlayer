@@ -55,7 +55,6 @@ namespace
 		return TileMetrics[std::clamp(AfxGetAppSettings().nBarSize, 0, BAR_SIZE_COUNT - 1)];
 	}
 
-	COLORREF BarColor()  { return ThemeRGB(10, 10, 14); }
 	COLORREF TileColor() { return ThemeRGB(55, 40, 74); }
 	COLORREF TextColor() { return BlendColor(RGB(255, 255, 255), TileColor(), 7); }
 
@@ -213,7 +212,7 @@ CPlayerTileBar::state_t CPlayerTileBar::GetState() const
 		m_layoutScale,
 		m_layoutClock,
 		m_bLabels,
-		(int)BarColor(),
+		(int)TileBarColor(),
 		(int)TileColor(),
 		(int)s.clrAccent,
 		s.nBarStyle,
@@ -264,15 +263,7 @@ void CPlayerTileBar::UpdateLayout(CDC& dc)
 	const int scale = Scale(100);
 	if (m_layoutScale != scale || m_layoutBarSize != s.nBarSize) {
 		auto MakeFont = [&](CFont& font, const int height, const int weight) {
-			LOGFONTW lf = {};
-			lf.lfHeight  = -Scale(height);
-			lf.lfWeight  = weight;
-			lf.lfItalic  = TRUE;
-			lf.lfCharSet = DEFAULT_CHARSET;
-			lf.lfQuality = ANTIALIASED_QUALITY;
-			wcscpy_s(lf.lfFaceName, L"Segoe UI");
-			font.DeleteObject();
-			font.CreateFontIndirectW(&lf);
+			CreateBarFont(font, Scale(height), weight);
 		};
 		MakeFont(m_fontTime, metrics.time, FW_BOLD);
 		MakeFont(m_fontDuration, metrics.duration, FW_NORMAL);
@@ -316,8 +307,8 @@ void CPlayerTileBar::UpdateLayout(CDC& dc)
 	const int middle = (top + bottom) / 2;
 	const int slant  = GetTileSlant(height);
 
-	const int recentWidth = Scale(18);
-	const int recentGap   = Scale(3);
+	const int foldersWidth = Scale(18);
+	const int foldersGap   = Scale(3);
 	const int muteWidth   = Scale(30);
 	const int stepsWidth  = Scale(64);
 	const int stepsHeight = std::min(height - Scale(6), Scale(30));
@@ -364,7 +355,7 @@ void CPlayerTileBar::UpdateLayout(CDC& dc)
 			left += clockWidth + space;
 		}
 
-		const int gaps = (TEXT_TILE_COUNT - 1) * gap + recentGap + recentWidth;
+		const int gaps = (TEXT_TILE_COUNT - 1) * gap + foldersGap + foldersWidth;
 		available = std::max(muteLeft - gap - left - gaps, (int)TEXT_TILE_COUNT);
 
 		return metrics.bLabels ? (available - textTotal) / (TEXT_TILE_COUNT + 1) >= Scale(6) : available >= TEXT_TILE_COUNT * Scale(32);
@@ -403,7 +394,7 @@ void CPlayerTileBar::UpdateLayout(CDC& dc)
 			}
 		}
 	}
-	widths[PART_RECENT] = recentWidth;
+	widths[PART_FOLDERS] = foldersWidth;
 	widths[PART_MUTE]   = muteWidth;
 
 	const int iconSize = Scale(m_bLabels ? metrics.icon : metrics.iconAlone);
@@ -412,8 +403,8 @@ void CPlayerTileBar::UpdateLayout(CDC& dc)
 	m_rcBeat.SetRectEmpty();
 	for (int i = 0; i < TILE_COUNT; i++) {
 		const int width = widths[i];
-		if (i == PART_RECENT) {
-			x -= gap - recentGap;
+		if (i == PART_FOLDERS) {
+			x -= gap - foldersGap;
 		} else if (i == PART_MUTE) {
 			x = muteLeft;
 		}
@@ -422,7 +413,7 @@ void CPlayerTileBar::UpdateLayout(CDC& dc)
 		int size = iconSize;
 		int y    = iconTop;
 		if (!HasText((part_t)i)) {
-			size = i == PART_RECENT ? Scale(12) : Scale(std::min(metrics.iconAlone, 20));
+			size = i == PART_FOLDERS ? Scale(12) : Scale(std::min(metrics.iconAlone, 20));
 			y    = middle - size / 2;
 		}
 		int iconLeft = x + (width - size) / 2;
@@ -449,7 +440,7 @@ UINT CPlayerTileBar::GetCommand(const part_t part)
 	case PART_NEXT:       return ID_NAVIGATE_SKIPFORWARD;
 	case PART_STOP:       return ID_PLAY_STOP;
 	case PART_FOLDER:     return ID_FILE_OPENFILE;
-	case PART_RECENT:     return ID_MENU_RECENT_FILES;
+	case PART_FOLDERS:    return ID_MENU_FOLDERS;
 	case PART_PLAYLIST:   return ID_VIEW_PLAYLIST;
 	case PART_FULLSCREEN: return ID_VIEW_FULLSCREEN;
 	case PART_MUTE:       return ID_VOLUME_MUTE;
@@ -470,8 +461,8 @@ void CPlayerTileBar::UpdateTooltips()
 		jumpForward,
 		ResStr(IDS_AG_NEXT),
 		ResStr(IDS_AG_STOP) + L" | " + ResStr(IDS_AG_CLOSE),
-		ResStr(IDS_AG_OPEN_FILE),
-		ResStr(IDS_RECENT_FILES),
+		ResStr(IDS_AG_OPEN_FILE) + L" | " + ResStr(IDS_RECENT_FILES),
+		ResStr(IDS_MENU_FOLDERS),
 		ResStr(IDS_FULLSCREENBAR_PLAYLIST),
 		ResStr(IDS_AG_FULLSCREEN),
 		ResStr(IDS_AG_VOLUME_MUTE),
@@ -510,14 +501,14 @@ COLORREF CPlayerTileBar::GetTileColor(const part_t part) const
 	COLORREF color = part == PART_PLAY ? s.clrAccent : s.nBarStyle == BAR_STYLE_TILES_COLORFUL ? colors[part] : TileColor();
 
 	if (!IsPartEnabled(part)) {
-		return BlendColor(color, BarColor(), 60);
+		return BlendColor(color, TileBarColor(), 60);
 	}
 	if (part == PART_PLAY && !IsRunning() && IsLoaded()) {
-		color = BlendColor(color, BarColor(), 35); // paused
+		color = BlendColor(color, TileBarColor(), 35); // paused
 	}
 	if (IsPartOn(part)) {
 		// the outline has the full color
-		color = BlendColor(s.nBarStyle == BAR_STYLE_TILES_COLORFUL ? color : s.clrAccent, BarColor(), 72);
+		color = BlendColor(s.nBarStyle == BAR_STYLE_TILES_COLORFUL ? color : s.clrAccent, TileBarColor(), 72);
 	}
 	if (part == m_pressed) {
 		color = BlendColor(color, RGB(0, 0, 0), 20);
@@ -543,7 +534,7 @@ COLORREF CPlayerTileBar::GetTileInk(const part_t part) const
 	if (s.nBarStyle == BAR_STYLE_TILES_COLORFUL) {
 		return RGB(22, 10, 30);
 	}
-	return IsPartEnabled(part) ? TextColor() : BlendColor(TextColor(), BarColor(), 60);
+	return IsPartEnabled(part) ? TextColor() : BlendColor(TextColor(), TileBarColor(), 60);
 }
 
 void CPlayerTileBar::UpdateImage()
@@ -583,7 +574,7 @@ void CPlayerTileBar::UpdateImage()
 	volume.on     = s.clrAccent;
 	volume.off    = TileColor();
 
-	CStringA svg = MakeTileBarSvg(m_layoutSize, m_layoutScale, BarColor(), tiles, volume);
+	CStringA svg = MakeTileBarSvg(m_layoutSize, m_layoutScale, TileBarColor(), tiles, volume);
 
 	m_bitmap.DeleteObject();
 	CSvgImage svgImage;
@@ -594,6 +585,13 @@ void CPlayerTileBar::UpdateImage()
 			m_bitmap.Attach(hBitmap);
 		}
 	}
+}
+
+CRect CPlayerTileBar::GetFolderRect() const
+{
+	CRect rc(m_rects[PART_FOLDER]);
+	ClientToScreen(&rc);
+	return rc;
 }
 
 CPlayerTileBar::part_t CPlayerTileBar::HitTest(const CPoint& point) const
@@ -707,7 +705,7 @@ void CPlayerTileBar::OnPaint()
 		dc.BitBlt(0, 0, rc.Width(), rc.Height(), &memdc, 0, 0, SRCCOPY);
 		memdc.SelectObject(pOld);
 	} else {
-		dc.FillSolidRect(rc, BarColor());
+		dc.FillSolidRect(rc, TileBarColor());
 	}
 
 	dc.SetBkMode(TRANSPARENT);
@@ -752,7 +750,7 @@ void CPlayerTileBar::OnPaint()
 				r.left += GetTextWidth(dc, GetPosition(m_strTime), m_fontTime) + Scale(5);
 			}
 			dc.SelectObject(&m_fontDuration);
-			dc.SetTextColor(BlendColor(TextColor(), BarColor(), 25));
+			dc.SetTextColor(BlendColor(TextColor(), TileBarColor(), 25));
 			dc.DrawText(strDuration, r, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_NOCLIP);
 		}
 	}

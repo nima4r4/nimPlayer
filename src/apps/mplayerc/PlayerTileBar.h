@@ -42,7 +42,7 @@ class CPlayerTileBar : public CWnd
 		PART_NEXT,
 		PART_STOP,
 		PART_FOLDER,
-		PART_RECENT,     // small tile with an arrow, belongs to "Folder"
+		PART_FOLDERS,    // small tile with an arrow, opens the list with the other folders
 		PART_PLAYLIST,
 		PART_FULLSCREEN,
 		PART_MUTE,       // small tile next to the volume
@@ -91,7 +91,7 @@ class CPlayerTileBar : public CWnd
 	bool IsLoaded() const;
 	bool IsPartEnabled(const part_t part) const;
 	bool IsPartOn(const part_t part) const;
-	static bool HasText(const part_t part) { return part != PART_RECENT && part != PART_MUTE; }
+	static bool HasText(const part_t part) { return part != PART_FOLDERS && part != PART_MUTE; }
 	state_t GetState() const;
 
 	CString GetVolumeText() const;
@@ -118,6 +118,8 @@ public:
 
 	static int GetHeight(CMainFrame* pMainFrame);
 	int GetMinWidth() const;
+	// The tile "Folder" in screen coordinates.
+	CRect GetFolderRect() const;
 
 protected:
 	DECLARE_MESSAGE_MAP()

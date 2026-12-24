@@ -248,6 +248,9 @@ private:
 	HICON GetExplorerIcon(const CPlaylistItem& pli, const int size, CString& label);
 	void DrawThemeRow(CDC& dc, const CRect& rcItem, const int nItem);
 
+	CString m_strFolder;            // set if a whole folder was opened
+	bool    m_bFolderKnown = false; // false: the playlist is still the one from the last start
+
 	struct HICONDeleter {
 		void operator()(HICON icon) const noexcept {
 			if (icon) {
@@ -392,6 +395,9 @@ public:
 	void Append(const CString& fn);
 	void Append(std::list<CString>& fns, const bool bMulti, CSubtitleItemList* subs = nullptr, bool bCheck = true);
 	void Append(const CFileItemList& fis);
+
+	// The folder that is open in the playlist, with a slash at the end.
+	CString GetFolder();
 
 	void Open(const CStringW& vdn, const CStringW& adn, const int vinput, const int vchannel, const int ainput);
 	void Append(const CStringW& vdn, const CStringW& adn, const int vinput, const int vchannel, const int ainput);

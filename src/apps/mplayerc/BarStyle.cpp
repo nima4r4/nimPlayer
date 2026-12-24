@@ -58,20 +58,13 @@ namespace
 		"M6 6l12 12M18 6L6 18"
 	};
 
-	CStringA HexColor(const COLORREF color)
-	{
-		CStringA str;
-		str.Format("#%02x%02x%02x", GetRValue(color), GetGValue(color), GetBValue(color));
-		return str;
-	}
-
 	CStringA BeginSvg(const CSize& size, const COLORREF background)
 	{
 		CStringA svg;
 		svg.Format("<svg width=\"%d\" height=\"%d\" viewBox=\"0 0 %d %d\" xmlns=\"http://www.w3.org/2000/svg\">"
 			"<rect x=\"-10\" y=\"-10\" width=\"%d\" height=\"%d\" fill=\"%s\"/>",
 			size.cx, size.cy, size.cx * 10, size.cy * 10,
-			size.cx * 10 + 20, size.cy * 10 + 20, HexColor(background).GetString());
+			size.cx * 10 + 20, size.cy * 10 + 20, SvgColor(background).GetString());
 		return svg;
 	}
 
@@ -96,16 +89,13 @@ namespace
 		constexpr int layers = 6;
 		for (int i = layers; i > 0; i--) {
 			svg.AppendFormat("<path d=\"%s\" fill=\"none\" stroke=\"%s\" stroke-opacity=\"0.09\" stroke-width=\"%d\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>",
-				path.GetString(), HexColor(color).GetString(), width + spread * 2 * i / layers);
+				path.GetString(), SvgColor(color).GetString(), width + spread * 2 * i / layers);
 		}
 	}
 
-	// the icons are drawn for 24x24
 	void AppendIcon(CStringA& svg, const CRect& rect, const tile_icon_t icon, const COLORREF color)
 	{
-		const int iconScale = rect.Width() * 10 * 1000 / 24;
-		svg.AppendFormat("<g transform=\"translate(%d %d) scale(%d.%03d)\"><path d=\"%s\" fill=\"none\" stroke=\"%s\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g>",
-			rect.left * 10, rect.top * 10, iconScale / 1000, iconScale % 1000, TileIcons[icon], HexColor(color).GetString());
+		svg.Append(SvgIcon(rect.left * 10, rect.top * 10, rect.Width() * 10, TileIcons[icon], color));
 	}
 
 	void AppendVolume(CStringA& svg, const int scale, const volume_steps_t& volume)
@@ -123,7 +113,7 @@ namespace
 			const int height = full * (22 + 78 * i / (VOLUME_STEP_COUNT - 1)) / 100;
 			const int x = rc.left * 10 + pitch * i + pitch / 5;
 			const CStringA path = SlantedPath(x, rc.bottom * 10 - height, x + width, rc.bottom * 10, 0);
-			svg.AppendFormat("<path d=\"%s\" fill=\"%s\"/>", path.GetString(), HexColor(i < filled ? volume.on : volume.off).GetString());
+			svg.AppendFormat("<path d=\"%s\" fill=\"%s\"/>", path.GetString(), SvgColor(i < filled ? volume.on : volume.off).GetString());
 		}
 	}
 
@@ -137,6 +127,24 @@ bool UseTileBar()
 {
 	const auto& s = AfxGetAppSettings();
 	return s.bUseDarkTheme && s.nBarStyle != BAR_STYLE_CONSOLE;
+}
+
+COLORREF TileBarColor()
+{
+	return ThemeRGB(10, 10, 14);
+}
+
+void CreateBarFont(CFont& font, const int height, const int weight)
+{
+	LOGFONTW lf = {};
+	lf.lfHeight  = -height;
+	lf.lfWeight  = weight;
+	lf.lfItalic  = TRUE;
+	lf.lfCharSet = DEFAULT_CHARSET;
+	lf.lfQuality = ANTIALIASED_QUALITY;
+	wcscpy_s(lf.lfFaceName, L"Segoe UI");
+	font.DeleteObject();
+	font.CreateFontIndirectW(&lf);
 }
 
 COLORREF BlendColor(const COLORREF color1, const COLORREF color2, const int percent2)
@@ -174,14 +182,14 @@ CStringA MakeTileBarSvg(const CSize& size, const int scale, const COLORREF backg
 		const int top    = tile.rect.top * 10;
 		const int bottom = tile.rect.bottom * 10;
 		const CStringA path  = SlantedPath(tile.rect.left * 10, top, tile.rect.right * 10, bottom, radius);
-		const CStringA color = HexColor(tile.fill);
+		const CStringA color = SvgColor(tile.fill);
 
 		svg.AppendFormat("<path d=\"%s\" fill=\"%s\" stroke=\"%s\" stroke-width=\"%d\" stroke-linejoin=\"round\"/>",
 			path.GetString(), color.GetString(), color.GetString(), radius * 2);
 
 		if (tile.bMarked) {
 			svg.AppendFormat("<path d=\"%s\" fill=\"none\" stroke=\"%s\" stroke-width=\"%d\" stroke-linejoin=\"round\"/>",
-				path.GetString(), HexColor(tile.mark).GetString(), radius * 2);
+				path.GetString(), SvgColor(tile.mark).GetString(), radius * 2);
 			const int line = 15 * scale / 100;
 			svg.AppendFormat("<path d=\"%s\" fill=\"%s\" stroke=\"%s\" stroke-width=\"%d\" stroke-linejoin=\"round\"/>",
 				path.GetString(), color.GetString(), color.GetString(), (radius - line) * 2);
@@ -228,7 +236,7 @@ CStringA MakeBeatSvg(const CSize& size, const COLORREF background, const COLORRE
 		}
 	}
 	svg.AppendFormat("<path d=\"%s\" fill=\"none\" stroke=\"%s\" stroke-width=\"%d\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>",
-		path.GetString(), HexColor(ink).GetString(), std::max(height / 8, 14));
+		path.GetString(), SvgColor(ink).GetString(), std::max(height / 8, 14));
 
 	svg.Append("</svg>");
 	return svg;
@@ -243,7 +251,7 @@ CStringA MakeOsdSvg(const CSize& size, const int scale, const osd_image_t& image
 	const int opacity = std::clamp(image.opacity, 0, 100);
 	CStringA strOpacity;
 	strOpacity.Format("%d.%02d", opacity / 100, opacity % 100);
-	const CStringA fill = HexColor(image.fill);
+	const CStringA fill = SvgColor(image.fill);
 
 	if (image.shade) {
 		const int width = size.cx * 10;
@@ -272,7 +280,7 @@ CStringA MakeOsdSvg(const CSize& size, const int scale, const osd_image_t& image
 		svg.AppendFormat("<path d=\"%s\" fill=\"%s\" fill-opacity=\"%s\"/>", path.GetString(), fill.GetString(), strOpacity.GetString());
 		if (image.bEdge) {
 			svg.AppendFormat("<path d=\"%s\" fill=\"%s\"/>",
-				SlantedPath(left, top, left + 4 * scale / 10, bottom, 0, slant).GetString(), HexColor(image.accent).GetString());
+				SlantedPath(left, top, left + 4 * scale / 10, bottom, 0, slant).GetString(), SvgColor(image.accent).GetString());
 		}
 	}
 
@@ -303,7 +311,7 @@ CStringA MakeHeartbeatSvg(const CSize& size, const int scale, const heartbeat_t&
 	auto AppendBar = [&](const int x, const COLORREF color) {
 		if (x - left > radius * 2) {
 			svg.AppendFormat("<path d=\"%s\" fill=\"%s\" stroke=\"%s\" stroke-width=\"%d\" stroke-linejoin=\"round\"/>",
-				SlantedPath(left, top, x, bottom, radius, 0).GetString(), HexColor(color).GetString(), HexColor(color).GetString(), radius * 2);
+				SlantedPath(left, top, x, bottom, radius, 0).GetString(), SvgColor(color).GetString(), SvgColor(color).GetString(), radius * 2);
 		}
 	};
 
@@ -458,4 +466,97 @@ void CBeatLine::Draw(CDC& dc, const int scale, const line_t& line) const
 	dc.AlphaBlend(line.rect.left, line.rect.top, width, height, &memdc, 0, 0, width, height, bf);
 	memdc.SelectObject(hOldBitmap);
 	DeleteObject(hBitmap);
+}
+
+// CHeartbeatBar
+
+bool CHeartbeatBar::Draw(CDC& dc, const CSize& size, const int scale, heartbeat_t bar, const CString& text, const CBeatLine& beats)
+{
+	auto Scale = [scale](const int value) {
+		return MulDiv(value, scale, 100);
+	};
+
+	bar.background = TileBarColor();
+	bar.channel    = ThemeRGB(36, 28, 42);
+	bar.accent     = AfxGetAppSettings().clrAccent;
+
+	if (m_fontScale != scale) {
+		m_fontScale = scale;
+		CreateBarFont(m_font, Scale(14), FW_SEMIBOLD);
+	}
+
+	// the image changes only with the position
+	const std::array<int, 12> state = {
+		(int)size.cx, (int)size.cy, (int)bar.rect.left, (int)bar.rect.top, (int)bar.rect.right, (int)bar.rect.bottom, scale, bar.position, bar.buffered,
+		(int)bar.background, (int)bar.channel, (int)bar.accent
+	};
+	const bool bChanged = state != m_state || !m_bitmap.GetSafeHandle();
+	if (bChanged) {
+		m_state = state;
+		m_bitmap.DeleteObject();
+		CStringA svg = MakeHeartbeatSvg(size, scale, bar);
+		CSvgImage svgImage;
+		if (svgImage.Load(svg.GetBuffer())) {
+			int w = size.cx;
+			int h = size.cy;
+			if (HBITMAP hBitmap = svgImage.Rasterize(w, h)) {
+				m_bitmap.Attach(hBitmap);
+			}
+		}
+	}
+	if (m_bitmap.GetSafeHandle()) {
+		CDC memdc;
+		memdc.CreateCompatibleDC(&dc);
+		CBitmap* pOldBitmap = memdc.SelectObject(&m_bitmap);
+		dc.BitBlt(0, 0, size.cx, size.cy, &memdc, 0, 0, SRCCOPY);
+		memdc.SelectObject(pOldBitmap);
+	} else {
+		dc.FillSolidRect(0, 0, size.cx, size.cy, bar.background);
+	}
+
+	// The text is in the played part as soon as it fits there next to the heartbeat, before that it is in the remaining part.
+	const int margin = Scale(14);
+	int lineStart = bar.rect.left + Scale(4);
+	m_text = text;
+	m_bTextPlayed = false;
+	m_rcText = bar.rect;
+	m_rcText.DeflateRect(margin, 0);
+	if (bar.position >= 0 && !text.IsEmpty()) {
+		CFont* pOldFont = dc.SelectObject(&m_font);
+		const int textWidth = dc.GetTextExtent(text).cx + Scale(4);
+		dc.SelectObject(pOldFont);
+
+		const int playedRight   = bar.position - GetHeartbeatWidth(scale) - margin / 2;
+		const int remainingLeft = bar.position + margin;
+		const int playedWidth   = playedRight - m_rcText.left;
+		m_bTextPlayed = playedWidth >= textWidth || playedWidth >= m_rcText.right - remainingLeft;
+		if (m_bTextPlayed) {
+			m_rcText.right = std::min(playedRight, (int)m_rcText.left + textWidth);
+			lineStart = m_rcText.right + margin / 2;
+		} else {
+			m_rcText.left = remainingLeft;
+		}
+	}
+	m_minTextWidth = Scale(20);
+
+	if (bar.position >= 0) {
+		CBeatLine::line_t line;
+		line.rect.SetRect(lineStart, bar.rect.top, bar.position - Scale(2), bar.rect.bottom);
+		line.color = ContrastTextColor(bar.accent);
+		beats.Draw(dc, scale, line);
+	}
+
+	return bChanged;
+}
+
+void CHeartbeatBar::DrawText(CDC& dc)
+{
+	if (m_text.IsEmpty() || m_rcText.Width() <= m_minTextWidth) {
+		return;
+	}
+	CFont* pOldFont = dc.SelectObject(&m_font);
+	dc.SetBkMode(TRANSPARENT);
+	dc.SetTextColor(m_bTextPlayed ? ContrastTextColor(AfxGetAppSettings().clrAccent) : RGB(240, 235, 255));
+	dc.DrawTextW(m_text, &m_rcText, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+	dc.SelectObject(pOldFont);
 }
