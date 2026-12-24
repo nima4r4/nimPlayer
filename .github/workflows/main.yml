@@ -387,6 +387,38 @@ jobs:
               Start-Sleep -Milliseconds 400; Save-Screen 'optionen-treffer'; Write-Picture 'optionen-treffer'
             }
           }
+
+          # the pages must use the space of a large window
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction SilentlyContinue
+          Start-Sleep 3
+          foreach ($page in @(@('design', 10128, 1), @('profile', 10129, 1), @('formate', 10102, 1), @('ausgabe', 10118, 1), @('tasten', 10103, 1), @('maus', 10104, 1), @('interface', 10106, 1), @('video', 10114, 1), @('vollbild', 10117, 1), @('vollbild-normal', 10117, 0))) {
+            Stop-Process -Name mpc-be64 -Force -ErrorAction SilentlyContinue
+            Start-Sleep 1
+            New-Item -Force 'HKCU:\Software\MPC-BE\Dialogs\Options' | Out-Null
+            Set-ItemProperty 'HKCU:\Software\MPC-BE\Dialogs\Options' LastUsedPage $page[1] -Type DWord
+            Set-ItemProperty 'HKCU:\Software\MPC-BE\Dialogs\Options' OptionsMaximized $page[2] -Type DWord
+            $p = Start-Process $exe.FullName -PassThru
+            Start-Sleep 5; $p.Refresh()
+            [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]815, [IntPtr]0) | Out-Null
+            Start-Sleep 4
+            Save-Screen "gross-$($page[0])"; Write-Picture "gross-$($page[0])"
+          }
+          # drag the corner, close with "OK" and open again: the size is remembered
+          $sheet = [Native.Win]::FindWindow('#32770', [NullString]::Value)
+          $r = New-Object int[] 4
+          [Native.Win]::GetWindowRect($sheet, $r) | Out-Null
+          [Native.Win]::SetCursorPos($r[2] - 14, $r[3] - 14) | Out-Null; Start-Sleep -Milliseconds 300
+          [Native.Win]::mouse_event(2, 0, 0, 0, [IntPtr]0); Start-Sleep -Milliseconds 200
+          foreach ($step in 1..6) { [Native.Win]::SetCursorPos($r[2] - 14 + 30 * $step, $r[3] - 14 + 15 * $step) | Out-Null; Start-Sleep -Milliseconds 80 }
+          [Native.Win]::mouse_event(4, 0, 0, 0, [IntPtr]0); Start-Sleep 1
+          [Native.Win]::GetWindowRect($sheet, $r) | Out-Null
+          Write-Output "options: size $($r[2] - $r[0]) x $($r[3] - $r[1])"
+          Save-Screen 'gross-gezogen'; Write-Picture 'gross-gezogen'
+          [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 2
+          [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]815, [IntPtr]0) | Out-Null; Start-Sleep 4
+          $sheet = [Native.Win]::FindWindow('#32770', [NullString]::Value)
+          [Native.Win]::GetWindowRect($sheet, $r) | Out-Null
+          Write-Output "options: size $($r[2] - $r[0]) x $($r[3] - $r[1]) after opening again"
           Stop-Process -Name mpc-be64 -Force -ErrorAction SilentlyContinue
           Remove-Item shots\test.avi -ErrorAction SilentlyContinue
 

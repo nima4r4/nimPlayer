@@ -80,6 +80,8 @@ BOOL CPPageBase::PreTranslateMessage(MSG* pMsg)
 
 BEGIN_MESSAGE_MAP(CPPageBase, CCmdUIPropertyPage)
 	ON_WM_DESTROY()
+	ON_WM_SIZE()
+	ON_WM_WINDOWPOSCHANGING()
 	ON_WM_CTLCOLOR()
 	ON_WM_ERASEBKGND()
 END_MESSAGE_MAP()
@@ -123,8 +125,55 @@ BOOL CPPageBase::OnSetActive()
 	// Cheap (no SetWindowTheme), runs every activation so it self-heals after a runtime toggle.
 	DarkTheme::FixGroupBoxes(GetSafeHwnd());
 	DarkTheme::FitCheckBoxes(GetSafeHwnd());
+	UpdateLayout();
 
 	return bRet;
+}
+
+// The options window can be larger than the pages.
+void CPPageBase::UpdateLayout()
+{
+	auto pSheet = dynamic_cast<CPPageSheet*>(GetParent());
+	if (!pSheet || !pSheet->IsResizable()) {
+		return;
+	}
+	const CSize baseSize = pSheet->GetBasePageSize();
+	if (!m_layout.IsTaken()) {
+		CRect rcTemplate(0, 0, 296, 264); // all pages have this size
+		MapDialogRect(&rcTemplate);
+		m_layout.Take(this, rcTemplate.Width());
+	}
+	if (baseSize.cx > 0) {
+		CRect rc;
+		GetClientRect(&rc);
+		m_tracker.ClearDots();
+		m_layout.Apply(this, baseSize, rc.Size());
+	}
+}
+
+void CPPageBase::OnSize(UINT nType, int cx, int cy)
+{
+	__super::OnSize(nType, cx, cy);
+
+	if (m_layout.IsTaken()) {
+		UpdateLayout();
+	}
+}
+
+void CPPageBase::OnWindowPosChanging(WINDOWPOS* lpwndpos)
+{
+	__super::OnWindowPosChanging(lpwndpos);
+
+	// the property sheet always uses the size of the templates
+	auto pSheet = dynamic_cast<CPPageSheet*>(GetParent());
+	if (pSheet && !pSheet->GetPageRect().IsRectEmpty()) {
+		const CRect& rc = pSheet->GetPageRect();
+		lpwndpos->x  = rc.left;
+		lpwndpos->y  = rc.top;
+		lpwndpos->cx = rc.Width();
+		lpwndpos->cy = rc.Height();
+		lpwndpos->flags &= ~(SWP_NOMOVE | SWP_NOSIZE);
+	}
 }
 
 HBRUSH CPPageBase::OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor)

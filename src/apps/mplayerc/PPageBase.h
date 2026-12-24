@@ -23,6 +23,7 @@
 
 #include <ExtLib/ui/ResizableLib/ResizableDialog.h>
 #include "OptionsTracker.h"
+#include "OptionsLayout.h"
 
 
 // CPPageBase dialog
@@ -43,6 +44,8 @@ public:
 	virtual ~CPPageBase();
 
 	COptionsTracker m_tracker;
+	COptionsLayout m_layout;
+	void UpdateLayout();
 	UINT GetTemplateID() const { return (UINT)(UINT_PTR)m_pPSP->pszTemplate; }
 
 	// Controls that are no settings, for example filters of a list, are not tracked.
@@ -79,6 +82,8 @@ protected:
 
 public:
 	afx_msg void OnDestroy();
+	afx_msg void OnSize(UINT nType, int cx, int cy);
+	afx_msg void OnWindowPosChanging(WINDOWPOS* lpwndpos);
 	afx_msg HBRUSH OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor);
 	afx_msg BOOL OnEraseBkgnd(CDC* pDC);
 };

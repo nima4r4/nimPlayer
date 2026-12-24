@@ -911,6 +911,7 @@
 #define IDC_OPTIONS_PROFILENAME         10897
 #define IDC_OPTIONS_MOUSEPICTURE        10898
 #define IDC_OPTIONS_MOUSEMODE           10899
+#define IDC_OPTIONS_SIDE                10900
 //
 // 11000...13999 are reserved
 //
@@ -2171,12 +2172,14 @@
 #define IDS_PLAYLIST_FILE               44402
 #define IDS_PLAYLIST_SEARCH_TIP         44403
 #define IDS_PLAYLIST_MENU_TIP           44404
+#define IDS_OPTIONS_PREVIEW             44405
+#define IDS_OPTIONS_SIDE_HINT           44406
 
 // Next default values for new objects
 //
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        44405
+#define _APS_NEXT_RESOURCE_VALUE        44407
 #define _APS_NEXT_COMMAND_VALUE         1204
 #define _APS_NEXT_CONTROL_VALUE         22054
 #define _APS_NEXT_SYMED_VALUE           24044

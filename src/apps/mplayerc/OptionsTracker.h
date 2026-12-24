@@ -87,6 +87,7 @@ public:
 	void Reset(); // forget the values, for example after "Apply"
 	int  Update(CPPageBase* pPage, const bool bShowDots); // returns the number of changed options
 	bool IsChanged(CPPageBase* pPage, HWND hWnd);
+	void ClearDots() { m_dots.clear(); } // they are created again at the new position
 	void UndoAll(CPPageBase* pPage);
 	// sets the values that were read from another object of the same page
 	static void SetValues(CPPageBase* pPage, const std::vector<state_t>& states);

@@ -225,6 +225,9 @@
     <ClCompile Include="OptionsHelp.cpp">
       <Filter>Toolbars</Filter>
     </ClCompile>
+    <ClCompile Include="OptionsLayout.cpp">
+      <Filter>Toolbars</Filter>
+    </ClCompile>
     <ClCompile Include="OptionsTracker.cpp">
       <Filter>Toolbars</Filter>
     </ClCompile>
@@ -744,6 +747,9 @@
       <Filter>Toolbars</Filter>
     </ClInclude>
     <ClInclude Include="OptionsHelp.h">
+      <Filter>Toolbars</Filter>
+    </ClInclude>
+    <ClInclude Include="OptionsLayout.h">
       <Filter>Toolbars</Filter>
     </ClInclude>
     <ClInclude Include="OptionsTracker.h">

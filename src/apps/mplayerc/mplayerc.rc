@@ -3107,6 +3107,8 @@ BEGIN
     IDS_PLAYLIST_FILE "%d file"
     IDS_PLAYLIST_SEARCH_TIP "Show or hide the search box"
     IDS_PLAYLIST_MENU_TIP "Playlist menu"
+    IDS_OPTIONS_PREVIEW "Preview"
+    IDS_OPTIONS_SIDE_HINT "Point at an option to read its explanation here."
     IDS_PROFILE_TITLE "Profiles"
     IDS_PROFILE_TEMPLATES "Quick selection"
     IDS_PROFILE_CINEMA "Cinema"

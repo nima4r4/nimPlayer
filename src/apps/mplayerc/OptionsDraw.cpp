@@ -167,6 +167,26 @@ void DrawMiniPlayer(CSvgDraw& svg, const int left, const int top, const int widt
 		}
 	}
 
+	if (player.bTopBar) {
+		svg.Rect(left, top, right, top + unit * 2, 0, player.back);
+		svg.Rect(X(3), top + unit * 3 / 4, X(34), top + unit * 5 / 4, 0, RGB(0xE0, 0xE0, 0xE0));
+		for (int i = 0; i < 5; i++) {
+			const int x = X(97) - unit * (i * 2 + 1);
+			svg.Rect(x, top + unit / 2, x + unit, top + unit * 3 / 2, unit / 5, i ? BlendColor(player.back, RGB(255, 255, 255), 55) : player.accent);
+		}
+	}
+	if (player.bSubtitle) {
+		svg.Rect(X(24), barTop - unit * 4, X(76), barTop - unit * 3, unit / 3, RGB(255, 255, 255));
+		svg.Rect(X(32), barTop - unit * 5 / 2, X(68), barTop - unit * 3 / 2, unit / 3, RGB(255, 255, 255));
+	}
+	if (player.bPlaylist) {
+		svg.Rect(X(66), top, right, barTop, 0, player.back);
+		for (int i = 0; i < 5; i++) {
+			const int y = top + unit + i * unit * 2;
+			svg.Rect(X(68), y, X(98), y + unit * 3 / 2, unit / 5, i == 1 ? player.accent : player.tile);
+		}
+	}
+
 	// control bar
 	svg.Rect(left, barTop, right, bottom, 0, player.back);
 	const int seekTop = barTop + unit / 2;

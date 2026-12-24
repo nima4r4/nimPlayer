@@ -82,6 +82,7 @@ BOOL CPPageProfiles::OnInitDialog()
 
 	CRect rc;
 	GetClientRect(&rc);
+	m_canvas.SetZoom(true);
 	m_canvas.Create(this, rc, 570, 500, IDC_OPTIONS_CANVAS);
 
 	// the position is the same as in Build()

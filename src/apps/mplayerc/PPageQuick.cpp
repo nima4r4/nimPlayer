@@ -58,6 +58,7 @@ BOOL CPPageQuick::OnInitDialog()
 
 	CRect rc;
 	GetClientRect(&rc);
+	m_canvas.SetZoom(true);
 	m_canvas.Create(this, rc, 570, 500, IDC_OPTIONS_CANVAS);
 
 	return TRUE;

@@ -89,6 +89,22 @@ protected:
 	void OnItem(const int id, const CPoint& point) override {}
 };
 
+// COptionsSide - third column with a picture and the explanation of the option below the mouse
+
+class COptionsSide : public COptionsCanvas
+{
+	UINT     m_page = 0;
+	CStringW m_title;
+	CStringW m_text;
+
+public:
+	void SetOption(const UINT page, const CStringW& title, const CStringW& text);
+
+protected:
+	void Build(CSvgDraw& svg) override;
+	void OnItem(const int id, const CPoint& point) override {}
+};
+
 // COptionsHitList - found settings, covers the page
 
 struct option_hit_t {
@@ -241,6 +257,32 @@ private:
 	void UpdateChanges();
 	void UpdateInfo();
 
+	// The window can be enlarged. The positions are the ones of the smallest size.
+	struct layout_t {
+		CSize client;
+		CSize window;
+		CRect tree;
+		CRect search;
+		CRect frame;
+		CRect page;
+		CRect info;
+		CRect mode;
+		CRect reset;
+		CRect undo;
+		std::vector<std::pair<UINT, CRect>> buttons;
+	} m_base;
+	bool  m_bResizable = false;
+	CRect m_rcPage;
+	COptionsSide m_side;
+	UINT m_sidePage    = 0;
+	UINT m_sideControl = 0;
+	int  ScaleUnits(const int value) const; // 1/96 inch
+	void InitResizing();
+	void UpdateSheetLayout();
+	void UpdateTreeItemHeight();
+	CRect GetGripRect() const;
+	CStringW GetOptionTitle(const int page, const UINT control);
+
 public:
 	CPPageSheet(LPCWSTR pszCaption, CWnd* pParentWnd, UINT idPage = 0);
 	virtual ~CPPageSheet();
@@ -264,6 +306,9 @@ public:
 	void OpenHit(const option_hit_t& hit);
 	void CloseSearch();
 	int GetIconSize() const { return m_nIconSize; }
+	bool IsResizable() const { return !m_bLockPage; }
+	const CRect& GetPageRect() const { return m_rcPage; }
+	CSize GetBasePageSize() const { return m_base.page.Size(); }
 protected:
 	DECLARE_MESSAGE_MAP()
 public:
@@ -272,6 +317,10 @@ public:
 	afx_msg void OnSearchChange();
 	afx_msg void OnTimer(UINT_PTR nIDEvent);
 	afx_msg void OnUndo();
+	afx_msg void OnSize(UINT nType, int cx, int cy);
+	afx_msg void OnGetMinMaxInfo(MINMAXINFO* lpMMI);
+	afx_msg LRESULT OnNcHitTest(CPoint point);
+	afx_msg void OnDestroy();
 	afx_msg void OnReset();
 	afx_msg HBRUSH OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor);
 	afx_msg BOOL OnEraseBkgnd(CDC* pDC);

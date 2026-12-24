@@ -455,6 +455,9 @@ class CAppSettings
 public:
 	bool bResetSettings;
 	bool bOptionsExpert = true;  // show all pages of the options
+	int  nOptionsWidth  = 0;     // size of the options window at 96 DPI, 0 - default
+	int  nOptionsHeight = 0;
+	bool bOptionsMaximized = false;
 	CStringW strProfileName;     // the last profile that was loaded or saved
 
 	// cmdline params

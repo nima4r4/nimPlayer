@@ -314,32 +314,40 @@ void CPPageSheet::BuildTree()
 	pTree->SetRedraw(FALSE);
 	RefillPageTree();
 
-	int count = 0;
 	std::function<void(HTREEITEM)> Prepare = [&](HTREEITEM hItem) {
 		for (; hItem; hItem = pTree->GetNextSiblingItem(hItem)) {
 			const int page = (int)pTree->GetItemData(hItem);
 			if (page >= 0 && page < PAGE_ICON_COUNT) {
 				pTree->SetItemImage(hItem, page, page);
 			}
-			count++;
 			Prepare(pTree->GetChildItem(hItem));
 			pTree->Expand(hItem, TVE_EXPAND);
 		}
 	};
 	Prepare(pTree->GetRootItem());
 
-	// use the height of the tree, but keep the items visible without scrolling if possible
-	CRect rc;
-	pTree->GetClientRect(&rc);
-	const int minHeight = m_nIconSize + 2;
-	pTree->SetItemHeight((SHORT)std::clamp((int)rc.Height() / std::max(count, 1), minHeight, std::max(minHeight, m_nIconSize * 15 / 10)));
-
+	UpdateTreeItemHeight();
 	SelectCurrentPageTreeItem();
 	pTree->SetRedraw(TRUE);
 	pTree->Invalidate();
 	if (HTREEITEM hItem = pTree->GetSelectedItem()) {
 		pTree->EnsureVisible(pTree->GetRootItem());
 		pTree->EnsureVisible(hItem);
+	}
+}
+
+// Uses the height of the tree, but keeps the items visible without scrolling if possible.
+void CPPageSheet::UpdateTreeItemHeight()
+{
+	CTreeCtrl* pTree = GetPageTreeControl();
+	const int count = (int)pTree->GetCount();
+
+	CRect rc;
+	pTree->GetClientRect(&rc);
+	const int minHeight = m_nIconSize + 2;
+	const int height = std::clamp((int)rc.Height() / std::max(count, 1), minHeight, std::max(minHeight, m_nIconSize * 18 / 10));
+	if (pTree->GetItemHeight() != height) {
+		pTree->SetItemHeight((SHORT)height);
 	}
 }
 
@@ -633,16 +641,37 @@ void CPPageSheet::UpdateChanges()
 void CPPageSheet::UpdateInfo()
 {
 	const int active = GetActiveIndex();
-	if (active < 0 || !m_info.m_hWnd) {
+	const bool bSide = m_side.m_hWnd && m_side.IsWindowVisible();
+	if (active < 0 || (!m_info.m_hWnd && !bSide)) {
 		return;
 	}
+	CPPageBase* pPage = m_pageInfos[active].pPage;
+	const UINT pageID = pPage->GetTemplateID();
+	UINT control = 0;
+	auto SetInfo = [&](const CStringW& text) {
+		if (!bSide) {
+			m_info.SetText(text);
+			return;
+		}
+		// the last option stays visible while the mouse is somewhere else
+		if (!control && pageID == m_sidePage && m_sideControl) {
+			return;
+		}
+		m_sidePage    = pageID;
+		m_sideControl = control;
+		CStringW title = GetOptionTitle(active, control);
+		if (title.IsEmpty()) {
+			title = GetOptionTitle(active, 0);
+		}
+		m_side.SetOption(pageID, title, text);
+	};
+
 	if (m_hitList.IsWindowVisible()) {
-		m_info.SetText(ResStr(IDS_OPTIONS_SEARCH_INFO));
+		m_sideControl = 0;
+		SetInfo(ResStr(IDS_OPTIONS_SEARCH_INFO));
 		return;
 	}
 
-	CPPageBase* pPage = m_pageInfos[active].pPage;
-	const UINT pageID = pPage->GetTemplateID();
 	UINT text = 0;
 
 	CPoint point;
@@ -661,17 +690,29 @@ void CPPageSheet::UpdateInfo()
 			} else {
 				const CStringW help = pPage->GetHelp(pChild);
 				if (help.GetLength()) {
-					m_info.SetText(help);
+					control = id;
+					SetInfo(help);
 					return;
 				}
 				text = GetOptionHelp(pageID, id);
+				if (text) {
+					control = id;
+				} else if (bSide && id && GetOptionTitle(active, id).GetLength()) {
+					// some options have a text for the tooltip
+					control = id;
+					CStringW tip;
+					if (tip.LoadStringW(id) && tip.GetLength()) {
+						SetInfo(tip);
+						return;
+					}
+				}
 			}
 		}
 	}
 	if (!text) {
 		text = GetOptionHelp(pageID, 0);
 	}
-	m_info.SetText(text ? CStringW(ResStr(text)) : CStringW());
+	SetInfo(text ? CStringW(ResStr(text)) : CStringW());
 }
 
 void CPPageSheet::OnTimer(UINT_PTR nIDEvent)
@@ -681,6 +722,17 @@ void CPPageSheet::OnTimer(UINT_PTR nIDEvent)
 		return;
 	}
 
+	// the property sheet has moved the page
+	if (!m_rcPage.IsRectEmpty()) {
+		if (const HWND hPage = PropSheet_GetCurrentPageHwnd(m_hWnd)) {
+			CRect rc;
+			::GetWindowRect(hPage, &rc);
+			ScreenToClient(&rc);
+			if (rc != m_rcPage) {
+				::SetWindowPos(hPage, nullptr, m_rcPage.left, m_rcPage.top, m_rcPage.Width(), m_rcPage.Height(), SWP_NOZORDER | SWP_NOACTIVATE);
+			}
+		}
+	}
 	// a page was selected while the list was visible
 	if (m_hitList.IsWindowVisible()) {
 		const HWND hPage = PropSheet_GetCurrentPageHwnd(m_hWnd);
@@ -788,6 +840,10 @@ BEGIN_MESSAGE_MAP(CPPageSheet, CTreePropSheet)
 	ON_WM_CTLCOLOR()
 	ON_WM_ERASEBKGND()
 	ON_WM_TIMER()
+	ON_WM_SIZE()
+	ON_WM_GETMINMAXINFO()
+	ON_WM_NCHITTEST()
+	ON_WM_DESTROY()
 	ON_EN_CHANGE(IDC_OPTIONS_SEARCH, OnSearchChange)
 	ON_BN_CLICKED(IDC_OPTIONS_UNDO, OnUndo)
 	ON_BN_CLICKED(IDC_OPTIONS_RESET, OnReset)
@@ -861,6 +917,7 @@ BOOL CPPageSheet::OnInitDialog()
 	}
 
 	if (!m_bLockPage) {
+		InitResizing();
 		UpdateChanges();
 		UpdateInfo();
 		m_clrLastAccent = AfxGetAppSettings().clrAccent;
@@ -976,10 +1033,255 @@ BOOL CPPageSheet::OnEraseBkgnd(CDC* pDC)
 		CRect rc;
 		GetClientRect(rc);
 		pDC->FillSolidRect(rc, DarkTheme::FaceColor());
-		return TRUE;
+	} else {
+		__super::OnEraseBkgnd(pDC);
 	}
 
-	return __super::OnEraseBkgnd(pDC);
+	if (m_bResizable && !IsZoomed()) {
+		const CRect rcGrip = GetGripRect();
+		const int size = rcGrip.Width() * 10;
+		CSvgDraw svg(rcGrip.Width(), rcGrip.Height(), size, size);
+		CStringA path;
+		path.Format("M%d %dL%d %dM%d %dL%d %d", size * 25 / 100, size * 80 / 100, size * 80 / 100, size * 25 / 100, size * 55 / 100, size * 80 / 100, size * 80 / 100, size * 55 / 100);
+		svg.Line(path, OptionsColor::DimText(), std::max(size / 14, 10));
+		DrawSvg(pDC, rcGrip.left, rcGrip.top, svg.Get());
+	}
+
+	return TRUE;
+}
+
+int CPPageSheet::ScaleUnits(const int value) const
+{
+	return MulDiv(value, m_nIconSize, 18);
+}
+
+CRect CPPageSheet::GetGripRect() const
+{
+	CRect rc;
+	GetClientRect(&rc);
+	const int size = ScaleUnits(16);
+	return CRect(rc.right - size, rc.bottom - size, rc.right, rc.bottom);
+}
+
+// Must be called when all controls have their final position.
+void CPPageSheet::InitResizing()
+{
+	const HWND hPage = PropSheet_GetCurrentPageHwnd(m_hWnd);
+	if (!hPage || !m_pPageFrame || !m_viewMode.m_hWnd || !m_edSearch.m_hWnd) {
+		return;
+	}
+	auto GetRect = [&](const HWND hWnd) {
+		CRect rc;
+		if (hWnd) {
+			::GetWindowRect(hWnd, &rc);
+			ScreenToClient(&rc);
+		}
+		return rc;
+	};
+	CRect rcClient;
+	GetClientRect(&rcClient);
+
+	m_base.client = rcClient.Size();
+	m_base.tree   = GetRect(GetPageTreeControl()->GetSafeHwnd());
+	m_base.search = GetRect(m_edSearch);
+	m_base.frame  = GetRect(m_pPageFrame->GetSafeHwnd());
+	m_base.page   = GetRect(hPage);
+	m_base.info   = GetRect(m_info.m_hWnd);
+	m_base.mode   = GetRect(m_viewMode);
+	m_base.reset  = GetRect(m_btnReset);
+	m_base.undo   = GetRect(m_btnUndo);
+	for (const UINT id : { (UINT)IDOK, (UINT)IDCANCEL, (UINT)ID_APPLY_NOW, (UINT)IDHELP }) {
+		if (CWnd* pButton = GetDlgItem(id)) {
+			m_base.buttons.emplace_back(id, GetRect(pButton->m_hWnd));
+		}
+	}
+
+	// the texts have the same size as in the row for the explanation
+	const CRect rcSide(0, 0, ScaleUnits(300), ScaleUnits(400));
+	const int frameWidth = std::max((int)m_base.frame.Width(), 1);
+	m_side.Create(this, rcSide, std::max(570 * rcSide.Width() / frameWidth, 1), std::max(570 * rcSide.Height() / frameWidth, 1), IDC_OPTIONS_SIDE);
+	m_side.ModifyStyle(WS_TABSTOP | WS_VISIBLE, 0);
+
+	ModifyStyle(0, WS_THICKFRAME | WS_MAXIMIZEBOX);
+	GetSystemMenu(TRUE); // with the commands for the size
+	SetWindowPos(nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+	CRect rcWindow;
+	GetWindowRect(&rcWindow);
+	GetClientRect(&rcClient);
+	const CSize border(rcWindow.Width() - rcClient.Width(), rcWindow.Height() - rcClient.Height());
+	m_base.window = m_base.client + border;
+	m_bResizable = true;
+
+	MONITORINFO mi = { sizeof(mi) };
+	::GetMonitorInfoW(::MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &mi);
+	const CRect rcWork(mi.rcWork);
+
+	const auto& s = AfxGetAppSettings();
+	CSize size(m_base.window.cx + ScaleUnits(310), m_base.window.cy + ScaleUnits(60)); // with the third column
+	if (s.nOptionsWidth > 0 && s.nOptionsHeight > 0) {
+		size = CSize(ScaleUnits(s.nOptionsWidth), ScaleUnits(s.nOptionsHeight));
+	}
+	size.cx = std::max(std::min((int)size.cx, rcWork.Width()), (int)m_base.window.cx);
+	size.cy = std::max(std::min((int)size.cy, rcWork.Height()), (int)m_base.window.cy);
+	const CPoint center = rcWindow.CenterPoint();
+	const int left = std::max(std::min((int)(center.x - size.cx / 2), (int)(rcWork.right - size.cx)), (int)rcWork.left);
+	const int top  = std::max(std::min((int)(center.y - size.cy / 2), (int)(rcWork.bottom - size.cy)), (int)rcWork.top);
+	SetWindowPos(nullptr, left, top, size.cx, size.cy, SWP_NOZORDER | SWP_NOACTIVATE);
+	if (s.bOptionsMaximized) {
+		ShowWindow(SW_SHOWMAXIMIZED);
+	}
+	UpdateSheetLayout();
+}
+
+void CPPageSheet::UpdateSheetLayout()
+{
+	if (!m_bResizable || IsIconic()) {
+		return;
+	}
+
+	CRect rcClient;
+	GetClientRect(&rcClient);
+	const int dx = std::max((int)(rcClient.Width() - m_base.client.cx), 0);
+	const int dy = std::max((int)(rcClient.Height() - m_base.client.cy), 0);
+
+	// The page gets a part of the additional width, the third column the other part.
+	const int gap       = ScaleUnits(10);
+	const int minSide   = ScaleUnits(230);
+	const int pageWidth = m_base.frame.Width();
+	int side = 0;
+	int tree = 0;
+	int page = pageWidth + dx;
+	if (dx >= minSide + gap) {
+		side = std::clamp(dx * 45 / 100, std::min(ScaleUnits(290), dx - gap), ScaleUnits(520));
+		page = pageWidth + dx - gap - side;
+		const int maxPage = pageWidth * 18 / 10;
+		if (page > maxPage) {
+			tree = std::min(page - maxPage, m_base.tree.Width() * 4 / 10);
+			side += page - maxPage - tree;
+			page = maxPage;
+		}
+	}
+	const bool bSide = side > 0;
+
+	HDWP hDWP = ::BeginDeferWindowPos(16);
+	auto Move = [&](const HWND hWnd, const CRect& rc, const UINT flags = 0) {
+		if (hWnd && hDWP) {
+			hDWP = ::DeferWindowPos(hDWP, hWnd, nullptr, rc.left, rc.top, rc.Width(), rc.Height(), SWP_NOZORDER | SWP_NOACTIVATE | flags);
+		}
+	};
+	auto MoveBy = [](CRect rc, const int x, const int y) {
+		rc.OffsetRect(x, y);
+		return rc;
+	};
+
+	CRect rcFrame(m_base.frame);
+	rcFrame.left  += tree;
+	rcFrame.right  = rcFrame.left + page;
+	rcFrame.bottom += dy;
+	CRect rcInfo(m_base.info);
+	if (m_info.m_hWnd) {
+		if (bSide) {
+			rcFrame.bottom += m_base.info.bottom - m_base.frame.bottom;
+		}
+		rcInfo.OffsetRect(tree, dy);
+		rcInfo.right = rcFrame.right;
+		Move(m_info, rcInfo, bSide ? SWP_HIDEWINDOW : SWP_SHOWWINDOW);
+	}
+	Move(m_pPageFrame->GetSafeHwnd(), rcFrame);
+	Move(m_hitList, rcFrame);
+	if (m_side.m_hWnd) {
+		const CRect rcSide(rcFrame.right + gap, rcFrame.top, rcFrame.right + gap + side, rcFrame.bottom);
+		Move(m_side, bSide ? rcSide : CRect(0, 0, 10, 10), bSide ? SWP_SHOWWINDOW : SWP_HIDEWINDOW);
+	}
+
+	CRect rcTree(m_base.tree);
+	rcTree.right  += tree;
+	rcTree.bottom += dy;
+	Move(GetPageTreeControl()->GetSafeHwnd(), rcTree);
+	CRect rcSearch(m_base.search);
+	rcSearch.right += tree;
+	Move(m_edSearch, rcSearch);
+
+	CRect rcMode(m_base.mode);
+	rcMode.OffsetRect(0, dy);
+	rcMode.right += tree;
+	Move(m_viewMode, rcMode);
+	Move(m_btnReset, MoveBy(m_base.reset, tree, dy));
+	Move(m_btnUndo, MoveBy(m_base.undo, tree, dy));
+	for (const auto& [id, rc] : m_base.buttons) {
+		if (CWnd* pButton = GetDlgItem(id)) {
+			Move(pButton->m_hWnd, MoveBy(rc, dx, dy));
+		}
+	}
+	if (hDWP) {
+		::EndDeferWindowPos(hDWP);
+	}
+
+	m_rcPage.SetRect(rcFrame.left + m_base.page.left - m_base.frame.left, rcFrame.top + m_base.page.top - m_base.frame.top,
+		rcFrame.right - (m_base.frame.right - m_base.page.right), rcFrame.bottom - (m_base.frame.bottom - m_base.page.bottom));
+	if (const HWND hPage = PropSheet_GetCurrentPageHwnd(m_hWnd)) {
+		::SetWindowPos(hPage, nullptr, m_rcPage.left, m_rcPage.top, m_rcPage.Width(), m_rcPage.Height(), SWP_NOZORDER | SWP_NOACTIVATE);
+	}
+
+	UpdateTreeItemHeight();
+	m_sidePage = 0;
+	Invalidate();
+}
+
+void CPPageSheet::OnSize(UINT nType, int cx, int cy)
+{
+	__super::OnSize(nType, cx, cy);
+	UpdateSheetLayout();
+}
+
+void CPPageSheet::OnGetMinMaxInfo(MINMAXINFO* lpMMI)
+{
+	__super::OnGetMinMaxInfo(lpMMI);
+	if (m_bResizable) {
+		lpMMI->ptMinTrackSize.x = m_base.window.cx;
+		lpMMI->ptMinTrackSize.y = m_base.window.cy;
+	}
+}
+
+LRESULT CPPageSheet::OnNcHitTest(CPoint point)
+{
+	if (m_bResizable && !IsZoomed()) {
+		CPoint pt(point);
+		ScreenToClient(&pt);
+		if (GetGripRect().PtInRect(pt)) {
+			return HTBOTTOMRIGHT;
+		}
+	}
+	return __super::OnNcHitTest(point);
+}
+
+void CPPageSheet::OnDestroy()
+{
+	if (m_bResizable) {
+		WINDOWPLACEMENT wp = { sizeof(wp) };
+		if (GetWindowPlacement(&wp)) {
+			auto& s = AfxGetAppSettings();
+			const CRect rc(wp.rcNormalPosition);
+			s.nOptionsWidth     = MulDiv(rc.Width(), 18, m_nIconSize);
+			s.nOptionsHeight    = MulDiv(rc.Height(), 18, m_nIconSize);
+			s.bOptionsMaximized = wp.showCmd == SW_SHOWMAXIMIZED;
+		}
+	}
+	__super::OnDestroy();
+}
+
+// Text of an option, for a list or an edit control it is the text in front of it.
+CStringW CPPageSheet::GetOptionTitle(const int page, const UINT control)
+{
+	if (m_pageTexts.empty()) {
+		LoadPageTexts();
+	}
+	for (const auto& item : m_pageTexts) {
+		if (item.page == page && item.filter.IsEmpty() && item.control == control) {
+			return item.text; // the first text of the page is its name
+		}
+	}
+	return {};
 }
 
 void CPPageSheet::OnContextMenu(CWnd* /*pWnd*/, CPoint /*point*/)
@@ -1118,6 +1420,75 @@ void COptionsInfo::Build(CSvgDraw& svg)
 	const bool bOneLine = GetTextWidth(m_text, 120, false) <= m_width - 440;
 	AddText(CRect(380, bOneLine ? 0 : std::max(y - 170, 0), m_width - 60, m_height), m_text, 120, Text(),
 		bOneLine ? DT_LEFT | DT_VCENTER | DT_SINGLELINE : DT_LEFT | DT_WORDBREAK | DT_END_ELLIPSIS);
+}
+
+// COptionsSide
+
+void COptionsSide::SetOption(const UINT page, const CStringW& title, const CStringW& text)
+{
+	if (m_page != page || m_title != title || m_text != text) {
+		m_page  = page;
+		m_title = title;
+		m_text  = text;
+		Invalidate();
+	}
+}
+
+void COptionsSide::Build(CSvgDraw& svg)
+{
+	using namespace OptionsColor;
+
+	const int left  = 130;
+	const int right = m_width - 130;
+	svg.Rect(0, 0, m_width, m_height, 60, Card());
+	AddText(CRect(left, 60, right, 300), ResStr(IDS_OPTIONS_PREVIEW), 140, Text(), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS, true);
+
+	const auto& s = AfxGetAppSettings();
+	const bool bTiles = s.nBarStyle != BAR_STYLE_CONSOLE;
+	mini_player_t player;
+	player.back           = ThemeRGB(10, 10, 14);
+	player.tile           = bTiles ? ThemeRGB(55, 40, 74) : ThemeRGB(45, 50, 55);
+	player.accent         = s.clrAccent;
+	player.barStyle       = s.nBarStyle;
+	player.barSize        = s.nBarSize;
+	player.bThemeMessage  = s.bOSDThemeStyle;
+	player.messageOpacity = std::max(100 - s.nOSDTransparent * 100 / 255, 12);
+	switch (m_page) {
+		case IDD_PPAGEFULLSCREEN:
+			player.bTopBar = true;
+			break;
+		case IDD_PPAGESUBTITLES:
+		case IDD_PPAGESUBSTYLE:
+		case IDD_PPAGESUBRENDERING:
+			player.bSubtitle = true;
+			break;
+		case IDD_PPAGEPLAYER:
+		case IDD_PPAGEPLAYBACK:
+		case IDD_PPAGEFORMATS:
+			player.bPlaylist = true;
+			break;
+		default:
+			player.bMessage = true;
+			break;
+	}
+	const int width  = right - left;
+	const int height = std::min(width * 62 / 100, m_height * 45 / 100);
+	DrawMiniPlayer(svg, left, 330, width, height, player);
+
+	int top = 330 + height + 160;
+	auto AddLines = [&](const CStringW& text, const int size, const COLORREF color, const bool bBold) {
+		// words are not split, so a line has some free space
+		const int lines = GetTextWidth(text, size, bBold) * 115 / 100 / std::max(width, 1) + 1;
+		const int bottom = std::min(top + lines * size * 14 / 10, m_height - 60);
+		if (bottom > top) {
+			AddText(CRect(left, top, right, bottom), text, size, color, DT_LEFT | DT_WORDBREAK | DT_END_ELLIPSIS, bBold);
+		}
+		top = bottom + size / 2;
+	};
+	if (m_title.GetLength()) {
+		AddLines(m_title, 130, AccentInk(), true);
+	}
+	AddLines(m_text.GetLength() ? m_text : CStringW(ResStr(IDS_OPTIONS_SIDE_HINT)), 120, Text(), false);
 }
 
 // COptionsHitList

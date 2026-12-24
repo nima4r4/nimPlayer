@@ -96,6 +96,8 @@ END_MESSAGE_MAP()
 
 bool COptionsCanvas::Create(CWnd* pParent, const CRect& rect, const int unitsX, const int unitsY, const UINT id)
 {
+	m_unitsX = unitsX;
+	m_unitsY = unitsY;
 	m_scale = std::max(std::min(rect.Width() * 1000 / unitsX, rect.Height() * 1000 / unitsY), 100);
 
 	return !!CWnd::Create(AfxRegisterWndClass(0, ::LoadCursorW(nullptr, IDC_ARROW)), L"",
@@ -218,6 +220,9 @@ void COptionsCanvas::OnPaint()
 void COptionsCanvas::OnSize(UINT nType, int cx, int cy)
 {
 	__super::OnSize(nType, cx, cy);
+	if (m_bZoom && m_unitsX > 0 && m_unitsY > 0) {
+		m_scale = std::max(std::min(cx * 1000 / m_unitsX, cy * 1000 / m_unitsY), 100);
+	}
 	Invalidate();
 }
 

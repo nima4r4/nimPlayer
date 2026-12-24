@@ -287,6 +287,7 @@ BOOL CPPageMouse::OnInitDialog()
 
 	CRect rcPicture(5, 134, 291, 243);
 	MapDialogRect(&rcPicture);
+	m_picture.SetZoom(true);
 	m_picture.Create(this, rcPicture, 572, 218, IDC_OPTIONS_MOUSEPICTURE);
 
 	CRect rcMode(5, 245, 135, 258);

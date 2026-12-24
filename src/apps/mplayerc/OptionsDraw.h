@@ -83,6 +83,9 @@ struct mini_player_t {
 	bool     bMessage = false; // show a message on the video
 	bool     bThemeMessage = false;
 	int      messageOpacity = 90; // percent
+	bool     bTopBar   = false; // bar with the icons in fullscreen mode
+	bool     bSubtitle = false;
+	bool     bPlaylist = false;
 };
 void DrawMiniPlayer(CSvgDraw& svg, const int left, const int top, const int width, const int height, const mini_player_t& player);
 

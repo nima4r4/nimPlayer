@@ -781,6 +781,9 @@ void CAppSettings::ResetSettings()
 
 	nLastUsedPage = 0;
 	bOptionsExpert = true;
+	nOptionsWidth = 0;
+	nOptionsHeight = 0;
+	bOptionsMaximized = false;
 	strProfileName.Empty();
 
 	iStereo3DMode = STEREO3D_AUTO;
@@ -1661,6 +1664,9 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	// Option window
 	profile.ReadUInt(IDS_R_DLG_OPTIONS, IDS_RS_LASTUSEDPAGE, nLastUsedPage);
 	profile.ReadBool(IDS_R_DLG_OPTIONS, IDS_RS_OPTIONSEXPERT, bOptionsExpert);
+	profile.ReadInt(IDS_R_DLG_OPTIONS, IDS_RS_OPTIONSWIDTH, nOptionsWidth, 0, 16384);
+	profile.ReadInt(IDS_R_DLG_OPTIONS, IDS_RS_OPTIONSHEIGHT, nOptionsHeight, 0, 16384);
+	profile.ReadBool(IDS_R_DLG_OPTIONS, IDS_RS_OPTIONSMAXIMIZED, bOptionsMaximized);
 	profile.ReadString(IDS_R_SETTINGS, IDS_RS_PROFILENAME, strProfileName);
 	if (profile.ReadString(IDS_R_DLG_OPTIONS, IDS_R_ACCELCOLWIDTHS, str)) {
 		int ret = swscanf_s(str, L"%d;%d;%d;%d;%d;%d",
@@ -2196,6 +2202,9 @@ void CAppSettings::SaveSettings()
 	// Option window
 	profile.WriteUInt(IDS_R_DLG_OPTIONS, IDS_RS_LASTUSEDPAGE, nLastUsedPage);
 	profile.WriteBool(IDS_R_DLG_OPTIONS, IDS_RS_OPTIONSEXPERT, bOptionsExpert);
+	profile.WriteInt(IDS_R_DLG_OPTIONS, IDS_RS_OPTIONSWIDTH, nOptionsWidth);
+	profile.WriteInt(IDS_R_DLG_OPTIONS, IDS_RS_OPTIONSHEIGHT, nOptionsHeight);
+	profile.WriteBool(IDS_R_DLG_OPTIONS, IDS_RS_OPTIONSMAXIMIZED, bOptionsMaximized);
 	profile.WriteString(IDS_R_SETTINGS, IDS_RS_PROFILENAME, strProfileName);
 	if (AccelTblColWidths[0]) {
 		str.Empty();

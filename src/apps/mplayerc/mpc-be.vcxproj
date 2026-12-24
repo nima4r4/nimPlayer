@@ -130,6 +130,7 @@
     <ClCompile Include="OptionsCanvas.cpp" />
     <ClCompile Include="OptionsDraw.cpp" />
     <ClCompile Include="OptionsHelp.cpp" />
+    <ClCompile Include="OptionsLayout.cpp" />
     <ClCompile Include="OptionsTracker.cpp" />
     <ClCompile Include="PPageDesign.cpp" />
     <ClCompile Include="PPageProfiles.cpp" />
@@ -283,6 +284,7 @@
     <ClInclude Include="OptionsCanvas.h" />
     <ClInclude Include="OptionsDraw.h" />
     <ClInclude Include="OptionsHelp.h" />
+    <ClInclude Include="OptionsLayout.h" />
     <ClInclude Include="OptionsTracker.h" />
     <ClInclude Include="PPageDesign.h" />
     <ClInclude Include="PPageProfiles.h" />

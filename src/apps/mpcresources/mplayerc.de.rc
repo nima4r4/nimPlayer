@@ -3094,6 +3094,8 @@ BEGIN
     IDS_PLAYLIST_FILE "%d Datei"
     IDS_PLAYLIST_SEARCH_TIP "Suchfeld ein- oder ausblenden"
     IDS_PLAYLIST_MENU_TIP "Playlist-Menü"
+    IDS_OPTIONS_PREVIEW "Vorschau"
+    IDS_OPTIONS_SIDE_HINT "Zeige auf eine Option, dann steht hier ihre Erklärung."
     IDS_PROFILE_TITLE "Profile"
     IDS_PROFILE_TEMPLATES "Schnellauswahl"
     IDS_PROFILE_CINEMA "Kino"

@@ -69,6 +69,9 @@ class COptionsCanvas : public CWnd
 
 protected:
 	int m_scale = 1000; // pixels per 1000 units
+	int m_unitsX = 0;
+	int m_unitsY = 0;
+	bool m_bZoom = false;
 	int m_width = 0;    // size of the control in 1/10 units
 	int m_height = 0;
 
@@ -88,6 +91,7 @@ protected:
 public:
 	bool Create(CWnd* pParent, const CRect& rect, const int unitsX, const int unitsY, const UINT id);
 	int  GetHotItem() const { return m_hot; }
+	void SetZoom(const bool bZoom) { m_bZoom = bZoom; } // the drawing grows with the control
 	virtual CStringW GetHelp() const { return {}; } // for the part below the mouse
 
 protected:
