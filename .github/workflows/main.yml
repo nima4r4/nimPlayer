@@ -238,6 +238,46 @@ jobs:
             Click $list $y
           }
 
+          # menu in the title bar
+          $w = New-Object int[] 4
+          [Native.Win]::GetWindowRect($p.MainWindowHandle, $w) | Out-Null
+          Click ($w[0] + 50) ($w[1] + 18)
+          Save-Screen 'titelmenue'; Write-Picture 'titelmenue'
+          [Native.Win]::SetCursorPos($w[0] + 110, $w[1] + 18) | Out-Null; Start-Sleep 1
+          [Native.Win]::SetCursorPos($w[0] + 114, $w[1] + 18) | Out-Null; Start-Sleep 1
+          Save-Screen 'titelmenue-weiter'; Write-Picture 'titelmenue-weiter'
+          [System.Windows.Forms.SendKeys]::SendWait('{ESC}{ESC}')
+
+          # drag a file into the window
+          @'
+          Add-Type -AssemblyName System.Windows.Forms
+          $form = New-Object System.Windows.Forms.Form -Property @{ FormBorderStyle = 'None'; StartPosition = 'Manual'; Left = 0; Top = 0; Width = 90; Height = 40; TopMost = $true }
+          $form.Add_MouseDown({
+            $files = New-Object System.Collections.Specialized.StringCollection
+            $files.Add($env:DRAG_FILE) | Out-Null
+            $data = New-Object System.Windows.Forms.DataObject
+            $data.SetFileDropList($files)
+            $form.DoDragDrop($data, 'Copy') | Out-Null
+          })
+          [System.Windows.Forms.Application]::Run($form)
+          '@ | Set-Content "$env:RUNNER_TEMP\drag.ps1"
+          Copy-Item shots\test.avi shots\test2.avi
+          $env:DRAG_FILE = "$PWD\shots\test2.avi"
+          $drag = Start-Process pwsh -ArgumentList '-Sta', '-WindowStyle', 'Hidden', '-File', "$env:RUNNER_TEMP\drag.ps1" -PassThru
+          Start-Sleep 5
+          $middle = ($w[0] + $w[2]) / 2; $height = ($w[1] + $w[3]) / 2 - 40
+          [Native.Win]::SetCursorPos(30, 20) | Out-Null; Start-Sleep 1
+          [Native.Win]::mouse_event(2, 0, 0, 0, [IntPtr]0); Start-Sleep 1
+          foreach ($x in 60, 200, ($middle - 100), ($middle - 90)) { [Native.Win]::SetCursorPos($x, $height) | Out-Null; Start-Sleep -Milliseconds 300 }
+          Start-Sleep 1; Save-Screen 'ziehen-abspielen'; Write-Picture 'ziehen-abspielen'
+          foreach ($x in 90, 100) { [Native.Win]::SetCursorPos($middle + $x, $height) | Out-Null; Start-Sleep -Milliseconds 300 }
+          Start-Sleep 1; Save-Screen 'ziehen-playlist'; Write-Picture 'ziehen-playlist'
+          [Native.Win]::mouse_event(4, 0, 0, 0, [IntPtr]0); Start-Sleep 2
+          Stop-Process -Id $drag.Id -Force -ErrorAction SilentlyContinue
+          Click $list $y
+          Save-Screen 'ziehen-danach'; Write-Picture 'ziehen-danach'
+          Click $list $y
+
           # fullscreen: the bar must appear without a click, then use its playlist button
           [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]830, [IntPtr]0) | Out-Null
           Start-Sleep 3

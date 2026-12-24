@@ -29,6 +29,7 @@
 #include "MainFrm.h"
 #include "Misc.h"
 #include "OptionsHelp.h"
+#include "DSUtil/HTTPAsync.h"
 
 static const int PAGE_ICON_COUNT = 29; // in the order of the AddOptionsPage() calls
 
@@ -391,7 +392,7 @@ void CPPageSheet::LoadPageTexts()
 		}
 
 		if (pageID == IDD_PPAGEDESIGN) {
-			for (const UINT id : { IDS_DESIGN_THEMES, IDS_DESIGN_ACCENT, IDS_DESIGN_BRIGHTNESS, IDS_DESIGN_SIZE, IDS_DESIGN_MESSAGES }) {
+			for (const UINT id : { IDS_DESIGN_THEMES, IDS_DESIGN_ACCENT, IDS_DESIGN_BRIGHTNESS, IDS_DESIGN_SIZE, IDS_DESIGN_MESSAGES, IDS_MENU_IN_CAPTION }) {
 				Add(ResStr(id), i, 0);
 			}
 			for (const auto& preset : g_ThemePresets) {

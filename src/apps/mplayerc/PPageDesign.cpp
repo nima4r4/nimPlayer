@@ -35,6 +35,7 @@ namespace
 		ITEM_SIZE       = 80, // and the next ones
 		ITEM_MESSAGE    = 90,
 		ITEM_MORE       = 91,
+		ITEM_MENU       = 92,
 	};
 
 	const COLORREF AccentColors[] = {
@@ -78,6 +79,7 @@ BOOL CPPageDesign::OnInitDialog()
 	const auto& s = AfxGetAppSettings();
 	m_nBarSize_Old       = s.nBarSize;
 	m_bOSDThemeStyle_Old = s.bOSDThemeStyle;
+	m_bMenuInCaption_Old = s.bMenuInCaption;
 
 	CRect rc;
 	GetClientRect(&rc);
@@ -91,6 +93,7 @@ BOOL CPPageDesign::OnApply()
 	const auto& s = AfxGetAppSettings();
 	m_nBarSize_Old       = s.nBarSize;
 	m_bOSDThemeStyle_Old = s.bOSDThemeStyle;
+	m_bMenuInCaption_Old = s.bMenuInCaption;
 
 	return __super::OnApply();
 }
@@ -99,6 +102,7 @@ void CPPageDesign::OnCancel()
 {
 	SetBarSize(m_nBarSize_Old);
 	SetMessageStyle(m_bOSDThemeStyle_Old);
+	SetMenuInCaption(m_bMenuInCaption_Old);
 
 	__super::OnCancel();
 }
@@ -117,18 +121,27 @@ void CPPageDesign::SetMessageStyle(const bool bThemeStyle)
 	}
 }
 
+void CPPageDesign::SetMenuInCaption(const bool bMenuInCaption)
+{
+	if (AfxGetAppSettings().bMenuInCaption != bMenuInCaption) {
+		AfxGetMainFrame()->SendMessageW(WM_COMMAND, ID_MENU_IN_CAPTION);
+	}
+}
+
 std::vector<int> CPPageDesign::GetExtraValues()
 {
 	const auto& s = AfxGetAppSettings();
-	return { s.nBarSize, s.bOSDThemeStyle };
+	return { s.nBarSize, s.bOSDThemeStyle, s.bMenuInCaption };
 }
 
 void CPPageDesign::SetExtraValue(const size_t index, const int value)
 {
 	if (index == 0) {
 		SetBarSize(value);
-	} else {
+	} else if (index == 1) {
 		SetMessageStyle(!!value);
+	} else {
+		SetMenuInCaption(!!value);
 	}
 	m_canvas.Invalidate();
 }
@@ -140,6 +153,7 @@ void CPPageDesign::ResetPage()
 	}
 	SetBarSize(BAR_SIZE_MEDIUM);
 	SetMessageStyle(true);
+	SetMenuInCaption(true);
 	SetModified();
 	m_canvas.Invalidate();
 }
@@ -201,12 +215,12 @@ void CPPageDesign::CCanvas::Build(CSvgDraw& svg)
 	}
 
 	// colors and sizes
-	int top = 2170;
+	int top = 2130;
 	Title(60, top, IDS_DESIGN_COLORS);
 
-	top += 310;
+	top += 290;
 	AddText(CRect(60, top, 2700, top + 200), ResStr(IDS_DESIGN_ACCENT), 125, Text());
-	top += 330;
+	top += 320;
 	for (int i = 0; i < (int)std::size(AccentColors); i++) {
 		const int x = 180 + i * 315;
 		if (AccentColors[i] == s.clrAccent) {
@@ -226,7 +240,7 @@ void CPPageDesign::CCanvas::Build(CSvgDraw& svg)
 		AddItem(ITEM_CUSTOM, CRect(x - 140, top - 140, x + 140, top + 140));
 	}
 
-	top += 260;
+	top += 230;
 	Label(top, IDS_DESIGN_BRIGHTNESS);
 	{
 		const int y = top + 120;
@@ -237,7 +251,7 @@ void CPPageDesign::CCanvas::Build(CSvgDraw& svg)
 		AddItem(ITEM_BRIGHTNESS, CRect(SLIDER_LEFT - 80, y - 120, SLIDER_RIGHT + 80, y + 120));
 	}
 
-	top += 340;
+	top += 310;
 	Label(top, IDS_DESIGN_SIZE);
 	const UINT sizes[] = { IDS_BARSIZE_SMALL, IDS_BARSIZE_MEDIUM, IDS_BARSIZE_LARGE };
 	for (int i = 0; i < BAR_SIZE_COUNT; i++) {
@@ -251,14 +265,19 @@ void CPPageDesign::CCanvas::Build(CSvgDraw& svg)
 		}
 	}
 
-	top += 350;
+	top += 320;
 	AddText(CRect(60, top, 2150, top + 240), ResStr(IDS_DESIGN_MESSAGES), 125, Text());
 	DrawSwitch(svg, SLIDER_RIGHT - 360, top + 22, 360, 195, s.bOSDThemeStyle ? SWITCH_ON : SWITCH_OFF, Switch());
 	AddItem(ITEM_MESSAGE, CRect(60, top, SLIDER_RIGHT, top + 240));
 
+	top += 300;
+	AddText(CRect(60, top, 2150, top + 240), ResStr(IDS_MENU_IN_CAPTION), 125, Text());
+	DrawSwitch(svg, SLIDER_RIGHT - 360, top + 22, 360, 195, s.bMenuInCaption ? SWITCH_ON : SWITCH_OFF, Switch());
+	AddItem(ITEM_MENU, CRect(60, top, SLIDER_RIGHT, top + 240));
+
 	// preview
 	const int previewLeft = 2900;
-	Title(previewLeft, 2170, IDS_DESIGN_PREVIEW);
+	Title(previewLeft, 2130, IDS_DESIGN_PREVIEW);
 	mini_player_t player;
 	player.back     = ThemeRGB(10, 10, 14);
 	player.tile     = bTiles ? ThemeRGB(55, 40, 74) : ThemeRGB(45, 50, 55);
@@ -281,6 +300,9 @@ void CPPageDesign::CCanvas::OnItem(const int id, const CPoint& point)
 		CPPageSheet::JumpTo(m_pPage, IDD_PPAGEINTERFACE, 0);
 	} else if (id == ITEM_MESSAGE) {
 		m_pPage->SetMessageStyle(!AfxGetAppSettings().bOSDThemeStyle);
+		m_pPage->SetModified();
+	} else if (id == ITEM_MENU) {
+		m_pPage->SetMenuInCaption(!AfxGetAppSettings().bMenuInCaption);
 		m_pPage->SetModified();
 	} else if (id >= ITEM_SIZE && id < ITEM_SIZE + BAR_SIZE_COUNT) {
 		m_pPage->SetBarSize(id - ITEM_SIZE);

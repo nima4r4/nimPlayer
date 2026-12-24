@@ -68,6 +68,8 @@
 #include <evr9.h>
 #include <Il21dec.h>
 #include "OSD.h"
+#include "CaptionMenu.h"
+#include "DropHint.h"
 #include "LcdSupport.h"
 #include "MpcApi.h"
 #include "filters/renderer/SyncClock/SyncClock.h"
@@ -444,6 +446,11 @@ public:
 	}
 	bool IsCaptionHidden() const {//If no caption, there is no menu bar. But if is no menu bar, then the caption can be.
 		return(!m_bFullScreen && AfxGetAppSettings().iCaptionMenuMode > MODE_HIDEMENU);//!=MODE_SHOWCAPTIONMENU && !=MODE_HIDEMENU
+	}
+	// The menu is shown in the title bar instead of an own line.
+	bool IsMenuInCaption() const {
+		const auto& s = AfxGetAppSettings();
+		return !m_bFullScreen && s.bMenuInCaption && s.iCaptionMenuMode == MODE_SHOWCAPTIONMENU;
 	}
 	bool IsMainMenuVisible() const {
 		return GetMenuBarVisibility() == AFX_MBV_KEEPVISIBLE;
@@ -822,7 +829,8 @@ private: // control bar embedded members
 
 	const UINT CF_URLA = RegisterClipboardFormatW(CFSTR_INETURLA);
 	const UINT CF_URLW = RegisterClipboardFormatW(CFSTR_INETURLW);
-	void DropFiles(std::list<CString>& slFiles);
+	void DropFiles(std::list<CString>& slFiles, const CDropHint::zone_t zone = CDropHint::ZONE_NONE);
+	static bool IsSubtitleFile(const CString& path, const bool bMks);
 
 	void RestoreControlBars();
 	void SaveControlBars();
@@ -980,6 +988,9 @@ public:
 	afx_msg void OnUpdateABRepeat(CCmdUI* pCmdUI);
 
 	afx_msg void OnViewCaptionmenu();
+	afx_msg void OnMenuInCaption();
+	void ApplyCaptionMenuMode();
+	DWORD GetMenuBarMode() const;
 	afx_msg void OnViewNavigation();
 	afx_msg void OnUpdateViewCaptionmenu(CCmdUI* pCmdUI);
 	afx_msg void OnUpdateViewNavigation(CCmdUI* pCmdUI);
@@ -1190,6 +1201,8 @@ public:
 	CPlayerPlaylistBar	m_wndPlaylistBar;
 	CFlyBar				m_wndFlyBar;
 	CFullscreenBar		m_wndFullscreenBar;
+	CCaptionMenu		m_wndCaptionMenu;
+	CDropHint			m_wndDropHint;
 	CPreView			m_wndPreView; // SmartSeek
 	bool				m_bWndPreViewOn = false;
 

@@ -53,12 +53,13 @@ public:
 		int         duration = 0;     // ms, -1: until it is replaced or hidden
 	};
 
-private:
 	struct pixels_t {
 		CSize size;
 		std::vector<uint32_t> data; // premultiplied
 	};
+	static bool DrawText(pixels_t& pixels, const CString& text, CRect rect, CFont& font, const COLORREF color, const UINT format);
 
+private:
 	CMainFrame* m_pMainFrame;
 	CWnd*      m_pParent = nullptr;
 
@@ -77,8 +78,6 @@ private:
 	bool Render();
 	void SetPosition();
 	void UpdateLayer();
-
-	static bool DrawText(pixels_t& pixels, const CString& text, CRect rect, CFont& font, const COLORREF color, const UINT format);
 
 public:
 	CThemeOSD(CMainFrame* pMainFrame);

@@ -383,6 +383,7 @@
 #define ID_PLAY_JUMPFORWARD             1216
 #define ID_MENU_JUMPBUTTON              1217
 #define ID_OSD_THEMESTYLE               1218
+#define ID_MENU_IN_CAPTION              1219
 // range for the seconds of the jump buttons
 #define ID_JUMPBUTTON_START             1220
 #define ID_JUMPBUTTON_END               1229
@@ -2138,12 +2139,16 @@
 #define IDS_HELP_QUICK                  44379
 #define IDS_HELP_DESIGN                 44380
 #define IDS_HELP_PROFILES               44381
+#define IDS_MENU_IN_CAPTION             44382
+#define IDS_DROP_PLAY                   44383
+#define IDS_DROP_APPEND                 44384
+#define IDS_DROP_SUBTITLE               44385
 
 // Next default values for new objects
 //
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        44382
+#define _APS_NEXT_RESOURCE_VALUE        44386
 #define _APS_NEXT_COMMAND_VALUE         1204
 #define _APS_NEXT_CONTROL_VALUE         22054
 #define _APS_NEXT_SYMED_VALUE           24044

@@ -3288,6 +3288,10 @@ BEGIN
     IDS_HELP_QUICK "Die wichtigsten Schalter auf einen Blick. Sie ändern dieselben Optionen wie die anderen Seiten."
     IDS_HELP_DESIGN "Themen, Farben und Größen. Du siehst jede Änderung sofort im Player, Abbrechen nimmt sie zurück."
     IDS_HELP_PROFILES "Alle Einstellungen unter einem Namen speichern und wechseln, zum Beispiel für Filme und Musik."
+    IDS_MENU_IN_CAPTION "Menü in der Titelzeile"
+    IDS_DROP_PLAY "Jetzt abspielen"
+    IDS_DROP_APPEND "An die Playlist hängen"
+    IDS_DROP_SUBTITLE "Als Untertitel verwenden"
 END
 
 STRINGTABLE

@@ -730,6 +730,7 @@ public:
 	bool			bDarkMenu;
 	bool			bDarkTitle;
 	bool			bDarkDialogs; // extend the dark theme to Options and the other dialogs (default)
+	bool			bMenuInCaption; // the menu and the title share one line
 	COLORREF		clrFaceABGR;
 	COLORREF		clrOutlineABGR;
 	COLORREF		clrAccent; // played part of the seekbar, time display, active playlist item

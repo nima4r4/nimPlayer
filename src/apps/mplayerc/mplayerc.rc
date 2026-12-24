@@ -3301,6 +3301,10 @@ BEGIN
     IDS_HELP_QUICK "The most used switches at a glance. They change the same options as the other pages."
     IDS_HELP_DESIGN "Themes, colors and sizes. You see every change in the player right away, Cancel takes it back."
     IDS_HELP_PROFILES "Store all options under a name and switch between them, for example for films and music."
+    IDS_MENU_IN_CAPTION "Menu in the title bar"
+    IDS_DROP_PLAY "Play now"
+    IDS_DROP_APPEND "Add to the playlist"
+    IDS_DROP_SUBTITLE "Use as subtitles"
 END
 
 STRINGTABLE

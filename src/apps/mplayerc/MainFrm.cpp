@@ -374,6 +374,7 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_COMMAND_RANGE(ID_THEME_START, ID_THEME_END, OnThemePreset)
 	ON_COMMAND_RANGE(ID_BARSIZE_START, ID_BARSIZE_END, OnBarSize)
 	ON_COMMAND(ID_OSD_THEMESTYLE, OnOSDThemeStyle)
+	ON_COMMAND(ID_MENU_IN_CAPTION, OnMenuInCaption)
 	ON_COMMAND_RANGE(ID_PLAY_JUMPBACKWARD, ID_PLAY_JUMPFORWARD, OnPlayJumpButton)
 	ON_UPDATE_COMMAND_UI_RANGE(ID_PLAY_JUMPBACKWARD, ID_PLAY_JUMPFORWARD, OnUpdatePlaySeek)
 	ON_COMMAND(ID_MENU_JUMPBUTTON, OnMenuJumpButton)
@@ -655,6 +656,8 @@ CMainFrame::CMainFrame() :
 	m_wndStatusBar(this),
 	m_wndFlyBar(this),
 	m_wndFullscreenBar(this),
+	m_wndCaptionMenu(this),
+	m_wndDropHint(this),
 	m_wndPreView(this),
 	m_wndPlaylistBar(this),
 	m_wndCaptureBar(this),
@@ -843,6 +846,8 @@ int CMainFrame::OnCreate(LPCREATESTRUCT lpCreateStruct)
 	DarkTheme::InstallMessageBoxHook();
 
 	m_fileDropTarget.Register(this);
+	m_wndCaptionMenu.Create();
+	m_wndDropHint.Create();
 
 	GetDesktopWindow()->GetWindowRect(&m_rcDesktop);
 
@@ -1090,11 +1095,39 @@ void CMainFrame::OnClose()
 
 DROPEFFECT CMainFrame::OnDragEnter(COleDataObject* pDataObject, DWORD dwKeyState, CPoint point)
 {
-	return DROPEFFECT_NONE;
+	const DROPEFFECT effect = OnDragOver(pDataObject, dwKeyState, point);
+
+	if (effect != DROPEFFECT_NONE && !m_bIsMadVRExclusiveMode && !m_bIsMPCVRExclusiveMode) {
+		bool bSubtitle = false;
+		if (m_eMediaLoadState == MLS_LOADED && pDataObject->IsDataAvailable(CF_HDROP)) {
+			if (HGLOBAL hGlobal = pDataObject->GetGlobalData(CF_HDROP)) {
+				if (HDROP hDrop = (HDROP)GlobalLock(hGlobal)) {
+					const UINT nFiles = ::DragQueryFileW(hDrop, UINT_MAX, nullptr, 0);
+					bSubtitle = nFiles > 0;
+					for (UINT iFile = 0; iFile < nFiles && bSubtitle; iFile++) {
+						bSubtitle = IsSubtitleFile(GetDragQueryFileName(hDrop, iFile), !m_pDVS);
+					}
+					GlobalUnlock(hGlobal);
+				}
+				GlobalFree(hGlobal);
+			}
+		}
+
+		CRect rc;
+		m_wndView.GetWindowRect(&rc);
+		m_wndDropHint.Show(rc, bSubtitle);
+		::GetCursorPos(&point);
+		m_wndDropHint.Move(point);
+	}
+
+	return effect;
 }
 
 DROPEFFECT CMainFrame::OnDragOver(COleDataObject* pDataObject, DWORD dwKeyState, CPoint point)
 {
+	::GetCursorPos(&point);
+	m_wndDropHint.Move(point);
+
 	return (pDataObject->IsDataAvailable(CF_HDROP) ||
 			pDataObject->IsDataAvailable(CF_URLW) ||
 			pDataObject->IsDataAvailable(CF_URLA) ||
@@ -1106,6 +1139,9 @@ DROPEFFECT CMainFrame::OnDragOver(COleDataObject* pDataObject, DWORD dwKeyState,
 
 BOOL CMainFrame::OnDrop(COleDataObject* pDataObject, DROPEFFECT dropEffect, CPoint point)
 {
+	const auto zone = m_wndDropHint.GetZone();
+	m_wndDropHint.Hide();
+
 	BOOL bResult = FALSE;
 	CLIPFORMAT cfFormat = 0;
 
@@ -1123,7 +1159,7 @@ BOOL CMainFrame::OnDrop(COleDataObject* pDataObject, DROPEFFECT dropEffect, CPoi
 					slFiles.emplace_back(ParseFileName(fn));
 				}
 				::DragFinish(hDrop);
-				DropFiles(slFiles);
+				DropFiles(slFiles, zone);
 				bResult = TRUE;
 			}
 			GlobalUnlock(hGlobal);
@@ -1159,7 +1195,7 @@ BOOL CMainFrame::OnDrop(COleDataObject* pDataObject, DROPEFFECT dropEffect, CPoi
 					}
 
 					if (!slFiles.empty()) {
-						DropFiles(slFiles);
+						DropFiles(slFiles, zone);
 						bResult = TRUE;
 					}
 				}
@@ -1182,6 +1218,7 @@ DROPEFFECT CMainFrame::OnDropEx(COleDataObject* pDataObject, DROPEFFECT dropDefa
 
 void CMainFrame::OnDragLeave()
 {
+	m_wndDropHint.Hide();
 }
 
 DROPEFFECT CMainFrame::OnDragScroll(DWORD dwKeyState, CPoint point)
@@ -1703,6 +1740,7 @@ void CMainFrame::OnGetMinMaxInfo(MINMAXINFO* lpMMI)
 		}
 		lpMMI->ptMinTrackSize.x = std::max(lpMMI->ptMinTrackSize.x, x);
 	}
+	lpMMI->ptMinTrackSize.x = std::max(lpMMI->ptMinTrackSize.x, (LONG)m_wndCaptionMenu.GetMinWidth());
 
 	if (IsWindow(m_wndToolBar.m_hWnd) && m_wndToolBar.IsVisible()) {
 		lpMMI->ptMinTrackSize.x = std::max((LONG)m_wndToolBar.GetMinWidth(), lpMMI->ptMinTrackSize.x);
@@ -6126,7 +6164,16 @@ void CMainFrame::OnFileReOpen()
 	OpenCurPlaylistItem();
 }
 
-void CMainFrame::DropFiles(std::list<CString>& slFiles)
+bool CMainFrame::IsSubtitleFile(const CString& path, const bool bMks)
+{
+	const CString ext = GetFileExt(path).Mid(1).MakeLower(); // extension without a dot
+
+	return (bMks || ext != L"mks") && std::any_of(std::cbegin(Subtitle::s_SubFileExts), std::cend(Subtitle::s_SubFileExts), [&](LPCWSTR subExt) {
+		return ext == subExt;
+	});
+}
+
+void CMainFrame::DropFiles(std::list<CString>& slFiles, const CDropHint::zone_t zone/* = CDropHint::ZONE_NONE*/)
 {
 	SetForegroundWindow();
 
@@ -6134,20 +6181,9 @@ void CMainFrame::DropFiles(std::list<CString>& slFiles)
 		return;
 	}
 
-	bool bIsValidSubExtAll = true;
-
-	for (const auto& fname : slFiles) {
-		const CString ext = GetFileExt(fname).Mid(1).MakeLower(); // extension without a dot
-
-		const bool validate_ext = std::any_of(std::cbegin(Subtitle::s_SubFileExts), std::cend(Subtitle::s_SubFileExts), [&](LPCWSTR subExt) {
-			return ext == subExt;
-		});
-
-		if (!validate_ext || (m_pDVS && ext == "mks")) {
-			bIsValidSubExtAll = false;
-			break;
-		}
-	}
+	const bool bIsValidSubExtAll = std::all_of(slFiles.cbegin(), slFiles.cend(), [&](const CString& fname) {
+		return IsSubtitleFile(fname, !m_pDVS);
+	});
 
 	if (bIsValidSubExtAll && m_eMediaLoadState == MLS_LOADED) {
 		if (m_pCAP || m_pDVS) {
@@ -6189,7 +6225,7 @@ void CMainFrame::DropFiles(std::list<CString>& slFiles)
 		return;
 	}
 
-	if (m_wndPlaylistBar.IsWindowVisible()) {
+	if (zone == CDropHint::ZONE_NONE ? m_wndPlaylistBar.IsWindowVisible() : zone == CDropHint::ZONE_APPEND) {
 		if (slFiles.size() == 1 && OpenYoutubePlaylist(slFiles.front(), TRUE)) {
 			return;
 		}
@@ -7558,6 +7594,30 @@ void CMainFrame::OnViewCaptionmenu()
 	s.iCaptionMenuMode++;
 	s.iCaptionMenuMode %= MODE_COUNT; // three states: normal->borderless->frame only->
 
+	ApplyCaptionMenuMode();
+}
+
+void CMainFrame::OnMenuInCaption()
+{
+	CAppSettings& s = AfxGetAppSettings();
+	s.bMenuInCaption = !s.bMenuInCaption;
+
+	if (s.iCaptionMenuMode == MODE_SHOWCAPTIONMENU) {
+		ApplyCaptionMenuMode();
+	}
+}
+
+DWORD CMainFrame::GetMenuBarMode() const
+{
+	const CAppSettings& s = AfxGetAppSettings();
+	return s.iCaptionMenuMode == MODE_SHOWCAPTIONMENU && !s.bMenuInCaption ?
+		AFX_MBV_KEEPVISIBLE : AFX_MBV_DISPLAYONFOCUS | AFX_MBV_DISPLAYONF10;
+}
+
+void CMainFrame::ApplyCaptionMenuMode()
+{
+	const CAppSettings& s = AfxGetAppSettings();
+
 	if (m_bFullScreen) {
 		return;
 	}
@@ -7581,7 +7641,7 @@ void CMainFrame::OnViewCaptionmenu()
 
 	switch (s.iCaptionMenuMode) {
 		case MODE_SHOWCAPTIONMENU:	// borderless -> normal
-			dwMenuFlags = AFX_MBV_KEEPVISIBLE;
+			dwMenuFlags = GetMenuBarMode();
 			dwAdd |= (WS_CAPTION | WS_THICKFRAME);
 			dwRemove &= ~(WS_CAPTION | WS_THICKFRAME);
 			break;
@@ -7622,6 +7682,7 @@ void CMainFrame::OnViewCaptionmenu()
 
 	FlyBarSetPos();
 	OSDBarSetPos();
+	m_wndCaptionMenu.Update();
 }
 
 void CMainFrame::OnUpdateViewCaptionmenu(CCmdUI* pCmdUI)
@@ -10947,7 +11008,7 @@ void CMainFrame::SetDefaultWindowRect(int iMonitor, const bool bLastCall)
 	const auto ptLastWindowPos  = s.ptLastWindowPos;
 	const auto szLastWindowSize = s.szLastWindowSize;
 
-	if (s.iCaptionMenuMode != MODE_SHOWCAPTIONMENU) {
+	if (GetMenuBarMode() != AFX_MBV_KEEPVISIBLE) {
 		if (s.iCaptionMenuMode == MODE_FRAMEONLY) {
 			ModifyStyle(WS_CAPTION, 0, SWP_NOZORDER);
 		} else if (s.iCaptionMenuMode == MODE_BORDERLESS) {
@@ -11349,8 +11410,7 @@ void CMainFrame::ToggleFullscreen(bool fToNearest, bool fSwitchScreenResWhenHasT
 
 	SetMenuBarState(AFX_MBS_HIDDEN);
 	if (!m_bFullScreen) {
-		SetMenuBarVisibility(s.iCaptionMenuMode == MODE_SHOWCAPTIONMENU ?
-							 AFX_MBV_KEEPVISIBLE : AFX_MBV_DISPLAYONFOCUS | AFX_MBV_DISPLAYONF10);
+		SetMenuBarVisibility(GetMenuBarMode());
 	}
 
 	const UINT nFlags = m_bFullScreen ? SWP_NOSENDCHANGING : SWP_NOSENDCHANGING | SWP_NOACTIVATE;
@@ -15482,6 +15542,7 @@ void CMainFrame::SetupThemeMenu()
 	}
 	submenu.AppendMenuW(MF_SEPARATOR);
 	submenu.AppendMenuW(MF_BYCOMMAND | MF_STRING | MF_ENABLED | (s.bOSDThemeStyle ? MF_CHECKED : 0), ID_OSD_THEMESTYLE, ResStr(IDS_OSD_THEMESTYLE));
+	submenu.AppendMenuW(MF_BYCOMMAND | MF_STRING | MF_ENABLED | (s.bMenuInCaption ? MF_CHECKED : 0), ID_MENU_IN_CAPTION, ResStr(IDS_MENU_IN_CAPTION));
 }
 
 void CMainFrame::SetupAudioSubMenu()
@@ -19707,6 +19768,17 @@ LRESULT CMainFrame::WindowProc(UINT message, WPARAM wParam, LPARAM lParam)
 		ret = __super::WindowProc(message, wParam, lParam);
 	}
 
+	switch (message) {
+		case WM_NCACTIVATE:
+			m_wndCaptionMenu.SetActive(!!wParam);
+			[[fallthrough]];
+		case WM_WINDOWPOSCHANGED:
+		case WM_SHOWWINDOW:
+		case WM_SETTEXT:
+			m_wndCaptionMenu.Update();
+			break;
+	}
+
 	return ret;
 }
 
@@ -21138,6 +21210,7 @@ void CMainFrame::RefreshTheme()
 	ResetMenu();
 	m_wndStatusBar.SetMenu();
 	Invalidate();
+	m_wndCaptionMenu.Update();
 }
 
 void CMainFrame::ResetMenu()

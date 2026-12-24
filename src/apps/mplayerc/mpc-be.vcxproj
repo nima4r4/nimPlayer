@@ -124,6 +124,9 @@
     <ClCompile Include="PlayerFlyBar.cpp" />
     <ClCompile Include="BarStyle.cpp" />
     <ClCompile Include="ThemeOSD.cpp" />
+    <ClCompile Include="CaptionMenu.cpp" />
+    <ClCompile Include="DropHint.cpp" />
+    <ClCompile Include="LayerWindow.cpp" />
     <ClCompile Include="OptionsCanvas.cpp" />
     <ClCompile Include="OptionsDraw.cpp" />
     <ClCompile Include="OptionsHelp.cpp" />
@@ -274,6 +277,9 @@
     <ClInclude Include="PlayerFlyBar.h" />
     <ClInclude Include="BarStyle.h" />
     <ClInclude Include="ThemeOSD.h" />
+    <ClInclude Include="CaptionMenu.h" />
+    <ClInclude Include="DropHint.h" />
+    <ClInclude Include="LayerWindow.h" />
     <ClInclude Include="OptionsCanvas.h" />
     <ClInclude Include="OptionsDraw.h" />
     <ClInclude Include="OptionsHelp.h" />

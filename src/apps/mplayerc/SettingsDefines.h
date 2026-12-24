@@ -237,6 +237,7 @@
 #define IDS_RS_DARKMENU						L"DarkMenu"
 #define IDS_RS_DARKTITLE					L"DarkTitle"
 #define IDS_RS_DARKDIALOGS					L"DarkDialogs"
+#define IDS_RS_MENUINCAPTION				L"MenuInCaption"
 
 // FullScreen
 #define IDS_RS_LAUNCHFULLSCREEN				L"LaunchFullScreen"

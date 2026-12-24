@@ -688,6 +688,7 @@ void CAppSettings::ResetSettings()
 	nThemeBlue  = 255;
 	bDarkMenu = true;
 	bDarkTitle = true;
+	bMenuInCaption = true;
 	bDarkDialogs = true;
 
 	ShowOSD.Enable = 1;
@@ -1357,6 +1358,7 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	profile.ReadBool(IDS_R_THEME, IDS_RS_DARKMENU, bDarkMenu);
 	profile.ReadBool(IDS_R_THEME, IDS_RS_DARKTITLE, bDarkTitle);
 	profile.ReadBool(IDS_R_THEME, IDS_RS_DARKDIALOGS, bDarkDialogs);
+	profile.ReadBool(IDS_R_THEME, IDS_RS_MENUINCAPTION, bMenuInCaption);
 
 	// FullScreen
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_LAUNCHFULLSCREEN, fLaunchfullscreen);
@@ -2015,6 +2017,7 @@ void CAppSettings::SaveSettings()
 	profile.WriteBool(IDS_R_THEME, IDS_RS_DARKMENU, bDarkMenu);
 	profile.WriteBool(IDS_R_THEME, IDS_RS_DARKTITLE, bDarkTitle);
 	profile.WriteBool(IDS_R_THEME, IDS_RS_DARKDIALOGS, bDarkDialogs);
+	profile.WriteBool(IDS_R_THEME, IDS_RS_MENUINCAPTION, bMenuInCaption);
 
 	// FullScreen
 	profile.WriteBool(IDS_R_SETTINGS, IDS_RS_LAUNCHFULLSCREEN, fLaunchfullscreen);

@@ -207,6 +207,15 @@
     <ClCompile Include="ThemeOSD.cpp">
       <Filter>Toolbars</Filter>
     </ClCompile>
+    <ClCompile Include="CaptionMenu.cpp">
+      <Filter>Toolbars</Filter>
+    </ClCompile>
+    <ClCompile Include="DropHint.cpp">
+      <Filter>Toolbars</Filter>
+    </ClCompile>
+    <ClCompile Include="LayerWindow.cpp">
+      <Filter>Toolbars</Filter>
+    </ClCompile>
     <ClCompile Include="OptionsCanvas.cpp">
       <Filter>Toolbars</Filter>
     </ClCompile>
@@ -717,6 +726,15 @@
       <Filter>Toolbars</Filter>
     </ClInclude>
     <ClInclude Include="ThemeOSD.h">
+      <Filter>Toolbars</Filter>
+    </ClInclude>
+    <ClInclude Include="CaptionMenu.h">
+      <Filter>Toolbars</Filter>
+    </ClInclude>
+    <ClInclude Include="DropHint.h">
+      <Filter>Toolbars</Filter>
+    </ClInclude>
+    <ClInclude Include="LayerWindow.h">
       <Filter>Toolbars</Filter>
     </ClInclude>
     <ClInclude Include="OptionsCanvas.h">
