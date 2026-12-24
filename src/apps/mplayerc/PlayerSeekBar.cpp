@@ -328,29 +328,32 @@ void CPlayerSeekBar::PaintHeartbeat(CDC& paintDC)
 	bar.background = ThemeRGB(10, 10, 14);
 	bar.channel    = ThemeRGB(36, 28, 42);
 	bar.accent     = s.clrAccent;
+	bar.ink        = ContrastTextColor(s.clrAccent);
 
-	// The text is in the played part as soon as it fits there, before that it is on the right of the heartbeat.
+	// The text is in the played part as soon as it fits there next to the heartbeat, before that it is in the remaining part.
 	CString text = m_pMainFrame->GetTextForBar(s.iSeekBarTextStyle);
 	if (bEnabled && !m_strChap.IsEmpty()) {
 		text = m_strChap;
 	}
+	const int margin = m_pMainFrame->ScaleY(14);
 	CRect rcText(bar.rect);
+	rcText.DeflateRect(margin, 0);
 	bool bTextPlayed = false;
-	if (!text.IsEmpty()) {
-		const int margin = m_pMainFrame->ScaleY(14);
-		rcText.DeflateRect(margin, 0);
-		if (bEnabled) {
-			const int textWidth = dc.GetTextExtent(text).cx + m_pMainFrame->ScaleY(3);
-			const int right = bar.position + GetHeartbeatWidth(scale) + margin / 2;
-			const int playedWidth    = bar.position - margin - rcText.left;
-			const int remainingWidth = rcText.right - right;
+	if (bEnabled) {
+		if (text.IsEmpty()) {
+			bar.lineStart = rcText.left;
+		} else {
+			const int textWidth = dc.GetTextExtent(text).cx + m_pMainFrame->ScaleY(4);
+			const int playedRight    = bar.position - GetHeartbeatWidth(scale) - margin / 2;
+			const int remainingLeft  = bar.position + margin;
+			const int playedWidth    = playedRight - rcText.left;
+			const int remainingWidth = rcText.right - remainingLeft;
 			bTextPlayed = playedWidth >= textWidth || playedWidth >= remainingWidth;
 			if (bTextPlayed) {
-				rcText.right = rcText.left + playedWidth;
-			} else {
-				rcText.left  = right;
-				rcText.right = std::min((int)rcText.right, right + textWidth);
+				rcText.right  = std::min(playedRight, (int)rcText.left + textWidth);
 				bar.lineStart = rcText.right + margin / 2;
+			} else {
+				rcText.left = remainingLeft;
 			}
 		}
 	}

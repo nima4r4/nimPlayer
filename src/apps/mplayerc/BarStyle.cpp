@@ -169,7 +169,7 @@ CStringA MakeTileBarSvg(const CSize& size, const int scale, const COLORREF backg
 
 int GetHeartbeatWidth(const int scale)
 {
-	return 41 * scale / 100;
+	return 59 * scale / 100; // including the distance to the edges
 }
 
 CStringA MakeHeartbeatSvg(const CSize& size, const int scale, const heartbeat_t& bar)
@@ -197,32 +197,23 @@ CStringA MakeHeartbeatSvg(const CSize& size, const int scale, const heartbeat_t&
 
 	if (bar.position >= 0) {
 		const int x = bar.position * 10;
+		AppendBar(x, bar.accent);
 
-		// remaining part
-		const int lineLeft  = std::max(bar.lineStart * 10, x + GetHeartbeatWidth(scale) * 10);
-		const int lineRight = right - 8 * scale / 10;
-		if (lineLeft < lineRight) {
-			svg.AppendFormat("<path d=\"M%d %dH%d\" stroke=\"%s\" stroke-width=\"%d\"/>",
-				lineLeft, y, lineRight, HexColor(BlendColor(bar.channel, bar.accent, 35)).GetString(), 2 * scale / 10);
-		}
-
-		// the heartbeat starts at the end of the played part
+		// a dark line in the played part that ends with a heartbeat, distance to the start and height in 1/10 pixel
 		static const CPoint beat[] = {
 			{40, -30}, {80, 0}, {120, 0}, {180, -95}, {260, 95}, {320, -35}, {350, 0}, {410, 0}
-		}; // distance to the position and height in 1/10 pixel
-		CStringA path;
-		path.Format("M%d %d", x, y);
-		for (const auto& pt : beat) {
-			const int px = x + pt.x * scale / 100;
-			if (px <= lineRight) {
-				path.AppendFormat("L%d %d", px, y + pt.y * scale / 100);
+		};
+		const int beatLeft = x - 51 * scale / 10;
+		if (beatLeft >= left + 8 * scale / 10) {
+			CStringA path;
+			path.Format("M%d %d", bar.lineStart >= 0 ? std::min(bar.lineStart * 10, beatLeft) : beatLeft, y);
+			path.AppendFormat("L%d %d", beatLeft, y);
+			for (const auto& pt : beat) {
+				path.AppendFormat("L%d %d", beatLeft + pt.x * scale / 100, y + pt.y * scale / 100);
 			}
+			svg.AppendFormat("<path d=\"%s\" fill=\"none\" stroke=\"%s\" stroke-width=\"%d\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>",
+				path.GetString(), HexColor(bar.ink).GetString(), 24 * scale / 100);
 		}
-		AppendGlow(svg, path, bar.accent, 3 * scale / 10, 5 * scale / 10);
-		svg.AppendFormat("<path d=\"%s\" fill=\"none\" stroke=\"%s\" stroke-width=\"%d\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>",
-			path.GetString(), HexColor(bar.accent).GetString(), 3 * scale / 10);
-
-		AppendBar(x, bar.accent);
 	}
 
 	svg.Append("</svg>");

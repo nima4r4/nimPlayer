@@ -72,16 +72,18 @@ int GetTileSlant(const int height);
 CStringA MakeTileBarSvg(const CSize& size, const int scale, const COLORREF background,
 	const std::vector<tile_t>& tiles, const bool bLabels, const volume_steps_t& volume);
 
-// Seek bar: a slanted bar, the played part has the accent color and a heartbeat line leaves its end.
+// Seek bar: a slanted bar, the played part has the accent color and contains a line that ends with a heartbeat.
 struct heartbeat_t {
 	CRect    rect;           // position without the slant
 	int      position  = -1; // end of the played part, -1: nothing is loaded
 	int      buffered  = -1; // end of the available part, -1: everything is available
-	int      lineStart = 0;  // the line in the remaining part starts here, there may be a text before it
+	int      lineStart = -1; // the line starts here, after the text in the played part, -1: only the heartbeat
 	COLORREF background = 0;
 	COLORREF channel    = 0;
 	COLORREF accent     = 0;
+	COLORREF ink        = 0; // color of the line
 };
 
+// Space that the heartbeat needs at the end of the played part.
 int GetHeartbeatWidth(const int scale);
 CStringA MakeHeartbeatSvg(const CSize& size, const int scale, const heartbeat_t& bar);
