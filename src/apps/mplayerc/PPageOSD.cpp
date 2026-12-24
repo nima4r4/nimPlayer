@@ -64,6 +64,25 @@ void CPPageOSD::DoDataExchange(CDataExchange* pDX)
 	DDX_Check(pDX, IDC_CHECK_AA, m_bFontAA);
 }
 
+void CPPageOSD::SetExtraValue(const size_t index, const int value)
+{
+	CAppSettings& s = AfxGetAppSettings();
+
+	switch (index) {
+		case 0: s.clrFontABGR  = m_colorFont  = value; break;
+		case 1: s.clrGrad1ABGR = m_colorGrad1 = value; break;
+		case 2: s.clrGrad2ABGR = m_colorGrad2 = value; break;
+	}
+	GetDlgItem(GetExtraControl(index))->Invalidate();
+	SetModified();
+}
+
+UINT CPPageOSD::GetExtraControl(const size_t index)
+{
+	static const UINT ids[] = { IDC_BUTTON_CLRFONT, IDC_BUTTON_CLRGRAD1, IDC_BUTTON_CLRGRAD2 };
+	return ids[index];
+}
+
 BEGIN_MESSAGE_MAP(CPPageOSD, CPPageBase)
 	ON_UPDATE_COMMAND_UI(IDC_CHECK14, OnUpdateOSD)
 	ON_UPDATE_COMMAND_UI(IDC_CHECK15, OnUpdateOSD)

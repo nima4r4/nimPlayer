@@ -74,6 +74,8 @@ public:
 	enum {APPCOMMAND_LAST=APPCOMMAND_DWM_FLIP3D};
 
 	enum { IDD = IDD_PPAGEACCELTBL };
+	bool IsTracked(const UINT id) override { return id != IDC_EDIT3; } // the filter is no setting
+	reset_t GetResetType() override { return RESET_NONE; }
 	CPlayerListCtrl m_list;
 	BOOL m_bWinLirc = FALSE;
 	CString m_WinLircAddr;

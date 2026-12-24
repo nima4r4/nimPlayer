@@ -449,6 +449,106 @@ static bool ExportRegistryKey(CStdioFile& file, HKEY hKeyRoot, CString keyName)
 	return true;
 }
 
+bool CMPlayerCApp::SaveSettingsToFile(const CStringW& path)
+{
+	auto& s = m_s;
+	const auto nLastUsedPage = s.nLastUsedPage;
+	s.nLastUsedPage = 0;
+
+	bool success = false;
+	s.SaveSettings();
+
+	if (m_Profile.GetSettingsLocation() == SETS_REGISTRY) {
+		FILE* fStream = nullptr;
+		if (_wfopen_s(&fStream, path, L"wt,ccs=UNICODE") == 0 && fStream) {
+			CStdioFile file(fStream);
+			file.WriteString(L"Windows Registry Editor Version 5.00\n\n");
+			success = ExportRegistryKey(file, HKEY_CURRENT_USER, L"Software\\MPC-BE");
+			file.Close();
+		}
+	}
+	else {
+		success = !!CopyFileW(m_Profile.GetIniPath(), path, FALSE);
+	}
+
+	s.nLastUsedPage = nLastUsedPage;
+
+	return success;
+}
+
+// The file must contain only settings of the player.
+bool CMPlayerCApp::CheckSettingsFile(const CStringW& path)
+{
+	const bool bRegistry = m_Profile.GetSettingsLocation() == SETS_REGISTRY;
+
+	FILE* fStream = nullptr;
+	if (_wfopen_s(&fStream, path, bRegistry ? L"rt,ccs=UNICODE" : L"rt,ccs=UTF-8") != 0 || !fStream) {
+		return false;
+	}
+
+	CStdioFile file(fStream);
+	const CStringW rootKey = L"[HKEY_CURRENT_USER\\Software\\MPC-BE";
+	bool bHeader = !bRegistry;
+	bool bFound  = false;
+	bool bOther  = false;
+	CString line;
+	while (file.ReadString(line)) {
+		line.Trim();
+		if (!bHeader) {
+			if (line.IsEmpty()) {
+				continue;
+			}
+			if (line != L"Windows Registry Editor Version 5.00") {
+				break;
+			}
+			bHeader = true;
+		} else if (line.GetLength() && line[0] == L'[') {
+			if (bRegistry) {
+				const wchar_t next = line.GetLength() > rootKey.GetLength() ? line[rootKey.GetLength()] : 0;
+				if (line.Left(rootKey.GetLength()).CompareNoCase(rootKey) == 0 && (next == L']' || next == L'\\')) {
+					bFound = true;
+				} else {
+					bOther = true;
+				}
+			} else if (line.CompareNoCase(L"[" IDS_R_SETTINGS L"]") == 0) {
+				bFound = true;
+			}
+		}
+	}
+	file.Close();
+
+	return bHeader && bFound && !bOther;
+}
+
+// Reads a file that was written by SaveSettingsToFile(). The current settings must be empty.
+bool CMPlayerCApp::LoadSettingsFromFile(const CStringW& path)
+{
+	if (m_Profile.GetSettingsLocation() != SETS_REGISTRY) {
+		return !!CopyFileW(path, m_Profile.GetIniPath(), FALSE);
+	}
+
+	wchar_t systemDir[MAX_PATH] = {};
+	if (!::GetSystemDirectoryW(systemDir, std::size(systemDir))) {
+		return false;
+	}
+	CStringW exe = CStringW(systemDir) + L"\\reg.exe";
+	CStringW cmd = L"\"" + exe + L"\" import \"" + path + L"\"";
+
+	STARTUPINFOW si = { sizeof(si) };
+	PROCESS_INFORMATION pi = {};
+	if (!::CreateProcessW(exe, cmd.GetBuffer(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
+		return false;
+	}
+	DWORD exitCode = 1;
+	if (::WaitForSingleObject(pi.hProcess, 30000) == WAIT_OBJECT_0) {
+		::GetExitCodeProcess(pi.hProcess, &exitCode);
+	}
+	::CloseHandle(pi.hThread);
+	::CloseHandle(pi.hProcess);
+
+	return exitCode == 0;
+}
+
 void CMPlayerCApp::ExportSettings()
 {
 	const SettingsLocation setsLocation = m_Profile.GetSettingsLocation();
@@ -474,28 +574,7 @@ void CMPlayerCApp::ExportSettings()
 			savePath.Append(L"." + ext);
 		}
 
-		auto& s = AfxGetAppSettings();
-		const int nLastUsedPage = s.nLastUsedPage;
-		s.nLastUsedPage = 0;
-
-		bool success = false;
-		s.SaveSettings();
-
-		if (setsLocation == SETS_REGISTRY) {
-			FILE* fStream;
-			errno_t error = _wfopen_s(&fStream, savePath, L"wt,ccs=UNICODE");
-			CStdioFile file(fStream);
-			file.WriteString(L"Windows Registry Editor Version 5.00\n\n");
-
-			success = !error && ExportRegistryKey(file, HKEY_CURRENT_USER, L"Software\\MPC-BE");
-
-			file.Close();
-		}
-		else {
-			success = !!CopyFileW(m_Profile.GetIniPath(), savePath, FALSE);
-		}
-
-		s.nLastUsedPage = nLastUsedPage;
+		const bool success = SaveSettingsToFile(savePath);
 
 		if (success) {
 			MessageBoxW(GetMainWnd()->m_hWnd, ResStr(IDS_EXPORT_SETTINGS_SUCCESS), ResStr(IDS_EXPORT_SETTINGS), MB_ICONINFORMATION | MB_OK);
@@ -1288,7 +1367,18 @@ UINT CMPlayerCApp::GetVKFromAppCommand(UINT nAppCommand)
 int CMPlayerCApp::ExitInstance()
 {
 	if (m_s.bResetSettings) {
-		ClearSettings();
+		if (m_strSettingsToLoad.GetLength()) {
+			// keep a copy, it is used if the file cannot be read
+			wchar_t tempDir[MAX_PATH + 1] = {};
+			::GetTempPathW(std::size(tempDir), tempDir);
+			const CStringW backup = CStringW(tempDir) + L"mpc-be-settings.bak";
+			if (SaveSettingsToFile(backup) && ClearSettings() && !LoadSettingsFromFile(m_strSettingsToLoad)) {
+				LoadSettingsFromFile(backup);
+			}
+			::DeleteFileW(backup);
+		} else {
+			ClearSettings();
+		}
 		ShellExecuteW(nullptr, L"open", GetProgramPath(), nullptr, nullptr, SW_SHOWNORMAL);
 	} else {
 		if (m_bRunAdmin) {

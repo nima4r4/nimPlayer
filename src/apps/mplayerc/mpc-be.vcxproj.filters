@@ -207,6 +207,27 @@
     <ClCompile Include="ThemeOSD.cpp">
       <Filter>Toolbars</Filter>
     </ClCompile>
+    <ClCompile Include="OptionsCanvas.cpp">
+      <Filter>Toolbars</Filter>
+    </ClCompile>
+    <ClCompile Include="OptionsDraw.cpp">
+      <Filter>Toolbars</Filter>
+    </ClCompile>
+    <ClCompile Include="OptionsHelp.cpp">
+      <Filter>Toolbars</Filter>
+    </ClCompile>
+    <ClCompile Include="OptionsTracker.cpp">
+      <Filter>Toolbars</Filter>
+    </ClCompile>
+    <ClCompile Include="PPageDesign.cpp">
+      <Filter>Toolbars</Filter>
+    </ClCompile>
+    <ClCompile Include="PPageProfiles.cpp">
+      <Filter>Toolbars</Filter>
+    </ClCompile>
+    <ClCompile Include="PPageQuick.cpp">
+      <Filter>Toolbars</Filter>
+    </ClCompile>
     <ClCompile Include="PlayerTileBar.cpp">
       <Filter>Toolbars</Filter>
     </ClCompile>
@@ -696,6 +717,27 @@
       <Filter>Toolbars</Filter>
     </ClInclude>
     <ClInclude Include="ThemeOSD.h">
+      <Filter>Toolbars</Filter>
+    </ClInclude>
+    <ClInclude Include="OptionsCanvas.h">
+      <Filter>Toolbars</Filter>
+    </ClInclude>
+    <ClInclude Include="OptionsDraw.h">
+      <Filter>Toolbars</Filter>
+    </ClInclude>
+    <ClInclude Include="OptionsHelp.h">
+      <Filter>Toolbars</Filter>
+    </ClInclude>
+    <ClInclude Include="OptionsTracker.h">
+      <Filter>Toolbars</Filter>
+    </ClInclude>
+    <ClInclude Include="PPageDesign.h">
+      <Filter>Toolbars</Filter>
+    </ClInclude>
+    <ClInclude Include="PPageProfiles.h">
+      <Filter>Toolbars</Filter>
+    </ClInclude>
+    <ClInclude Include="PPageQuick.h">
       <Filter>Toolbars</Filter>
     </ClInclude>
     <ClInclude Include="PlayerTileBar.h">

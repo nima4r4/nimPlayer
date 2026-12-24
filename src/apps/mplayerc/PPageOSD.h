@@ -72,6 +72,10 @@ protected:
 	DECLARE_MESSAGE_MAP()
 
 public:
+	std::vector<int> GetExtraValues() override { return { (int)m_colorFont, (int)m_colorGrad1, (int)m_colorGrad2 }; }
+	void SetExtraValue(const size_t index, const int value) override;
+	UINT GetExtraControl(const size_t index) override;
+
 	afx_msg void OnUpdateOSD(CCmdUI* pCmdUI);
 
 	afx_msg void OnChangeOSD();

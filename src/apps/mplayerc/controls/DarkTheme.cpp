@@ -20,6 +20,10 @@
 
 #include "stdafx.h"
 #include "DarkTheme.h"
+#include "../BarStyle.h"
+#include "../Misc.h"
+#include "../OptionsDraw.h"
+#include "../SvgHelper.h"
 #include "../MainFrm.h" // AfxGetAppSettings()
 #include "DSUtil/SysVersion.h"
 #include <dwmapi.h>
@@ -324,9 +328,11 @@ namespace DarkTheme
 
 					pDC->FillSolidRect(rc, FaceColor()); // dialog bg behind the rounded corners
 
-					const COLORREF face = ButtonFaceColor(disabled, pressed, hot);
+					const COLORREF accent = AccentColor();
+					const COLORREF face = !isDef || disabled ? ButtonFaceColor(disabled, pressed, hot)
+										: BlendColor(accent, pressed ? RGB(0, 0, 0) : RGB(255, 255, 255), pressed ? 15 : hot ? 20 : 0);
 					const COLORREF border = disabled ? Shade(FaceColor(), 38)
-										  : isDef    ? RGB(76, 194, 255)
+										  : isDef    ? face
 													 : Shade(FaceColor(), 62);
 
 					CBrush brFace(face);
@@ -368,7 +374,7 @@ namespace DarkTheme
 					HFONT hFont = reinterpret_cast<HFONT>(::SendMessageW(hWnd, WM_GETFONT, 0, 0));
 					CFont* pOldFont = hFont ? pDC->SelectObject(CFont::FromHandle(hFont)) : nullptr;
 					pDC->SetBkMode(TRANSPARENT);
-					pDC->SetTextColor(disabled ? RGB(120, 125, 130) : TextColor());
+					pDC->SetTextColor(disabled ? RGB(120, 125, 130) : isDef ? ContrastTextColor(face) : TextColor());
 
 					// Scale the icon (UAC shield) by the DC's DPI so it isn't a tiny 16px glyph on a
 					// button that Windows has scaled up at 150-200% display scaling.
@@ -835,24 +841,34 @@ namespace DarkTheme
 
 					RECT rcCh{};
 					::SendMessageW(hWnd, TBM_GETCHANNELRECT, 0, reinterpret_cast<LPARAM>(&rcCh));
-					CRect ch(rcCh);
-					pDC->FillSolidRect(ch, groove);      // dark groove
-					pDC->Draw3dRect(ch, border, border); // subtle border
-
 					RECT rcTh{};
 					::SendMessageW(hWnd, TBM_GETTHUMBRECT, 0, reinterpret_cast<LPARAM>(&rcTh));
+					CRect ch(rcCh);
 					CRect th(rcTh);
 					// Thumb states: dragged (pressed) > hovered > normal, so the slider gives the same
 					// visual feedback as a native one. Disabled overrides all.
 					const bool disabled = (::GetWindowLongW(hWnd, GWL_STYLE) & WS_DISABLED) != 0;
 					const bool pressed  = ::GetPropW(hWnd, L"MPC_TB_PRESSED") != nullptr;
 					const bool hover    = ::GetPropW(hWnd, L"MPC_TB_HOVER")   != nullptr;
-					COLORREF thumbClr;
-					if (disabled)     { thumbClr = RGB(90, 95, 100); } // fixed, like the celeste below: a tinted thumb vanished at a black theme
-					else if (pressed) { thumbClr = RGB(150, 224, 255); } // brightest while dragging
-					else if (hover)   { thumbClr = RGB(115, 210, 255); } // lighter on hover
-					else              { thumbClr = RGB(76, 194, 255); }  // celeste
-					pDC->FillSolidRect(th, thumbClr);
+					const COLORREF accent = disabled ? RGB(90, 95, 100) // fixed: a tinted thumb vanished at a black theme
+						: BlendColor(AccentColor(), RGB(255, 255, 255), pressed ? 45 : hover ? 25 : 0);
+
+					if (::GetWindowLongW(hWnd, GWL_STYLE) & TBS_VERT) {
+						pDC->FillSolidRect(ch, groove);
+						pDC->Draw3dRect(ch, border, border);
+						pDC->FillSolidRect(th, accent);
+					} else {
+						// a line with a round thumb, the part before the thumb has the accent color
+						const int y = th.CenterPoint().y * 10;
+						const int x = th.CenterPoint().x * 10;
+						const int size = std::min(rc.Height() * 10, th.Height() * 9);
+						const int line = std::max(size / 9, 10);
+						CSvgDraw svg(rc.Width(), rc.Height(), rc.Width() * 10, rc.Height() * 10);
+						svg.Rect(ch.left * 10, y - line, ch.right * 10, y + line, line, Shade(face, 45));
+						svg.Rect(ch.left * 10, y - line, x, y + line, line, accent);
+						svg.Circle(x, y, size * 45 / 100, accent);
+						DrawSvg(pDC, 0, 0, svg.Get());
+					}
 
 					// Keyboard-focus marker: sliders had none, so tabbing onto one (Interface brightness/R/G/B)
 					// gave no clue it had focus. Hidden until the keyboard is actually used, like the others.
@@ -2028,12 +2044,149 @@ namespace DarkTheme
 		}
 	}
 
+	namespace {
+		// Check boxes are drawn as switches. A switch needs more space than the box of the dialog
+		// templates, so a box remains where the text would not fit any more.
+		struct switch_size_t {
+			int cx = 0;
+			int cy = 0;
+		};
+
+		int GetSwitchGap(HWND hCtrl) {
+			return ::MulDiv(6, static_cast<int>(DpiForWindow(hCtrl)), 96);
+		}
+
+		CSize GetCheckTextSize(HWND hCtrl, const int width) {
+			CString text;
+			const int len = ::GetWindowTextLengthW(hCtrl);
+			if (len <= 0) {
+				return CSize(0, 0);
+			}
+			::GetWindowTextW(hCtrl, text.GetBuffer(len + 1), len + 1);
+			text.ReleaseBuffer();
+
+			const bool multiline = (::GetWindowLongW(hCtrl, GWL_STYLE) & BS_MULTILINE) != 0;
+			CClientDC dc(CWnd::FromHandle(hCtrl));
+			HFONT hFont = reinterpret_cast<HFONT>(::SendMessageW(hCtrl, WM_GETFONT, 0, 0));
+			HGDIOBJ hOldFont = hFont ? ::SelectObject(dc.GetSafeHdc(), hFont) : nullptr;
+			CRect rc(0, 0, width, 0);
+			dc.DrawTextW(text, rc, DT_CALCRECT | (multiline ? DT_WORDBREAK : DT_SINGLELINE));
+			if (hOldFont) {
+				::SelectObject(dc.GetSafeHdc(), hOldFont);
+			}
+			return rc.Size();
+		}
+
+		switch_size_t GetSwitchSize(HWND hCtrl, const CRect& rc) {
+			const int dpi = static_cast<int>(DpiForWindow(hCtrl));
+			const LONG style = ::GetWindowLongW(hCtrl, GWL_STYLE);
+			const LONG type  = style & BS_TYPEMASK;
+			const int height = std::max(std::min<int>(rc.Height(), ::MulDiv(16, dpi, 96)), 8);
+			const int gap    = GetSwitchGap(hCtrl);
+
+			if (type != BS_RADIOBUTTON && type != BS_AUTORADIOBUTTON) {
+				for (const int percent : { 185, 160 }) {
+					const int width = height * percent / 100;
+					const int avail = rc.Width() - width - gap;
+					const CSize text = GetCheckTextSize(hCtrl, avail);
+					if (avail > 0 && text.cx <= avail && (!(style & BS_MULTILINE) || text.cy <= rc.Height())) {
+						return { width, height };
+					}
+				}
+			}
+
+			const int box = std::min(height, ::MulDiv(14, dpi, 96));
+			return { box, box };
+		}
+
+		void DrawCheckMark(CSvgDraw& svg, const int size, const bool bChecked, const bool bMixed, const COLORREF accent, const COLORREF off) {
+			if (!bChecked && !bMixed) {
+				svg.Frame(10, 10, size - 10, size - 10, size / 5, off, 14);
+				return;
+			}
+			svg.Rect(5, 5, size - 5, size - 5, size / 5, accent);
+			CStringA path;
+			if (bChecked) {
+				path.Format("M%d %dL%d %dL%d %d", size * 25 / 100, size * 52 / 100, size * 43 / 100, size * 70 / 100, size * 76 / 100, size * 32 / 100);
+			} else {
+				path.Format("M%d %dH%d", size * 28 / 100, size / 2, size * 72 / 100);
+			}
+			svg.Line(path, ContrastTextColor(accent), std::max(size / 8, 12));
+		}
+	}
+
+	void FitCheckBoxes(HWND hDlg) {
+		if (!IsActive() || !hDlg) {
+			return;
+		}
+
+		struct child_t {
+			HWND  hWnd;
+			CRect rc;
+			bool  bGroup;
+		};
+		std::vector<child_t> children;
+		for (HWND h = ::GetWindow(hDlg, GW_CHILD); h; h = ::GetWindow(h, GW_HWNDNEXT)) {
+			const LONG style = ::GetWindowLongW(h, GWL_STYLE);
+			child_t child = { h, {}, false };
+			::GetWindowRect(h, &child.rc);
+			::MapWindowPoints(nullptr, hDlg, reinterpret_cast<POINT*>(&child.rc), 2);
+			wchar_t cls[32] = {};
+			::GetClassNameW(h, cls, _countof(cls));
+			const bool bButton = _wcsicmp(cls, L"Button") == 0;
+			child.bGroup = bButton && (style & BS_TYPEMASK) == BS_GROUPBOX;
+			if (style & WS_VISIBLE) {
+				children.emplace_back(child);
+			}
+		}
+
+		CRect rcDlg;
+		::GetClientRect(hDlg, &rcDlg);
+
+		for (const auto& check : children) {
+			wchar_t cls[32] = {};
+			::GetClassNameW(check.hWnd, cls, _countof(cls));
+			const LONG style = ::GetWindowLongW(check.hWnd, GWL_STYLE);
+			const LONG type  = style & BS_TYPEMASK;
+			if (_wcsicmp(cls, L"Button") != 0 || (style & (BS_MULTILINE | BS_PUSHLIKE))
+					|| (type != BS_CHECKBOX && type != BS_AUTOCHECKBOX && type != BS_3STATE && type != BS_AUTO3STATE)) {
+				continue;
+			}
+
+			const CRect& rc = check.rc;
+			const int needed = std::min<int>(rc.Height(), ::MulDiv(16, static_cast<int>(DpiForWindow(check.hWnd)), 96)) * 185 / 100
+				+ GetSwitchGap(check.hWnd) + GetCheckTextSize(check.hWnd, 0).cx + 2;
+			if (needed <= rc.Width()) {
+				continue;
+			}
+
+			// do not cover the next control and the frame around
+			int limit = rcDlg.right - 4;
+			for (const auto& other : children) {
+				if (other.hWnd == check.hWnd || other.rc.bottom <= rc.top || other.rc.top >= rc.bottom) {
+					continue;
+				}
+				if (other.bGroup && other.rc.left <= rc.left && other.rc.right > rc.left) {
+					limit = std::min<int>(limit, other.rc.right - 4);
+				} else if (other.rc.left > rc.left + 8) {
+					limit = std::min<int>(limit, other.rc.left - 3);
+				}
+			}
+
+			const int width = std::min(needed, limit - static_cast<int>(rc.left));
+			if (width > rc.Width()) {
+				::SetWindowPos(check.hWnd, nullptr, 0, 0, width, rc.Height(), SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+			}
+		}
+	}
+
 	// The background palette follows the R/G/B/Brightness sliders (ThemeRGB), so the Options
 	// dialog tints in real time to match the player. The TEXT colour is deliberately FIXED (not
 	// run through ThemeRGB) so it stays readable wherever the sliders are, instead of being
 	// driven to black when a channel is lowered.
 	COLORREF FaceColor()       { return DialogThemeRGB(22, 27, 32); }
-	COLORREF TextColor()       { return RGB(190, 195, 200); }
+	COLORREF TextColor()       { return RGB(205, 208, 215); }
+	COLORREF AccentColor()     { return AfxGetAppSettings().clrAccent; }
 	// Sunken interiors (edits, list boxes, the combo field, the slider groove) sit a little darker than
 	// the background - or lighter, if the theme is so dark there is no room to go down.
 	COLORREF CtrlBackColor()   { return Shade(FaceColor(), -12); }
@@ -2260,6 +2413,7 @@ namespace DarkTheme
 		// edits, spins and combos alike, until something happened to repaint them individually.
 		// CPPageBase pages do this in OnSetActive; everything themed through here needs it too.
 		FixGroupBoxes(hDlg);
+		FitCheckBoxes(hDlg);
 		// Repaint the dialog AND its child controls: InvalidateRect alone doesn't reach the
 		// child windows, so freshly-themed checkboxes/statics would keep their stale light paint.
 		// RDW_UPDATENOW forces a synchronous repaint so controls that otherwise only redraw on the
@@ -2524,78 +2678,29 @@ namespace DarkTheme
 			return il.GetImageCount() == 3;
 		}
 
-		AllowDarkModeForApp(); // ensure force-dark so the BUTTON theme is the dark one
-
-		HTHEME hTheme = ::OpenThemeData(hRef, L"BUTTON");
-		if (!hTheme) {
-			return false;
-		}
-
 		il.DeleteImageList();
 		if (!il.Create(size, size, ILC_COLOR32, 3, 0)) {
-			::CloseThemeData(hTheme);
 			return false;
 		}
 
-		::BufferedPaintInit();
-
 		// State index 0 = no image, 1 = unchecked, 2 = checked (LVS_EX_CHECKBOXES layout).
-		const int states[3] = { 0, CBS_UNCHECKEDNORMAL, CBS_CHECKEDNORMAL };
-		HDC hdcScreen = ::GetDC(nullptr);
-		HDC hdcMem    = ::CreateCompatibleDC(hdcScreen);
-		bool ok = true;
-
-		for (int i = 0; i < 3 && ok; ++i) {
-			BITMAPINFO bmi = {};
-			bmi.bmiHeader.biSize        = sizeof(BITMAPINFOHEADER);
-			bmi.bmiHeader.biWidth       = size;
-			bmi.bmiHeader.biHeight      = -size; // top-down
-			bmi.bmiHeader.biPlanes      = 1;
-			bmi.bmiHeader.biBitCount    = 32;
-			bmi.bmiHeader.biCompression = BI_RGB;
-
-			void* pBits = nullptr;
-			HBITMAP hDib = ::CreateDIBSection(hdcScreen, &bmi, DIB_RGB_COLORS, &pBits, nullptr, 0);
-			if (!hDib) {
-				ok = false;
-				break;
+		for (int i = 0; i < 3; ++i) {
+			CSvgDraw svg(size, size, size * 10, size * 10);
+			if (i > 0) {
+				DrawCheckMark(svg, size * 10, i == 2, false, AccentColor(), Shade(FaceColor(), 70));
 			}
-			HBITMAP hOldBmp = (HBITMAP)::SelectObject(hdcMem, hDib);
-
-			RECT rcFull = { 0, 0, size, size };
-			BP_PAINTPARAMS pp = { sizeof(pp) };
-			pp.dwFlags = BPPF_ERASE;
-			HDC hdcPaint = nullptr;
-			HPAINTBUFFER hbp = ::BeginBufferedPaint(hdcMem, &rcFull, BPBF_TOPDOWNDIB, &pp, &hdcPaint);
-			if (hbp) {
-				if (states[i] != 0) { // index 0 stays fully transparent (no checkbox)
-					SIZE gsz = { size, size };
-					::GetThemePartSize(hTheme, hdcPaint, BP_CHECKBOX, states[i], nullptr, TS_DRAW, &gsz);
-					RECT rg;
-					rg.left   = (size - gsz.cx) / 2; if (rg.left < 0) { rg.left = 0; }
-					rg.top    = (size - gsz.cy) / 2; if (rg.top  < 0) { rg.top  = 0; }
-					rg.right  = rg.left + gsz.cx;
-					rg.bottom = rg.top  + gsz.cy;
-					::DrawThemeBackground(hTheme, hdcPaint, BP_CHECKBOX, states[i], &rg, nullptr);
-				}
-				::EndBufferedPaint(hbp, TRUE);
-			} else {
-				ok = false;
+			CSvgImage image;
+			CStringA data = svg.Get();
+			int w = size;
+			int h = size;
+			HBITMAP hBitmap = image.Load(data.GetBuffer()) ? image.Rasterize(w, h) : nullptr;
+			if (hBitmap) {
+				il.Add(CBitmap::FromHandle(hBitmap), (CBitmap*)nullptr);
+				::DeleteObject(hBitmap);
 			}
-
-			::SelectObject(hdcMem, hOldBmp);
-			if (ok) {
-				il.Add(CBitmap::FromHandle(hDib), (CBitmap*)nullptr);
-			}
-			::DeleteObject(hDib);
 		}
 
-		::DeleteDC(hdcMem);
-		::ReleaseDC(nullptr, hdcScreen);
-		::BufferedPaintUnInit();
-		::CloseThemeData(hTheme);
-
-		if (ok && il.GetImageCount() == 3) {
+		if (il.GetImageCount() == 3) {
 			return true;
 		}
 		il.DeleteImageList();
@@ -2779,49 +2884,37 @@ namespace DarkTheme
 
 		const LRESULT check = ::SendMessageW(hCtrl, BM_GETCHECK, 0, 0);
 
-		const int partId = isRadio ? BP_RADIOBUTTON : BP_CHECKBOX;
-		int stateBase;
-		if (isRadio) {
-			stateBase = (check == BST_CHECKED) ? RBS_CHECKEDNORMAL : RBS_UNCHECKEDNORMAL;
-		} else if (check == BST_INDETERMINATE) {
-			stateBase = CBS_MIXEDNORMAL;
-		} else if (check == BST_CHECKED) {
-			stateBase = CBS_CHECKEDNORMAL;
-		} else {
-			stateBase = CBS_UNCHECKEDNORMAL;
-		}
-		// each group is ordered Normal, Hot, Pressed, Disabled
-		const int stateId = stateBase + (disabled ? 3 : pressed ? 2 : hot ? 1 : 0);
-
 		const int dpi = static_cast<int>(DpiForWindow(hCtrl));
-		SIZE glyph = { ::MulDiv(13, dpi, 96), ::MulDiv(13, dpi, 96) };
-		HTHEME hTheme = OpenThemeData(hCtrl, L"Button");
-		if (hTheme) {
-			GetThemePartSize(hTheme, pDC->GetSafeHdc(), partId, stateId, nullptr, TS_DRAW, &glyph);
-		}
-		// Never ask for more room than the control has. The dialog templates give these buttons 8
-		// dialog units, which at 200% is the same 26px the theme wants for the glyph, so the two tie -
-		// and a machine that rounds either of them the other way clips the circle or the box (#1299).
-		// Windows fits its own glyph into the control; do the same instead of overflowing it.
-		const int avail = std::min<int>(rc.Height(), rc.Width());
-		if (avail > 0 && glyph.cy > avail) {
-			glyph.cx = glyph.cy = avail;
-		}
+		const switch_size_t size = GetSwitchSize(hCtrl, rc);
 
 		CRect rcGlyph;
 		rcGlyph.left   = rc.left;
-		rcGlyph.top    = (style & BS_MULTILINE) ? rc.top + ::MulDiv(1, dpi, 96) : rc.top + (rc.Height() - glyph.cy) / 2;
-		rcGlyph.right  = rcGlyph.left + glyph.cx;
-		rcGlyph.bottom = rcGlyph.top + glyph.cy;
+		rcGlyph.top    = (style & BS_MULTILINE) ? rc.top + ::MulDiv(1, dpi, 96) : rc.top + (rc.Height() - size.cy) / 2;
+		rcGlyph.right  = rcGlyph.left + size.cx;
+		rcGlyph.bottom = rcGlyph.top + size.cy;
 
-		if (hTheme) {
-			DrawThemeBackground(hTheme, pDC->GetSafeHdc(), partId, stateId, &rcGlyph, nullptr);
-			CloseThemeData(hTheme);
-		} else {
-			UINT dfcState = (isRadio ? DFCS_BUTTONRADIO : DFCS_BUTTONCHECK)
-				| (check == BST_CHECKED ? DFCS_CHECKED : 0u)
-				| (disabled ? DFCS_INACTIVE : 0u);
-			pDC->DrawFrameControl(rcGlyph, DFC_BUTTON, dfcState);
+		{
+			const COLORREF face   = FaceColor();
+			const COLORREF accent = BlendColor(AccentColor(), disabled ? face : RGB(255, 255, 255), disabled ? 65 : pressed ? 30 : hot ? 15 : 0);
+			const COLORREF off    = Shade(face, disabled ? 22 : pressed ? 75 : hot ? 65 : 50);
+			const COLORREF knob   = disabled ? Shade(face, 60) : RGB(235, 235, 245);
+			const int w = size.cx * 10;
+			const int h = size.cy * 10;
+			CSvgDraw svg(size.cx, size.cy, w, h);
+			if (isRadio) {
+				const int line = std::max(h / 9, 10);
+				svg.Circle(w / 2, h / 2, h / 2 - 5, check == BST_CHECKED ? accent : off);
+				svg.Circle(w / 2, h / 2, h / 2 - 5 - line, check == BST_CHECKED ? accent : face);
+				if (check == BST_CHECKED) {
+					svg.Circle(w / 2, h / 2, h / 5, ContrastTextColor(accent));
+				}
+			} else if (size.cx > size.cy) {
+				DrawSwitch(svg, 0, 5, w, h - 10, check == BST_CHECKED ? SWITCH_ON : check == BST_INDETERMINATE ? SWITCH_MIXED : SWITCH_OFF,
+					{ accent, ContrastTextColor(accent), off, knob });
+			} else {
+				DrawCheckMark(svg, w, check == BST_CHECKED, check == BST_INDETERMINATE, accent, off);
+			}
+			DrawSvg(pDC, rcGlyph.left, rcGlyph.top, svg.Get());
 		}
 
 		CString text;
@@ -2832,9 +2925,7 @@ namespace DarkTheme
 		}
 
 		CRect rcText = rc;
-		// The gap between the glyph and the caption is 4px at 96 dpi and has to grow with the DPI, or
-		// the caption ends up against the box (measured at 200%: Windows leaves 7px, this one left 5).
-		rcText.left = rcGlyph.right + ::MulDiv(4, dpi, 96);
+		rcText.left = rcGlyph.right + GetSwitchGap(hCtrl);
 
 		HFONT hFont = reinterpret_cast<HFONT>(::SendMessageW(hCtrl, WM_GETFONT, 0, 0));
 		CFont* pOldFont = hFont ? pDC->SelectObject(CFont::FromHandle(hFont)) : nullptr;

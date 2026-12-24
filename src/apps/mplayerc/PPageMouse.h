@@ -21,23 +21,8 @@
 #pragma once
 
 #include "PPageBase.h"
+#include "OptionsCanvas.h"
 
-
-// COptionsPicture - transparent picture from an SVG resource
-
-class COptionsPicture : public CWnd
-{
-	CBitmap m_bitmap; // with premultiplied alpha
-	CSize m_size;
-
-public:
-	bool Create(CWnd* pParent, const CRect& rect, const UINT resid);
-
-protected:
-	DECLARE_MESSAGE_MAP()
-	afx_msg void OnPaint();
-	afx_msg BOOL OnEraseBkgnd(CDC* pDC) { return TRUE; }
-};
 
 // CPPageMouse dialog
 
@@ -55,7 +40,21 @@ class CPPageMouse : public CPPageBase
 	CButton m_chkMouseEasyMove;
 	CButton m_chkMouseLongPressLeftSpeed;
 
-	COptionsPicture m_picture;
+	// picture of the mouse with the functions of the buttons
+	class CPicture : public COptionsCanvas
+	{
+		CPPageMouse* m_pPage;
+
+	public:
+		CPicture(CPPageMouse* pPage) : m_pPage(pPage) {}
+
+	protected:
+		void Build(CSvgDraw& svg) override;
+		void OnItem(const int id, const CPoint& point) override;
+	} m_picture{ this };
+
+	COptionsSegments m_mode; // picture or table
+	void SetMode(const bool bPicture);
 
 	CPlayerListCtrl m_list;
 	enum {
@@ -117,6 +116,7 @@ class CPPageMouse : public CPPageBase
 	};
 
 	UINT m_table_values[ROW_COUNT][COL_COUNT] = {};
+	UINT m_table_saved[ROW_COUNT][COL_COUNT] = {};
 
 	MOUSE_COMMANDS m_comands_M; // Middle
 	MOUSE_COMMANDS m_comands_X; // X1, X2
@@ -138,12 +138,22 @@ class CPPageMouse : public CPPageBase
 
 	LPCWSTR GetCmdString(MOUSE_COMMANDS* mouse_cmds, const WORD id);
 	void SyncList();
+	void SetCommand(const int row, const int col, size_t index);
+	void SelectCommand(const int row, const int col, const CPoint& point);
+	void SelectClick(CComboBox& combo, const CPoint& point);
+	CStringW GetFunctionName(const int item, bool& bChanged);
 
 public:
 	CPPageMouse();
 	virtual ~CPPageMouse();
 
 	enum { IDD = IDD_PPAGEMOUSE };
+
+	std::vector<int> GetExtraValues() override;
+	void SetExtraValue(const size_t index, const int value) override;
+	UINT GetExtraControl(const size_t index) override { return IDC_LIST1; }
+	reset_t GetResetType() override { return RESET_OWN; }
+	void ResetPage() override { OnBnClickedReset(); }
 
 protected:
 	virtual void DoDataExchange(CDataExchange* pDX);

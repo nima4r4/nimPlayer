@@ -47,6 +47,7 @@ public:
 	virtual ~CPPageCapture();
 
 	enum { IDD = IDD_PPAGECAPTURE };
+	reset_t GetResetType() override { return RESET_NONE; }
 
 protected:
 	virtual void DoDataExchange(CDataExchange* pDX);

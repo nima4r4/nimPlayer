@@ -20,13 +20,19 @@
  */
 
 #include "stdafx.h"
+#include <set>
 #include "PPageSheet.h"
 #include "controls/DarkTheme.h"
 #include <ExtLib/ui/TreePropSheet/PropPageFrameDefault.h>
 #include <HighDPI.h>
 #include "SvgHelper.h"
+#include "MainFrm.h"
+#include "Misc.h"
+#include "OptionsHelp.h"
 
-static const int PAGE_ICON_COUNT = 26; // in the order of the AddPage() calls
+static const int PAGE_ICON_COUNT = 29; // in the order of the AddOptionsPage() calls
+
+#define TIMER_UPDATE 101
 
 // CPPageSheet
 
@@ -50,32 +56,35 @@ CPPageSheet::CPPageSheet(LPCWSTR pszCaption, CWnd* pParentWnd, UINT idPage)
 
 	SetTreeWidth(nWidth);
 
-	AddPage(&m_player);
-	AddPage(&m_formats);
-	AddPage(&m_acceltbl);
-	AddPage(&m_mouse);
-	AddPage(&m_logo);
-	AddPage(&m_interface);
-	AddPage(&m_osd);
-	AddPage(&m_windowsize);
-	AddPage(&m_webserver);
-	AddPage(&m_playback);
-	AddPage(&m_dvd);
-	AddPage(&m_tuner);
-	AddPage(&m_youtube);
-	AddPage(&m_video);
-	AddPage(&m_color);
-	AddPage(&m_sync);
-	AddPage(&m_fullscreen);
-	AddPage(&m_audio);
-	AddPage(&m_soundprocessing);
-	AddPage(&m_subtitles);
-	AddPage(&m_subMisc);
-	AddPage(&m_substyle);
-	AddPage(&m_internalfilters);
-	AddPage(&m_externalfilters);
-	AddPage(&m_filterspriority);
-	AddPage(&m_misc);
+	AddOptionsPage(m_quick);
+	AddOptionsPage(m_design);
+	AddOptionsPage(m_player);
+	AddOptionsPage(m_formats);
+	AddOptionsPage(m_acceltbl);
+	AddOptionsPage(m_mouse);
+	AddOptionsPage(m_logo);
+	AddOptionsPage(m_interface);
+	AddOptionsPage(m_osd);
+	AddOptionsPage(m_windowsize);
+	AddOptionsPage(m_webserver, true);
+	AddOptionsPage(m_playback);
+	AddOptionsPage(m_dvd, true);
+	AddOptionsPage(m_tuner, true);
+	AddOptionsPage(m_youtube, true);
+	AddOptionsPage(m_video);
+	AddOptionsPage(m_color);
+	AddOptionsPage(m_sync, true);
+	AddOptionsPage(m_fullscreen);
+	AddOptionsPage(m_audio);
+	AddOptionsPage(m_soundprocessing);
+	AddOptionsPage(m_subtitles);
+	AddOptionsPage(m_subMisc, true);
+	AddOptionsPage(m_substyle);
+	AddOptionsPage(m_internalfilters, true);
+	AddOptionsPage(m_externalfilters, true);
+	AddOptionsPage(m_filterspriority, true);
+	AddOptionsPage(m_misc, true);
+	AddOptionsPage(m_profiles);
 
 	EnableStackedTabs(FALSE);
 
@@ -89,6 +98,7 @@ CPPageSheet::CPPageSheet(LPCWSTR pszCaption, CWnd* pParentWnd, UINT idPage)
 		for (int i = 0; i < GetPageCount(); i++) {
 			if (GetPage(i)->m_pPSP->pszTemplate == MAKEINTRESOURCEW(idPage)) {
 				SetActivePage(i);
+				m_shownPage = i;
 
 				break;
 			}
@@ -107,10 +117,11 @@ CTreeCtrl* CPPageSheet::CreatePageTreeObject()
 
 TreePropSheet::CPropPageFrame* CPPageSheet::CreatePageFrame()
 {
-	return DNew COptionsPageFrame(this);
+	m_pPageFrame = DNew COptionsPageFrame(this);
+	return m_pPageFrame;
 }
 
-// Calls func(LPCWSTR text) for the title of each control and returns the position of the font size
+// Calls func(LPCWSTR text, UINT id, bool bStatic) for each control and returns the position of the font size
 // or nullptr if the template has no font.
 template <typename F>
 static WORD* ParseDialogTemplate(BYTE* pTemplate, F func)
@@ -155,11 +166,11 @@ static WORD* ParseDialogTemplate(BYTE* pTemplate, F func)
 	for (WORD i = 0; i < count; i++) {
 		const size_t offset = reinterpret_cast<const BYTE*>(p) - pTemplate;
 		p = reinterpret_cast<const WORD*>(pTemplate + ((offset + 3) & ~size_t(3)));
+		const UINT id = bEx ? *reinterpret_cast<const DWORD*>(p + 10) : p[8];
 		p += (bEx ? 24 : 18) / sizeof(WORD);
+		const bool bStatic = p[0] == 0xFFFF ? p[1] == 0x0082 : _wcsicmp(reinterpret_cast<LPCWSTR>(p), L"Static") == 0;
 		SkipSzOrOrd(p); // window class
-		if (*p != 0xFFFF) {
-			func(reinterpret_cast<LPCWSTR>(p));
-		}
+		func(*p != 0xFFFF ? reinterpret_cast<LPCWSTR>(p) : L"", id, bStatic);
 		SkipSzOrOrd(p); // title
 		const WORD extra = *p++;
 		p = reinterpret_cast<const WORD*>(reinterpret_cast<const BYTE*>(p) + (bEx ? extra : (extra ? extra - 2 : 0)));
@@ -190,7 +201,7 @@ PFNPROPSHEETCALLBACK CPPageSheet::s_pfnCallback = nullptr;
 int CALLBACK CPPageSheet::SheetCallback(HWND hWnd, UINT uMsg, LPARAM lParam)
 {
 	if (uMsg == PSCB_PRECREATE && lParam) {
-		if (WORD* pFontSize = ParseDialogTemplate(reinterpret_cast<BYTE*>(lParam), [](LPCWSTR) {})) {
+		if (WORD* pFontSize = ParseDialogTemplate(reinterpret_cast<BYTE*>(lParam), [](LPCWSTR, UINT, bool) {})) {
 			*pFontSize = (WORD)MulDiv(*pFontSize, s_nFontPercent, 100);
 		}
 	}
@@ -201,6 +212,19 @@ int CALLBACK CPPageSheet::SheetCallback(HWND hWnd, UINT uMsg, LPARAM lParam)
 void CPPageSheet::BuildPropPageArray()
 {
 	__super::BuildPropPageArray();
+
+	// Some switches of these pages are also visible on other pages, so they must exist from the beginning.
+	if (!m_bLockPage) {
+		auto pPage = (BYTE*)m_psh.ppsp;
+		for (int i = 0; i < GetPageCount(); i++) {
+			auto ppsp = reinterpret_cast<PROPSHEETPAGE*>(pPage);
+			const UINT id = m_pageInfos[i].pPage->GetTemplateID();
+			if (id == IDD_PPAGEPLAYER || id == IDD_PPAGEMOUSE || id == IDD_PPAGEINTERFACE || id == IDD_PPAGEFULLSCREEN) {
+				ppsp->dwFlags |= PSP_PREMATURE;
+			}
+			pPage += ppsp->dwSize;
+		}
+	}
 
 	// The standard font is small. Use a larger one if the sheet still fits on the monitor.
 	s_nFontPercent = 100;
@@ -222,7 +246,7 @@ void CPPageSheet::BuildPropPageArray()
 		auto& data = m_pageTemplates[i];
 
 		if ((ppsp->dwFlags & PSP_DLGINDIRECT) && LoadDialogTemplate(GetPage(i)->m_pPSP->pszTemplate, data)) {
-			if (WORD* pFontSize = ParseDialogTemplate(data.data(), [](LPCWSTR) {})) {
+			if (WORD* pFontSize = ParseDialogTemplate(data.data(), [](LPCWSTR, UINT, bool) {})) {
 				*pFontSize = (WORD)MulDiv(*pFontSize, s_nFontPercent, 100);
 				ppsp->pResource = reinterpret_cast<const DLGTEMPLATE*>(data.data());
 			}
@@ -243,11 +267,11 @@ void CPPageSheet::CreatePageImages()
 	const COLORREF clrAccent = AfxGetAppSettings().clrAccent;
 	const COLORREF clrText   = DarkTheme::IsActive() ? DarkTheme::TextColor() : GetSysColor(COLOR_WINDOWTEXT);
 
-	if (!m_pageImages.Create(m_nIconSize, m_nIconSize, ILC_COLOR32 | ILC_MASK, PAGE_ICON_COUNT * 2, 0)) {
+	if (!m_pageImages.Create(m_nIconSize, m_nIconSize, ILC_COLOR32 | ILC_MASK, PAGE_ICON_COUNT * PAGE_IMAGE_COUNT, 0)) {
 		return;
 	}
 
-	for (const auto color : { clrText, clrAccent }) {
+	for (const auto color : { clrText, clrAccent, ContrastTextColor(clrAccent) }) {
 		CSvgImage svgImage;
 		int w = m_nIconSize * PAGE_ICON_COUNT;
 		int h = m_nIconSize;
@@ -260,69 +284,144 @@ void CPPageSheet::CreatePageImages()
 		}
 	}
 
-	if (m_pageImages.GetImageCount() != PAGE_ICON_COUNT * 2) {
+	if (m_pageImages.GetImageCount() != PAGE_ICON_COUNT * PAGE_IMAGE_COUNT) {
 		m_pageImages.DeleteImageList();
 	}
 }
 
-void CPPageSheet::SetTreeImages(HTREEITEM hItem, const bool bTopLevel)
+bool CPPageSheet::DrawPageIcon(CDC* pDC, const CPoint& pt, int page, const page_image_t image)
 {
-	CTreeCtrl* pTree = GetPageTreeControl();
-	for (; hItem; hItem = pTree->GetNextSiblingItem(hItem)) {
-		const int page = (int)pTree->GetItemData(hItem);
-		if (page >= 0 && page < PAGE_ICON_COUNT) {
-			const int image = page + (bTopLevel ? PAGE_ICON_COUNT : 0);
-			pTree->SetItemImage(hItem, image, image);
-		}
-		SetTreeImages(pTree->GetChildItem(hItem), false);
+	if (page < 0) {
+		CTreeCtrl* pTree = GetPageTreeControl();
+		HTREEITEM hItem = pTree && pTree->GetSafeHwnd() ? pTree->GetSelectedItem() : nullptr;
+		page = hItem ? (int)pTree->GetItemData(hItem) : -1;
 	}
-}
-
-bool CPPageSheet::DrawPageIcon(CDC* pDC, const CPoint& pt)
-{
-	CTreeCtrl* pTree = GetPageTreeControl();
-	HTREEITEM hItem = pTree && pTree->GetSafeHwnd() ? pTree->GetSelectedItem() : nullptr;
-	const int page = hItem ? (int)pTree->GetItemData(hItem) : -1;
 
 	return page >= 0 && page < PAGE_ICON_COUNT && m_pageImages.GetSafeHandle()
-		&& m_pageImages.Draw(pDC, page + PAGE_ICON_COUNT, pt, ILD_TRANSPARENT);
+		&& m_pageImages.Draw(pDC, page + PAGE_ICON_COUNT * image, pt, ILD_TRANSPARENT);
+}
+
+BOOL CPPageSheet::IsPageInTree(int nPage)
+{
+	return m_bLockPage || AfxGetAppSettings().bOptionsExpert || nPage == m_shownPage || !m_pageInfos[nPage].bExpert;
+}
+
+void CPPageSheet::BuildTree()
+{
+	CTreeCtrl* pTree = GetPageTreeControl();
+
+	pTree->SetRedraw(FALSE);
+	RefillPageTree();
+
+	int count = 0;
+	std::function<void(HTREEITEM)> Prepare = [&](HTREEITEM hItem) {
+		for (; hItem; hItem = pTree->GetNextSiblingItem(hItem)) {
+			const int page = (int)pTree->GetItemData(hItem);
+			if (page >= 0 && page < PAGE_ICON_COUNT) {
+				pTree->SetItemImage(hItem, page, page);
+			}
+			count++;
+			Prepare(pTree->GetChildItem(hItem));
+			pTree->Expand(hItem, TVE_EXPAND);
+		}
+	};
+	Prepare(pTree->GetRootItem());
+
+	// use the height of the tree, but keep the items visible without scrolling if possible
+	CRect rc;
+	pTree->GetClientRect(&rc);
+	const int minHeight = m_nIconSize + 2;
+	pTree->SetItemHeight((SHORT)std::clamp((int)rc.Height() / std::max(count, 1), minHeight, std::max(minHeight, m_nIconSize * 15 / 10)));
+
+	SelectCurrentPageTreeItem();
+	pTree->SetRedraw(TRUE);
+	pTree->Invalidate();
+	if (HTREEITEM hItem = pTree->GetSelectedItem()) {
+		pTree->EnsureVisible(pTree->GetRootItem());
+		pTree->EnsureVisible(hItem);
+	}
 }
 
 void CPPageSheet::LoadPageTexts()
 {
-	m_pageTexts.resize(GetPageCount());
+	auto Add = [&](CStringW text, const int page, const UINT control, const CStringW& filter = L"") {
+		text.Remove(L'&');
+		text.Replace(L"\r\n", L" ");
+		text.Replace(L'\n', L' ');
+		text.Trim(L" :");
+		if (text.GetLength() < 2) {
+			return;
+		}
+		CStringW pageName = ResStr(m_pageInfos[page].pPage->GetTemplateID());
+		pageName.Replace(L"::", L" \u203A ");
+		option_hit_t hit;
+		hit.text     = text;
+		hit.pageName = pageName;
+		hit.page     = page;
+		hit.control  = control;
+		hit.filter   = filter;
+		m_pageTexts.emplace_back(hit);
+	};
 
 	for (int i = 0; i < GetPageCount(); i++) {
-		const LPCWSTR lpszTemplate = GetPage(i)->m_pPSP->pszTemplate;
+		const UINT pageID = m_pageInfos[i].pPage->GetTemplateID();
 
-		CStringW text = ResStr((UINT)(UINT_PTR)lpszTemplate);
+		CStringW title = ResStr(pageID);
+		const int pos = title.Find(L"::");
+		Add(pos >= 0 ? title.Mid(pos + 2) : title, i, 0);
+
 		std::vector<BYTE> data;
-		if (LoadDialogTemplate(lpszTemplate, data)) {
-			ParseDialogTemplate(data.data(), [&](LPCWSTR title) {
-				text.AppendChar(L'\n');
-				text.Append(title);
+		if (LoadDialogTemplate(MAKEINTRESOURCEW(pageID), data)) {
+			CStringW label; // belongs to the next control
+			ParseDialogTemplate(data.data(), [&](LPCWSTR text, UINT id, bool bStatic) {
+				if (bStatic || LOWORD(id) == 0xFFFF) {
+					if (label.GetLength()) {
+						Add(label, i, 0);
+					}
+					label = text;
+				} else {
+					if (label.GetLength()) {
+						Add(label, i, id);
+						label.Empty();
+					}
+					Add(text, i, id);
+				}
 			});
+			Add(label, i, 0);
 		}
-		text.Remove(L'&');
-		text.MakeLower();
-		m_pageTexts[i] = text;
+
+		if (pageID == IDD_PPAGEDESIGN) {
+			for (const UINT id : { IDS_DESIGN_THEMES, IDS_DESIGN_ACCENT, IDS_DESIGN_BRIGHTNESS, IDS_DESIGN_SIZE, IDS_DESIGN_MESSAGES }) {
+				Add(ResStr(id), i, 0);
+			}
+			for (const auto& preset : g_ThemePresets) {
+				Add(ResStr(IDS_DESIGN_THEMES) + L": " + ResStr(preset.nameID), i, 0);
+			}
+		} else if (pageID == IDD_PPAGEPROFILES) {
+			for (const UINT id : { IDS_PROFILE_SAVE, IDS_PROFILE_EXPORT, IDS_PROFILE_IMPORT }) {
+				Add(ResStr(id), i, 0);
+			}
+		} else if (pageID == IDD_PPAGEMOUSE) {
+			for (const UINT id : { IDS_MOUSE_CLICK_MIDDLE, IDS_MOUSE_CLICK_X1, IDS_MOUSE_CLICK_X2, IDS_MOUSE_WHEEL_UP, IDS_MOUSE_WHEEL_DOWN,
+					IDS_MOUSE_WHEEL_LEFT, IDS_MOUSE_WHEEL_RIGHT, IDS_MOUSE_GESTURE_LEFT, IDS_MOUSE_GESTURE_RIGHT }) {
+				Add(ResStr(id), i, 0);
+			}
+		} else if (pageID == IDD_PPAGEACCELTBL) {
+			for (const auto& wc : AfxGetAppSettings().wmcmds) {
+				const CStringW name = wc.GetName();
+				Add(name, i, 0, name);
+			}
+		}
 	}
 }
 
 void CPPageSheet::Search()
 {
-	CTreeCtrl* pTree = GetPageTreeControl();
-
-	for (const auto& hItem : m_foundItems) {
-		pTree->SetItemState(hItem, 0, TVIS_BOLD);
-	}
-	m_foundItems.clear();
-
-	CStringW text;
-	m_edSearch.GetWindowTextW(text);
-	text.Trim();
-	text.MakeLower();
-	if (text.IsEmpty()) {
+	CString str;
+	m_edSearch.GetWindowTextW(str);
+	str.Trim();
+	if (str.IsEmpty()) {
+		CloseSearch();
 		return;
 	}
 
@@ -330,37 +429,318 @@ void CPPageSheet::Search()
 		LoadPageTexts();
 	}
 
-	for (int i = 0; i < (int)m_pageTexts.size(); i++) {
-		if (m_pageTexts[i].Find(text) >= 0) {
-			if (HTREEITEM hItem = GetPageTreeItem(i)) {
-				pTree->SetItemState(hItem, TVIS_BOLD, TVIS_BOLD);
-				m_foundItems.emplace_back(hItem);
+	CStringW text = str;
+	text.MakeLower();
+	std::vector<option_hit_t> hits;
+	std::vector<option_hit_t> keyHits;
+	std::set<CStringW> found;
+	for (const auto& item : m_pageTexts) {
+		CStringW lower = item.text;
+		lower.MakeLower();
+		const int pos = lower.Find(text);
+		if (pos >= 0 && found.emplace(item.text + L"\n" + item.pageName).second) {
+			auto& target = item.filter.IsEmpty() ? hits : keyHits;
+			target.emplace_back(item);
+			target.back().matchPos = pos;
+			target.back().matchLen = text.GetLength();
+		}
+	}
+	// the explanations contain other words for the same thing
+	for (const auto& help : GetOptionHelps()) {
+		CStringW lower = ResStr(help.text);
+		lower.MakeLower();
+		if (lower.Find(text) < 0) {
+			continue;
+		}
+		for (const auto& item : m_pageTexts) {
+			if (item.control == help.control && item.filter.IsEmpty() && m_pageInfos[item.page].pPage->GetTemplateID() == help.page
+					&& (help.control || item.text.GetLength()) && found.emplace(item.text + L"\n" + item.pageName).second) {
+				hits.emplace_back(item);
+				break;
 			}
 		}
 	}
+	hits.insert(hits.end(), keyHits.begin(), keyHits.end());
+	m_hitList.SetHits(std::move(hits));
 
-	SelectFoundItem(false);
+	if (!m_hitList.IsWindowVisible()) {
+		// the controls of the page must not be drawn over the list
+		if (HWND hPage = PropSheet_GetCurrentPageHwnd(m_hWnd)) {
+			::ShowWindow(hPage, SW_HIDE);
+		}
+		m_hitList.SetWindowPos(&wndTop, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+	}
 }
 
-void CPPageSheet::SelectFoundItem(const bool bNext)
+void CPPageSheet::CloseSearch()
 {
-	if (m_foundItems.empty()) {
+	if (m_hitList.GetSafeHwnd() && m_hitList.IsWindowVisible()) {
+		m_hitList.ShowWindow(SW_HIDE);
+		if (HWND hPage = PropSheet_GetCurrentPageHwnd(m_hWnd)) {
+			::ShowWindow(hPage, SW_SHOWNA);
+		}
+		if (m_edSearch.GetWindowTextLengthW()) {
+			m_edSearch.SetWindowTextW(L"");
+		}
+	}
+}
+
+void CPPageSheet::OpenHit(const option_hit_t& hit)
+{
+	const option_hit_t target = hit; // the list is changed
+	CloseSearch();
+
+	CPPageBase* pPage = m_pageInfos[target.page].pPage;
+	if (!IsPageInTree(target.page)) {
+		m_shownPage = target.page;
+		BuildTree();
+	}
+	SetActivePage(target.page);
+
+	if (!pPage->m_hWnd) {
+		return;
+	}
+	if (target.filter.GetLength()) {
+		pPage->SetDlgItemTextW(IDC_EDIT3, target.filter);
+		return;
+	}
+	CWnd* pControl = target.control ? pPage->GetDlgItem(target.control) : nullptr;
+	if (pControl && pControl->IsWindowVisible()) {
+		if (pControl->IsWindowEnabled()) {
+			pPage->GotoDlgCtrl(pControl);
+		}
+		CRect rc;
+		pControl->GetWindowRect(&rc);
+		pPage->ScreenToClient(&rc);
+		rc.InflateRect(6, 5);
+		m_ring.Show(pPage, rc);
+	}
+}
+
+CPPageBase* CPPageSheet::FindPage(CWnd* pPage, const UINT id)
+{
+	if (auto pSheet = dynamic_cast<CPPageSheet*>(pPage->GetParent())) {
+		for (const auto& info : pSheet->m_pageInfos) {
+			if (info.pPage->GetTemplateID() == id) {
+				return info.pPage;
+			}
+		}
+	}
+	return nullptr;
+}
+
+void CPPageSheet::JumpTo(CWnd* pPage, const UINT id, const UINT control)
+{
+	if (auto pSheet = dynamic_cast<CPPageSheet*>(pPage->GetParent())) {
+		option_hit_t hit;
+		for (int i = 0; i < (int)pSheet->m_pageInfos.size(); i++) {
+			if (pSheet->m_pageInfos[i].pPage->GetTemplateID() == id) {
+				hit.page    = i;
+				hit.control = control;
+				pSheet->OpenHit(hit);
+				return;
+			}
+		}
+	}
+}
+
+void CPPageSheet::RefreshColors(CWnd* pPage)
+{
+	if (auto pSheet = dynamic_cast<CPPageSheet*>(pPage->GetParent())) {
+		pSheet->m_clrLastAccent = AfxGetAppSettings().clrAccent;
+		pSheet->GetPageTreeControl()->SetImageList(nullptr, TVSIL_NORMAL);
+		pSheet->m_pageImages.DeleteImageList();
+		pSheet->CreatePageImages();
+		if (pSheet->m_pageImages.GetSafeHandle()) {
+			pSheet->GetPageTreeControl()->SetImageList(&pSheet->m_pageImages, TVSIL_NORMAL);
+		}
+		TreePropSheet::CPropPageFrameDefault::s_clrFace = DarkTheme::FaceColor();
+		if (DarkTheme::IsActive()) {
+			DarkTheme::CommitThemeColors();
+			DarkTheme::RefreshColors(pSheet->m_hWnd);
+		} else {
+			pSheet->RedrawWindow(nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+		}
+	}
+}
+
+void CPPageSheet::SetViewMode(const bool bExpert)
+{
+	AfxGetAppSettings().bOptionsExpert = bExpert;
+	CloseSearch();
+	m_shownPage = -1;
+
+	const int page = GetActiveIndex();
+	if (!IsPageInTree(page)) {
+		// the main page of the group, it is always before the other pages
+		int next = page;
+		while (next > 0 && !IsPageInTree(next)) {
+			next--;
+		}
+		m_shownPage = page;
+		SetActivePage(next);
+		m_shownPage = -1;
+	}
+	BuildTree();
+}
+
+void CPPageSheet::UpdateChanges()
+{
+	int changes = 0;
+	bool bTree = false;
+	const int active = GetActiveIndex();
+
+	for (int i = 0; i < (int)m_pageInfos.size(); i++) {
+		auto& info = m_pageInfos[i];
+		CPPageBase* pPage = info.pPage;
+		if (!pPage->m_hWnd) {
+			continue;
+		}
+		if (!pPage->m_tracker.IsTaken()) {
+			pPage->m_tracker.Take(pPage);
+		}
+		const int count = pPage->m_tracker.Update(pPage, i == active);
+		if (count != info.changes) {
+			info.changes = count;
+			bTree = true;
+		}
+		changes += count;
+	}
+
+	if (bTree) {
+		GetPageTreeControl()->Invalidate(FALSE);
+		if (CWnd* pCanvas = GetActivePage() ? GetActivePage()->GetDlgItem(IDC_OPTIONS_CANVAS) : nullptr) {
+			pCanvas->Invalidate();
+		}
+	}
+
+	if (changes != m_changes) {
+		m_changes = changes;
+		CStringW text;
+		text.Format(ResStr(IDS_OPTIONS_UNDO), changes);
+		m_btnUndo.SetWindowTextW(text);
+		m_btnUndo.EnableWindow(changes > 0);
+		m_btnUndo.Invalidate();
+	}
+	if (active != m_resetPage && active >= 0) {
+		m_resetPage = active;
+		m_btnReset.EnableWindow(m_pageInfos[active].pPage->GetResetType() != CPPageBase::RESET_NONE);
+		m_btnReset.Invalidate();
+	}
+}
+
+void CPPageSheet::UpdateInfo()
+{
+	const int active = GetActiveIndex();
+	if (active < 0 || !m_info.m_hWnd) {
+		return;
+	}
+	if (m_hitList.IsWindowVisible()) {
+		m_info.SetText(ResStr(IDS_OPTIONS_SEARCH_INFO));
 		return;
 	}
 
-	CTreeCtrl* pTree = GetPageTreeControl();
-	auto it = std::find(m_foundItems.cbegin(), m_foundItems.cend(), pTree->GetSelectedItem());
-	if (it == m_foundItems.cend()) {
-		it = m_foundItems.cbegin();
-	} else if (bNext && ++it == m_foundItems.cend()) {
-		it = m_foundItems.cbegin();
+	CPPageBase* pPage = m_pageInfos[active].pPage;
+	const UINT pageID = pPage->GetTemplateID();
+	UINT text = 0;
+
+	CPoint point;
+	::GetCursorPos(&point);
+	CRect rc;
+	pPage->GetWindowRect(&rc);
+	if (rc.PtInRect(point)) {
+		pPage->ScreenToClient(&point);
+		// finds the disabled controls too
+		HWND hChild = ::ChildWindowFromPointEx(pPage->m_hWnd, point, CWP_SKIPINVISIBLE);
+		if (hChild && hChild != pPage->m_hWnd) {
+			CWnd* pChild = CWnd::FromHandle(hChild);
+			const UINT id = pChild->GetDlgCtrlID();
+			if (id == IDC_OPTIONS_DOT) {
+				text = IDS_OPTIONS_DOT;
+			} else {
+				const CStringW help = pPage->GetHelp(pChild);
+				if (help.GetLength()) {
+					m_info.SetText(help);
+					return;
+				}
+				text = GetOptionHelp(pageID, id);
+			}
+		}
+	}
+	if (!text) {
+		text = GetOptionHelp(pageID, 0);
+	}
+	m_info.SetText(text ? CStringW(ResStr(text)) : CStringW());
+}
+
+void CPPageSheet::OnTimer(UINT_PTR nIDEvent)
+{
+	if (nIDEvent != TIMER_UPDATE) {
+		__super::OnTimer(nIDEvent);
+		return;
 	}
 
-	if (*it != pTree->GetSelectedItem()) {
-		pTree->SelectItem(*it);
-		m_edSearch.SetFocus(); // changing the page moves the focus to the tree
+	// a page was selected while the list was visible
+	if (m_hitList.IsWindowVisible()) {
+		const HWND hPage = PropSheet_GetCurrentPageHwnd(m_hWnd);
+		if (hPage && ::IsWindowVisible(hPage)) {
+			CloseSearch();
+		}
 	}
-	pTree->EnsureVisible(*it);
+	if (m_clrLastAccent != AfxGetAppSettings().clrAccent) {
+		RefreshColors(m_pageInfos.front().pPage);
+	}
+	UpdateChanges();
+	UpdateInfo();
+}
+
+void CPPageSheet::OnUndo()
+{
+	for (auto& info : m_pageInfos) {
+		if (info.pPage->m_hWnd) {
+			info.pPage->m_tracker.UndoAll(info.pPage);
+		}
+	}
+	RefreshColors(m_pageInfos.front().pPage);
+	UpdateChanges();
+}
+
+void CPPageSheet::OnReset()
+{
+	const int active = GetActiveIndex();
+	if (active < 0) {
+		return;
+	}
+	CPPageBase* pPage = m_pageInfos[active].pPage;
+	if (pPage->GetResetType() == CPPageBase::RESET_OWN) {
+		pPage->ResetPage();
+	} else if (pPage->GetResetType() == CPPageBase::RESET_CONTROLS) {
+		// Create the page again with the default settings and read its values.
+		CWaitCursor wait;
+		std::vector<COptionsTracker::state_t> states;
+		{
+			auto pApp = AfxGetMyApp();
+			auto pDefaults = std::make_unique<CAppSettings>();
+			pApp->m_tempSettingsThread = ::GetCurrentThreadId();
+			pApp->m_pTempSettings = pDefaults.get();
+			auto pDefaultPage = m_pageInfos[active].create();
+			if (pDefaultPage->Create(MAKEINTRESOURCEW(pPage->GetTemplateID()), this)) {
+				states = COptionsTracker::Read(pDefaultPage.get());
+				pDefaultPage->DestroyWindow();
+			}
+			pDefaultPage.reset();
+			pApp->m_pTempSettings = nullptr;
+
+			// the constructor changes these global values
+			const auto& s = AfxGetAppSettings();
+			http::connectTimeout = s.iNetworkTimeout * 1000;
+			http::readTimeout    = s.iNetworkReceiveTimeout * 1000;
+			DarkTheme::CommitThemeColors();
+		}
+		COptionsTracker::SetValues(pPage, states);
+	}
+	RefreshColors(pPage);
+	UpdateChanges();
 }
 
 void CPPageSheet::OnSearchChange()
@@ -372,7 +752,11 @@ BOOL CPPageSheet::PreTranslateMessage(MSG* pMsg)
 {
 	if (pMsg->message == WM_KEYDOWN && m_edSearch.GetSafeHwnd() && pMsg->hwnd == m_edSearch.GetSafeHwnd()) {
 		if (pMsg->wParam == VK_RETURN) {
-			SelectFoundItem(true);
+			m_hitList.OpenSelected();
+			return TRUE;
+		}
+		if (pMsg->wParam == VK_DOWN || pMsg->wParam == VK_UP) {
+			m_hitList.Move(pMsg->wParam == VK_DOWN ? 1 : -1);
 			return TRUE;
 		}
 		if (pMsg->wParam == VK_ESCAPE && m_edSearch.GetWindowTextLengthW()) {
@@ -402,7 +786,10 @@ BEGIN_MESSAGE_MAP(CPPageSheet, CTreePropSheet)
 	ON_WM_CONTEXTMENU()
 	ON_WM_CTLCOLOR()
 	ON_WM_ERASEBKGND()
+	ON_WM_TIMER()
 	ON_EN_CHANGE(IDC_OPTIONS_SEARCH, OnSearchChange)
+	ON_BN_CLICKED(IDC_OPTIONS_UNDO, OnUndo)
+	ON_BN_CLICKED(IDC_OPTIONS_RESET, OnReset)
 END_MESSAGE_MAP()
 
 BOOL CPPageSheet::OnInitDialog()
@@ -416,6 +803,10 @@ BOOL CPPageSheet::OnInitDialog()
 	DarkTheme::AllowDarkModeForApp();
 
 	BOOL bResult = __super::OnInitDialog();
+
+	if (!m_bLockPage) {
+		CreateExtras();
+	}
 
 	if (CTreeCtrl* pTree = GetPageTreeControl()) {
 		CRect rcTree;
@@ -448,16 +839,8 @@ BOOL CPPageSheet::OnInitDialog()
 		CreatePageImages();
 		if (m_pageImages.GetSafeHandle()) {
 			pTree->SetImageList(&m_pageImages, TVSIL_NORMAL);
-			SetTreeImages(pTree->GetRootItem(), true);
 		}
-
-		// use the height of the tree, but keep the items visible without scrolling if possible
-		const int minHeight = m_nIconSize + 2;
-		pTree->SetItemHeight((SHORT)std::clamp((rcTree.Height() - 4) / PAGE_ICON_COUNT, minHeight, std::max(minHeight, m_nIconSize * 14 / 10)));
-
-		for (HTREEITEM node = pTree->GetRootItem(); node; node = pTree->GetNextSiblingItem(node)) {
-			pTree->Expand(node, TVE_EXPAND);
-		}
+		BuildTree();
 	}
 
 	if (m_bLockPage) {
@@ -476,7 +859,103 @@ BOOL CPPageSheet::OnInitDialog()
 		}
 	}
 
+	if (!m_bLockPage) {
+		UpdateChanges();
+		UpdateInfo();
+		m_clrLastAccent = AfxGetAppSettings().clrAccent;
+		SetTimer(TIMER_UPDATE, 150, nullptr);
+	}
+
 	return bResult;
+}
+
+// Adds a row for the explanation, the buttons at the bottom and the list of the search.
+void CPPageSheet::CreateExtras()
+{
+	CWnd* pOK = GetDlgItem(IDOK);
+	CTreeCtrl* pTree = GetPageTreeControl();
+	if (!pOK || !pTree || !m_pPageFrame) {
+		return;
+	}
+
+	CClientDC dc(this);
+	CFont* pOldFont = dc.SelectObject(GetFont());
+	const int lineHeight = dc.GetTextExtent(L"Ag").cy;
+	auto GetWidth = [&](const CStringW& text) { return (int)dc.GetTextExtent(text).cx + lineHeight; };
+
+	CRect rcFrame;
+	m_pPageFrame->GetWindowRect(&rcFrame);
+	ScreenToClient(&rcFrame);
+	const int gap = lineHeight / 3;
+
+	CRect rcWindow;
+	GetWindowRect(&rcWindow);
+	MONITORINFO mi = { sizeof(mi) };
+	::GetMonitorInfoW(::MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &mi);
+	const int infoHeight = lineHeight * 5 / 2;
+	if (rcWindow.Height() + infoHeight + gap <= mi.rcWork.bottom - mi.rcWork.top) {
+		const int extra = infoHeight + gap;
+		SetWindowPos(nullptr, 0, 0, rcWindow.Width(), rcWindow.Height() + extra, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+		for (const UINT id : { (UINT)IDOK, (UINT)IDCANCEL, (UINT)ID_APPLY_NOW, (UINT)IDHELP }) {
+			if (CWnd* pButton = GetDlgItem(id)) {
+				CRect rc;
+				pButton->GetWindowRect(&rc);
+				ScreenToClient(&rc);
+				rc.OffsetRect(0, extra);
+				pButton->MoveWindow(&rc);
+			}
+		}
+		CRect rcTree;
+		pTree->GetWindowRect(&rcTree);
+		ScreenToClient(&rcTree);
+		rcTree.bottom = rcFrame.bottom + extra;
+		pTree->MoveWindow(&rcTree);
+		CenterWindow();
+
+		const CRect rcInfo(rcFrame.left, rcFrame.bottom + gap, rcFrame.right, rcFrame.bottom + extra);
+		m_info.Create(this, rcInfo, 570, 570 * rcInfo.Height() / rcInfo.Width(), IDC_OPTIONS_INFO);
+		m_info.ModifyStyle(WS_TABSTOP, 0);
+	}
+
+	CRect rcTree;
+	pTree->GetWindowRect(&rcTree);
+	ScreenToClient(&rcTree);
+	CRect rcOK;
+	pOK->GetWindowRect(&rcOK);
+	ScreenToClient(&rcOK);
+
+	const CRect rcMode(rcTree.left, rcOK.top, rcTree.right, rcOK.bottom);
+	const int modeUnits = 240;
+	int hidden = 0;
+	for (const auto& info : m_pageInfos) {
+		hidden += info.bExpert;
+	}
+	CStringW expert;
+	expert.Format(ResStr(IDS_OPTIONS_EXPERT), hidden);
+	m_viewMode.Init({ ResStr(IDS_OPTIONS_SIMPLE), expert }, AfxGetAppSettings().bOptionsExpert ? 1 : 0, [this](int selected) { SetViewMode(selected == 1); });
+	m_viewMode.Create(this, rcMode, modeUnits, std::max(modeUnits * rcMode.Height() / rcMode.Width(), 1), IDC_OPTIONS_VIEWMODE);
+
+	const CStringW reset = ResStr(IDS_OPTIONS_RESET);
+	CStringW undo;
+	undo.Format(ResStr(IDS_OPTIONS_UNDO), 88);
+	const int available = rcOK.left - rcFrame.left - gap * 2;
+	int resetWidth = GetWidth(reset);
+	int undoWidth  = GetWidth(undo);
+	if (resetWidth + undoWidth > available) {
+		resetWidth = resetWidth * available / (resetWidth + undoWidth);
+		undoWidth  = available - resetWidth;
+	}
+	const CRect rcReset(rcFrame.left, rcOK.top, rcFrame.left + resetWidth, rcOK.bottom);
+	const CRect rcUndo(rcReset.right + gap, rcOK.top, rcReset.right + gap + undoWidth, rcOK.bottom);
+	m_btnReset.Create(reset, WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON, rcReset, this, IDC_OPTIONS_RESET);
+	m_btnUndo.Create(undo, WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON, rcUndo, this, IDC_OPTIONS_UNDO);
+	m_btnReset.SetFont(GetFont());
+	m_btnUndo.SetFont(GetFont());
+
+	m_hitList.Create(this, rcFrame, 570, 520, IDC_OPTIONS_HITLIST);
+	m_hitList.ShowWindow(SW_HIDE);
+
+	dc.SelectObject(pOldFont);
 }
 
 HBRUSH CPPageSheet::OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor)
@@ -518,6 +997,8 @@ CTreePropSheetTreeCtrl::~CTreePropSheetTreeCtrl()
 }
 
 BEGIN_MESSAGE_MAP(CTreePropSheetTreeCtrl, CTreeCtrl)
+	ON_NOTIFY_REFLECT(NM_CUSTOMDRAW, OnCustomDraw)
+	ON_WM_LBUTTONDOWN()
 END_MESSAGE_MAP()
 
 // CTreePropSheetTreeCtrl message handlers
@@ -528,4 +1009,240 @@ BOOL CTreePropSheetTreeCtrl::PreCreateWindow(CREATESTRUCT& cs)
 	//cs.style &= ~TVS_LINESATROOT;
 
 	return __super::PreCreateWindow(cs);
+}
+
+void CTreePropSheetTreeCtrl::OnLButtonDown(UINT nFlags, CPoint point)
+{
+	__super::OnLButtonDown(nFlags, point);
+
+	if (auto pSheet = dynamic_cast<CPPageSheet*>(GetParent())) {
+		pSheet->CloseSearch();
+	}
+}
+
+void CTreePropSheetTreeCtrl::OnCustomDraw(NMHDR* pNMHDR, LRESULT* pResult)
+{
+	const auto pDraw = reinterpret_cast<NMTVCUSTOMDRAW*>(pNMHDR);
+	*pResult = CDRF_DODEFAULT;
+
+	if (pDraw->nmcd.dwDrawStage == CDDS_PREPAINT) {
+		*pResult = CDRF_NOTIFYITEMDRAW;
+	} else if (pDraw->nmcd.dwDrawStage == CDDS_ITEMPREPAINT) {
+		DrawItem(CDC::FromHandle(pDraw->nmcd.hdc), (HTREEITEM)pDraw->nmcd.dwItemSpec, (pDraw->nmcd.uItemState & CDIS_HOT) != 0);
+		*pResult = CDRF_SKIPDEFAULT;
+	}
+}
+
+void CTreePropSheetTreeCtrl::DrawItem(CDC* pDC, HTREEITEM hItem, const bool bHot)
+{
+	CRect rc, rcText;
+	if (!GetItemRect(hItem, &rc, FALSE) || !GetItemRect(hItem, &rcText, TRUE) || rc.IsRectEmpty()) {
+		return;
+	}
+	auto pSheet = dynamic_cast<CPPageSheet*>(GetParent());
+	const int  page      = (int)GetItemData(hItem);
+	const bool bSelected = GetSelectedItem() == hItem;
+	const int  iconSize  = pSheet ? pSheet->GetIconSize() : 16;
+	const bool bTopLevel = !GetParentItem(hItem);
+
+	const COLORREF back = OptionsColor::Back();
+	const COLORREF text = bSelected ? OptionsColor::AccentText() : OptionsColor::Text();
+	pDC->FillSolidRect(&rc, back);
+
+	CRect rcTile(rcText.left - iconSize * 3 / 2, rc.top + 1, rc.right - 3, rc.bottom - 1);
+	if (bSelected || bHot || ItemHasChildren(hItem) || (pSheet && pSheet->IsPageChanged(page))) {
+		const int w = rc.Width();
+		const int h = rc.Height();
+		CSvgDraw svg(w, h, w * 10, h * 10);
+		if (bSelected || bHot) {
+			svg.Rect((rcTile.left - rc.left) * 10, 10, (rcTile.right - rc.left) * 10, h * 10 - 10, 50, bSelected ? OptionsColor::Accent() : OptionsColor::Card());
+		}
+		if (ItemHasChildren(hItem)) {
+			// opens and closes the group
+			const int x = (rcTile.left - rc.left) * 10 - iconSize * 5;
+			const int y = h * 5;
+			const int size = iconSize * 2;
+			CStringA path;
+			if (GetItemState(hItem, TVIS_EXPANDED) & TVIS_EXPANDED) {
+				path.Format("M%d %dL%d %dL%d %d", x - size, y - size / 2, x, y + size / 2, x + size, y - size / 2);
+			} else {
+				path.Format("M%d %dL%d %dL%d %d", x - size / 2, y - size, x + size / 2, y, x - size / 2, y + size);
+			}
+			svg.Line(path, OptionsColor::DimText(), 13);
+		}
+		if (pSheet && pSheet->IsPageChanged(page)) {
+			svg.Circle((rcTile.right - rc.left) * 10 - iconSize * 6, h * 5, iconSize * 2, bSelected ? OptionsColor::AccentText() : OptionsColor::AccentInk());
+		}
+		DrawSvg(pDC, rc.left, rc.top, svg.Get());
+	}
+
+	if (pSheet) {
+		pSheet->DrawPageIcon(pDC, CPoint(rcText.left - iconSize * 5 / 4, rc.top + (rc.Height() - iconSize) / 2), page,
+			bSelected ? CPPageSheet::PAGE_IMAGE_SELECTED : bTopLevel ? CPPageSheet::PAGE_IMAGE_ACCENT : CPPageSheet::PAGE_IMAGE_TEXT);
+	}
+
+	CFont* pOldFont = pDC->SelectObject(GetFont());
+	pDC->SetBkMode(TRANSPARENT);
+	pDC->SetTextColor(text);
+	CRect rcLabel(rcText.left + iconSize / 5, rc.top, rcTile.right - iconSize, rc.bottom);
+	pDC->DrawTextW(GetItemText(hItem), rcLabel, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+	pDC->SelectObject(pOldFont);
+}
+
+// COptionsInfo
+
+void COptionsInfo::SetText(const CStringW& text)
+{
+	if (m_text != text) {
+		m_text = text;
+		Invalidate();
+	}
+}
+
+void COptionsInfo::Build(CSvgDraw& svg)
+{
+	using namespace OptionsColor;
+
+	svg.Rect(0, 0, m_width, m_height, 60, Card());
+	if (m_text.IsEmpty()) {
+		return;
+	}
+	const int y = m_height / 2;
+	svg.Ring(200, y, 85, AccentInk(), 14);
+	CStringA path;
+	path.Format("M200 %dV%dM200 %dV%d", y - 8, y + 45, y - 45, y - 42);
+	svg.Line(path, AccentInk(), 18);
+
+	// one or two lines, centered
+	const bool bOneLine = GetTextWidth(m_text, 120, false) <= m_width - 440;
+	AddText(CRect(380, bOneLine ? 0 : std::max(y - 170, 0), m_width - 60, m_height), m_text, 120, Text(),
+		bOneLine ? DT_LEFT | DT_VCENTER | DT_SINGLELINE : DT_LEFT | DT_WORDBREAK | DT_END_ELLIPSIS);
+}
+
+// COptionsHitList
+
+constexpr int HIT_TOP    = 420;
+constexpr int HIT_HEIGHT = 330;
+
+void COptionsHitList::SetHits(std::vector<option_hit_t>&& hits)
+{
+	m_hits = std::move(hits);
+	m_selected = 0;
+	Invalidate();
+}
+
+int COptionsHitList::GetRowCount() const
+{
+	return std::min((int)m_hits.size(), std::max((m_height - HIT_TOP - 250) / HIT_HEIGHT, 1));
+}
+
+void COptionsHitList::Move(const int direction)
+{
+	m_selected = std::clamp(m_selected + direction, 0, std::max(GetRowCount() - 1, 0));
+	Invalidate();
+}
+
+void COptionsHitList::OpenSelected()
+{
+	if (IsWindowVisible() && m_selected < (int)m_hits.size()) {
+		m_pSheet->OpenHit(m_hits[m_selected]);
+	}
+}
+
+void COptionsHitList::OnItem(const int id, const CPoint& point)
+{
+	m_selected = id - 1;
+	OpenSelected();
+}
+
+void COptionsHitList::Build(CSvgDraw& svg)
+{
+	using namespace OptionsColor;
+
+	CStringW title;
+	title.Format(ResStr(m_hits.empty() ? IDS_OPTIONS_NOHITS : IDS_OPTIONS_HITS), (int)m_hits.size());
+	AddText(CRect(120, 60, m_width - 120, 330), title, 160, Text(), DT_LEFT | DT_VCENTER | DT_SINGLELINE, true);
+
+	const int rows = GetRowCount();
+	for (int i = 0; i < rows; i++) {
+		const auto& hit = m_hits[i];
+		const CRect rc(80, HIT_TOP + HIT_HEIGHT * i, m_width - 80, HIT_TOP + HIT_HEIGHT * (i + 1) - 30);
+		if (i == m_selected || GetHotItem() == i + 1) {
+			svg.Rect(rc.left, rc.top, rc.right, rc.bottom, 50, i == m_selected ? CardHot() : Card());
+		}
+		if (i == m_selected) {
+			svg.Rect(rc.left, rc.top + 60, rc.left + 28, rc.bottom - 60, 14, Accent());
+		}
+		AddItem(i + 1, rc);
+
+		const int pageWidth = std::min(GetTextWidth(hit.pageName, 112, false) + 40, m_width / 2);
+		AddText(CRect(rc.right - 60 - pageWidth, rc.top, rc.right - 60, rc.bottom), hit.pageName, 112, DimText(), DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+
+		const CRect rcText(rc.left + 100, rc.top, rc.right - 160 - pageWidth, rc.bottom);
+		const int left  = hit.matchPos > 0 ? GetTextWidth(hit.text.Left(hit.matchPos), 128, false) : 0;
+		const int match = hit.matchPos >= 0 ? GetTextWidth(hit.text.Mid(hit.matchPos, hit.matchLen), 128, false) : 0;
+		if (match > 0 && rcText.left + left + match < rcText.right) {
+			const CRect rcMatch(rcText.left + left, rc.top + 45, rcText.left + left + match, rc.bottom - 45);
+			svg.Rect(rcMatch.left - 8, rcMatch.top, rcMatch.right + 8, rcMatch.bottom, 25, Accent());
+			constexpr UINT format = DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOCLIP;
+			AddText(CRect(rcText.left, rc.top, rcMatch.left, rc.bottom), hit.text.Left(hit.matchPos), 128, Text(), format);
+			AddText(CRect(rcMatch.left, rc.top, rcMatch.right, rc.bottom), hit.text.Mid(hit.matchPos, hit.matchLen), 128, AccentText(), format);
+			AddText(CRect(rcMatch.right, rc.top, rcText.right, rc.bottom), hit.text.Mid(hit.matchPos + hit.matchLen), 128, Text());
+		} else {
+			AddText(rcText, hit.text, 128, Text());
+		}
+	}
+
+	if (rows < (int)m_hits.size()) {
+		CStringW more;
+		more.Format(ResStr(IDS_OPTIONS_MOREHITS), (int)m_hits.size() - rows);
+		AddText(CRect(180, HIT_TOP + HIT_HEIGHT * rows, m_width - 80, HIT_TOP + HIT_HEIGHT * rows + 230), more, 112, DimText());
+	}
+}
+
+// COptionsRing
+
+BEGIN_MESSAGE_MAP(COptionsRing, CWnd)
+	ON_WM_PAINT()
+	ON_WM_ERASEBKGND()
+	ON_WM_TIMER()
+END_MESSAGE_MAP()
+
+void COptionsRing::Show(CWnd* pPage, const CRect& rect)
+{
+	if (m_hWnd) {
+		DestroyWindow();
+	}
+	if (!Create(AfxRegisterWndClass(0), L"", WS_CHILD | WS_CLIPSIBLINGS, rect, pPage, 0)) {
+		return;
+	}
+
+	CRgn frame, inner;
+	frame.CreateRoundRectRgn(0, 0, rect.Width() + 1, rect.Height() + 1, 8, 8);
+	inner.CreateRoundRectRgn(2, 2, rect.Width() - 1, rect.Height() - 1, 6, 6);
+	frame.CombineRgn(&frame, &inner, RGN_DIFF);
+	SetWindowRgn((HRGN)frame.Detach(), FALSE);
+
+	m_count = 0;
+	SetWindowPos(&wndTop, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+	SetTimer(1, 300, nullptr);
+}
+
+void COptionsRing::OnPaint()
+{
+	CPaintDC dc(this);
+	CRect rc;
+	GetClientRect(&rc);
+	dc.FillSolidRect(&rc, OptionsColor::AccentInk());
+}
+
+void COptionsRing::OnTimer(UINT_PTR nIDEvent)
+{
+	// flashes and disappears
+	if (++m_count >= 8) {
+		KillTimer(nIDEvent);
+		ShowWindow(SW_HIDE);
+	} else {
+		ShowWindow(m_count < 5 && m_count % 2 ? SW_HIDE : SW_SHOWNA);
+	}
 }

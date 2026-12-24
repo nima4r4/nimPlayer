@@ -47,6 +47,11 @@
 #include "PPageWindowSize.h"
 #include "PPageMisc.h"
 #include "PPageCapture.h"
+#include "PPageQuick.h"
+#include "PPageDesign.h"
+#include "PPageProfiles.h"
+#include "OptionsCanvas.h"
+#include <functional>
 #include <ExtLib/ui/TreePropSheet/TreePropSheet.h>
 #include <ExtLib/ui/TreePropSheet/PropPageFrameDefault.h>
 
@@ -63,9 +68,72 @@ public:
 protected:
 	DECLARE_MESSAGE_MAP()
 	virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
+	afx_msg void OnCustomDraw(NMHDR* pNMHDR, LRESULT* pResult);
+	afx_msg void OnLButtonDown(UINT nFlags, CPoint point);
+	void DrawItem(CDC* pDC, HTREEITEM hItem, const bool bHot);
 };
 
 class CPPageSheet;
+
+// COptionsInfo - explains the setting below the mouse
+
+class COptionsInfo : public COptionsCanvas
+{
+	CStringW m_text;
+
+public:
+	void SetText(const CStringW& text);
+
+protected:
+	void Build(CSvgDraw& svg) override;
+	void OnItem(const int id, const CPoint& point) override {}
+};
+
+// COptionsHitList - found settings, covers the page
+
+struct option_hit_t {
+	CStringW text;
+	CStringW pageName;
+	int      page    = 0;
+	UINT     control = 0;
+	CStringW filter;      // text for the filter of the page "Keys"
+	int      matchPos = -1;
+	int      matchLen = 0;
+};
+
+class COptionsHitList : public COptionsCanvas
+{
+	CPPageSheet* m_pSheet;
+	std::vector<option_hit_t> m_hits;
+	int m_selected = 0;
+
+public:
+	COptionsHitList(CPPageSheet* pSheet) : m_pSheet(pSheet) {}
+	void SetHits(std::vector<option_hit_t>&& hits);
+	void Move(const int direction);
+	void OpenSelected();
+
+protected:
+	int  GetRowCount() const;
+	void Build(CSvgDraw& svg) override;
+	void OnItem(const int id, const CPoint& point) override;
+};
+
+// COptionsRing - frame around a setting that was opened by the search
+
+class COptionsRing : public CWnd
+{
+	int m_count = 0;
+
+public:
+	void Show(CWnd* pPage, const CRect& rect);
+
+protected:
+	DECLARE_MESSAGE_MAP()
+	afx_msg void OnPaint();
+	afx_msg BOOL OnEraseBkgnd(CDC* pDC) { return TRUE; }
+	afx_msg void OnTimer(UINT_PTR nIDEvent);
+};
 
 // COptionsPageFrame - page header with the icon of the page
 
@@ -89,6 +157,8 @@ class CPPageSheet : public TreePropSheet::CTreePropSheet
 private:
 	bool m_bLockPage = false;
 
+	CPPageQuick           m_quick;
+	CPPageDesign          m_design;
 	CPPagePlayer          m_player;
 	CPPageFormats         m_formats;
 	CPPageAccelTbl        m_acceltbl;
@@ -115,6 +185,25 @@ private:
 	CPPageExternalFilters m_externalfilters;
 	CPPageFiltersPriority m_filterspriority;
 	CPPageMisc            m_misc;
+	CPPageProfiles        m_profiles;
+
+	struct page_info_t {
+		CPPageBase* pPage;
+		std::function<std::unique_ptr<CPPageBase>()> create; // another object of the same class
+		bool bExpert; // hidden in the simple view
+		int  changes;
+	};
+	std::vector<page_info_t> m_pageInfos;
+	int m_shownPage = -1; // this page is visible in the tree of the simple view although it is hidden normally
+
+	template <class T>
+	void AddOptionsPage(T& page, const bool bExpert = false)
+	{
+		m_pageInfos.push_back({ &page, [] { return std::unique_ptr<CPPageBase>(DNew T); }, bExpert, 0 });
+		AddPage(&page);
+	}
+	virtual BOOL IsPageInTree(int nPage) override;
+	void BuildTree();
 
 	CTreeCtrl* CreatePageTreeObject();
 	TreePropSheet::CPropPageFrame* CreatePageFrame();
@@ -126,19 +215,31 @@ private:
 	std::vector<std::vector<BYTE>> m_pageTemplates;
 	virtual void BuildPropPageArray();
 
-	// the first half of the images has the text color, the second one the accent color
+	// one row of images for each page_image_t
 	CImageList m_pageImages;
 	int m_nIconSize = 18;
 	void CreatePageImages();
-	void SetTreeImages(HTREEITEM hItem, const bool bTopLevel);
 
 	CEdit m_edSearch;
 	CFont m_fontTree;
-	std::vector<CStringW> m_pageTexts; // lower case texts of the pages for the search
-	std::vector<HTREEITEM> m_foundItems;
+	std::vector<option_hit_t> m_pageTexts; // all texts for the search
+	COptionsHitList m_hitList{ this };
+	COptionsRing m_ring;
+	TreePropSheet::CPropPageFrameDefault* m_pPageFrame = nullptr;
 	void LoadPageTexts();
 	void Search();
-	void SelectFoundItem(const bool bNext);
+
+	COptionsSegments m_viewMode; // simple or expert
+	COptionsInfo m_info;
+	CButton m_btnReset;
+	CButton m_btnUndo;
+	int m_changes = -1;
+	int m_resetPage = -1;
+	COLORREF m_clrLastAccent = 0;
+	void CreateExtras();
+	void SetViewMode(const bool bExpert);
+	void UpdateChanges();
+	void UpdateInfo();
 
 public:
 	CPPageSheet(LPCWSTR pszCaption, CWnd* pParentWnd, UINT idPage = 0);
@@ -146,7 +247,22 @@ public:
 	afx_msg void OnContextMenu(CWnd *pWnd, CPoint point);
 
 	void LockPage() {m_bLockPage = true;};
-	bool DrawPageIcon(CDC* pDC, const CPoint& pt);
+	enum page_image_t {
+		PAGE_IMAGE_TEXT,
+		PAGE_IMAGE_ACCENT,
+		PAGE_IMAGE_SELECTED,
+		PAGE_IMAGE_COUNT
+	};
+	bool DrawPageIcon(CDC* pDC, const CPoint& pt, int page = -1, const page_image_t image = PAGE_IMAGE_ACCENT);
+	bool IsPageChanged(const int page) const { return page >= 0 && page < (int)m_pageInfos.size() && m_pageInfos[page].changes > 0; }
+
+	// for the pages, pPage is any page of the sheet
+	static CPPageBase* FindPage(CWnd* pPage, const UINT id);
+	static void JumpTo(CWnd* pPage, const UINT id, const UINT control);
+	static void RefreshColors(CWnd* pPage);
+
+	void OpenHit(const option_hit_t& hit);
+	void CloseSearch();
 	int GetIconSize() const { return m_nIconSize; }
 protected:
 	DECLARE_MESSAGE_MAP()
@@ -154,6 +270,9 @@ public:
 	virtual BOOL OnInitDialog();
 	virtual BOOL PreTranslateMessage(MSG* pMsg);
 	afx_msg void OnSearchChange();
+	afx_msg void OnTimer(UINT_PTR nIDEvent);
+	afx_msg void OnUndo();
+	afx_msg void OnReset();
 	afx_msg HBRUSH OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor);
 	afx_msg BOOL OnEraseBkgnd(CDC* pDC);
 };

@@ -316,6 +316,11 @@ protected:
 	*/
 	void RefillPageTree();
 
+	// <MPC-BE Custom Code>
+	// Returns FALSE for pages that should not be visible in the tree.
+	virtual BOOL IsPageInTree(int nPage) { return TRUE; }
+	// </MPC-BE Custom Code>
+
 	/**
 	Creates the specified path in the page tree and returns the handle
 	of the most child item created.

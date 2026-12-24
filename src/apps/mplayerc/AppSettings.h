@@ -454,6 +454,8 @@ class CAppSettings
 
 public:
 	bool bResetSettings;
+	bool bOptionsExpert = true;  // show all pages of the options
+	CStringW strProfileName;     // the last profile that was loaded or saved
 
 	// cmdline params
 	UINT64 nCLSwitches;
@@ -727,7 +729,7 @@ public:
 	int				nThemeBlue;
 	bool			bDarkMenu;
 	bool			bDarkTitle;
-	bool			bDarkDialogs; // extend the dark theme to Options and the other dialogs (opt-in)
+	bool			bDarkDialogs; // extend the dark theme to Options and the other dialogs (default)
 	COLORREF		clrFaceABGR;
 	COLORREF		clrOutlineABGR;
 	COLORREF		clrAccent; // played part of the seekbar, time display, active playlist item

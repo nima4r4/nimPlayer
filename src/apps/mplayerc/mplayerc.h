@@ -65,6 +65,19 @@ private:
 public:
 	CAppSettings m_s;
 
+	// The options read the default values from a temporary object. Only the thread that set it can see it.
+	CAppSettings* m_pTempSettings = nullptr;
+	DWORD m_tempSettingsThread = 0;
+	CAppSettings& GetSettings()
+	{
+		return m_pTempSettings && m_tempSettingsThread == ::GetCurrentThreadId() ? *m_pTempSettings : m_s;
+	}
+
+	CStringW m_strSettingsToLoad; // file, loaded when the player is closed
+	bool SaveSettingsToFile(const CStringW& path);
+	bool CheckSettingsFile(const CStringW& path);
+	bool LoadSettingsFromFile(const CStringW& path);
+
 	CHistoryFile m_HistoryFile;
 	CFavoritesFile m_FavoritesFile;
 
@@ -113,6 +126,6 @@ public:
 };
 
 #define AfxGetMyApp()       static_cast<CMPlayerCApp*>(AfxGetApp())
-#define AfxGetAppSettings() static_cast<CMPlayerCApp*>(AfxGetApp())->m_s
+#define AfxGetAppSettings() static_cast<CMPlayerCApp*>(AfxGetApp())->GetSettings()
 #define AfxGetMainFrame()   static_cast<CMainFrame*>(AfxGetMainWnd())
 #define AfxFindMainFrame()  dynamic_cast<CMainFrame*>(AfxGetMainWnd())

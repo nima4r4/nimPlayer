@@ -46,6 +46,7 @@ public:
 	virtual ~CPPageExternalFilters();
 
 	enum { IDD = IDD_PPAGEEXTERNALFILTERS };
+	reset_t GetResetType() override { return RESET_NONE; }
 
 	CDarkCheckListBox m_filters;
 	int m_iLoadType = FilterOverride::PREFERRED;

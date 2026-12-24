@@ -217,3 +217,28 @@ bool CSvgImage::Rasterize(CBitmap& bitmap, int& w, int& h) // not tested
 
 	return false;
 }
+
+bool DrawSvg(CDC* pDC, const int x, const int y, CStringA svg)
+{
+	CSvgImage image;
+	int w = 0;
+	int h = 0;
+	if (!image.Load(svg.GetBuffer())) {
+		return false;
+	}
+	HBITMAP hBitmap = image.RasterizePremultiplied(w, h);
+	if (!hBitmap) {
+		return false;
+	}
+
+	CBitmap bitmap;
+	bitmap.Attach(hBitmap);
+	CDC memdc;
+	memdc.CreateCompatibleDC(pDC);
+	CBitmap* pOldBitmap = memdc.SelectObject(&bitmap);
+	const BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
+	pDC->AlphaBlend(x, y, w, h, &memdc, 0, 0, w, h, bf);
+	memdc.SelectObject(pOldBitmap);
+
+	return true;
+}

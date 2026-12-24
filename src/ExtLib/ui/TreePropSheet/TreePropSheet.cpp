@@ -282,7 +282,13 @@ void CTreePropSheet::RefillPageTree()
 	if (!IsWindow(m_hWnd))
 		return;
 
+	// <MPC-BE Custom Code>
+	// deleting the items must not activate other pages
+	const BOOL bSelChangedActive = m_bPageTreeSelChangedActive;
+	m_bPageTreeSelChangedActive = TRUE;
 	m_pwndPageTree->DeleteAllItems();
+	m_bPageTreeSelChangedActive = bSelChangedActive;
+	// </MPC-BE Custom Code>
 
 	CTabCtrl	*pTabCtrl = GetTabControl();
 	if (!IsWindow(pTabCtrl->GetSafeHwnd()))
@@ -334,6 +340,11 @@ void CTreePropSheet::RefillPageTree()
 	// insert tree items
 	for (int nPage = 0; nPage < nPageCount; ++nPage)
 	{
+		// <MPC-BE Custom Code>
+		if (!IsPageInTree(nPage))
+			continue;
+		// </MPC-BE Custom Code>
+
 		// Get title and image of the page
 		CString strPagePath;
 
@@ -952,7 +963,7 @@ void CTreePropSheet::OnPageTreeSelChanging(NMHDR *pNotifyStruct, LRESULT *plResu
 		nPage = (int)m_pwndPageTree->GetItemData(nextItem);
 	}
 	BOOL				bResult;
-	if (nPage >= (int)m_pwndPageTree->GetCount())
+	if (nPage >= GetPageCount()) // <MPC-BE Custom Code> there can be fewer items than pages
 		bResult = KillActiveCurrentPage();
 	else
 		bResult = SetActivePage(nPage);

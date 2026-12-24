@@ -91,6 +91,14 @@ protected:
 
 	void Init();
 
+	bool IsFontChanged() const;
+
 public:
+	std::vector<int> GetExtraValues() override;
+	void SetExtraValue(const size_t index, const int value) override;
+	UINT GetExtraControl(const size_t index) override;
+	reset_t GetResetType() override { return RESET_OWN; }
+	void ResetPage() override { OnBnClickedButton2(); }
+
 	virtual void OnCancel();
 };

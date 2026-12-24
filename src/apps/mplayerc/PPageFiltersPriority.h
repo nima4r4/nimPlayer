@@ -37,6 +37,7 @@ public:
 	virtual ~CPPageFiltersPriority();
 
 	enum { IDD = IDD_PPAGEFILTERSPRIORITY };
+	reset_t GetResetType() override { return RESET_NONE; }
 
 	CComboBox m_HTTP, m_UDP, m_AVI, m_MKV, m_MPEGTS, m_MPEG, m_MP4, m_FLV, m_WMV;
 

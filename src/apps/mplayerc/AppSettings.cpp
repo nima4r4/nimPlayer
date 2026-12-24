@@ -688,7 +688,7 @@ void CAppSettings::ResetSettings()
 	nThemeBlue  = 255;
 	bDarkMenu = true;
 	bDarkTitle = true;
-	bDarkDialogs = false;
+	bDarkDialogs = true;
 
 	ShowOSD.Enable = 1;
 	ShowOSD.SeekTime = 1;
@@ -768,6 +768,8 @@ void CAppSettings::ResetSettings()
 	bSubSaveExternalStyleFile = false;
 
 	nLastUsedPage = 0;
+	bOptionsExpert = true;
+	strProfileName.Empty();
 
 	iStereo3DMode = STEREO3D_AUTO;
 	bStereo3DSwapLR = false;
@@ -1527,6 +1529,9 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 		fChapterMarker = true;
 		ShowOSD.SeekTime = 1;
 	}
+	if (settingsLevel < 2) {
+		bDarkDialogs = true;
+	}
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_USE_FLYBAR, fFlybar);
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_USE_FLYBAR_ONTOP, fFlybarOnTop);
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_PLAYLISTFONTPERCENT, iPlsFontPercent, 100, 200);
@@ -1613,6 +1618,8 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 
 	// Option window
 	profile.ReadUInt(IDS_R_DLG_OPTIONS, IDS_RS_LASTUSEDPAGE, nLastUsedPage);
+	profile.ReadBool(IDS_R_DLG_OPTIONS, IDS_RS_OPTIONSEXPERT, bOptionsExpert);
+	profile.ReadString(IDS_R_SETTINGS, IDS_RS_PROFILENAME, strProfileName);
 	if (profile.ReadString(IDS_R_DLG_OPTIONS, IDS_R_ACCELCOLWIDTHS, str)) {
 		int ret = swscanf_s(str, L"%d;%d;%d;%d;%d;%d",
 			&AccelTblColWidths[0],
@@ -2052,7 +2059,7 @@ void CAppSettings::SaveSettings()
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_JUMPDISTM, nJumpDistM);
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_JUMPDISTL, nJumpDistL);
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_JUMPBUTTON, nJumpButton);
-	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_SETTINGSLEVEL, 1);
+	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_SETTINGSLEVEL, 2);
 
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_DLGPROPX, iDlgPropX);
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_DLGPROPY, iDlgPropY);
@@ -2136,6 +2143,8 @@ void CAppSettings::SaveSettings()
 
 	// Option window
 	profile.WriteUInt(IDS_R_DLG_OPTIONS, IDS_RS_LASTUSEDPAGE, nLastUsedPage);
+	profile.WriteBool(IDS_R_DLG_OPTIONS, IDS_RS_OPTIONSEXPERT, bOptionsExpert);
+	profile.WriteString(IDS_R_SETTINGS, IDS_RS_PROFILENAME, strProfileName);
 	if (AccelTblColWidths[0]) {
 		str.Empty();
 		for (const auto value : AccelTblColWidths) {

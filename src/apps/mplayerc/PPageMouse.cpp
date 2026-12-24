@@ -23,66 +23,13 @@
 #include "DSUtil/std_helper.h"
 #include "AddCommandDlg.h"
 #include "PPageMouse.h"
-#include "SvgHelper.h"
-#include "controls/DarkTheme.h"
-#include <uxtheme.h>
 
-// COptionsPicture
-
-BEGIN_MESSAGE_MAP(COptionsPicture, CWnd)
-	ON_WM_PAINT()
-	ON_WM_ERASEBKGND()
-END_MESSAGE_MAP()
-
-bool COptionsPicture::Create(CWnd* pParent, const CRect& rect, const UINT resid)
+namespace
 {
-	const COLORREF clrText = DarkTheme::IsActive() ? DarkTheme::TextColor() : GetSysColor(COLOR_BTNTEXT);
-
-	CSvgImage svgImage;
-	int w = 0;
-	int h = 0;
-	if (!svgImage.Load(resid, clrText, AfxGetAppSettings().clrAccent) || !svgImage.GetOriginalSize(w, h) || !w || !h) {
-		return false;
-	}
-
-	// fit into the rectangle
-	if (rect.Width() * h < rect.Height() * w) {
-		h = h * rect.Width() / w;
-		w = 0;
-	} else {
-		h = rect.Height();
-		w = 0;
-	}
-
-	HBITMAP hBitmap = svgImage.RasterizePremultiplied(w, h);
-	if (!hBitmap) {
-		return false;
-	}
-	m_bitmap.Attach(hBitmap);
-	m_size.SetSize(w, h);
-
-	const CRect rc(CPoint(rect.CenterPoint().x - w / 2, rect.CenterPoint().y - h / 2), m_size);
-	return !!CWnd::Create(AfxRegisterWndClass(0, ::LoadCursorW(nullptr, IDC_ARROW)), L"", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS, rc, pParent, 0xFFFF);
-}
-
-void COptionsPicture::OnPaint()
-{
-	CPaintDC dc(this);
-	CRect r;
-	GetClientRect(&r);
-
-	if (DarkTheme::IsActive()) {
-		dc.FillSolidRect(r, DarkTheme::FaceColor());
-	} else {
-		::DrawThemeParentBackground(m_hWnd, dc.GetSafeHdc(), &r);
-	}
-
-	CDC memdc;
-	memdc.CreateCompatibleDC(&dc);
-	CBitmap* pOldBitmap = memdc.SelectObject(&m_bitmap);
-	const BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
-	dc.AlphaBlend(0, 0, m_size.cx, m_size.cy, &memdc, 0, 0, m_size.cx, m_size.cy, bf);
-	memdc.SelectObject(pOldBitmap);
+	enum : int {
+		FUNCTION_LEFT  = 100, // the other values are the rows of the table
+		FUNCTION_RIGHT = 101,
+	};
 }
 
 // CPPageMouse dialog
@@ -182,14 +129,6 @@ BOOL CPPageMouse::OnInitDialog()
 	__super::OnInitDialog();
 
 	SetCursor(m_hWnd, IDC_COMBO1, IDC_HAND);
-
-	// in the free space beside the settings of the left button
-	CRect rcPicture(240, 16, 287, 122);
-	MapDialogRect(&rcPicture);
-	if (m_picture.Create(this, rcPicture, IDF_SVG_OPTIONS_MOUSE)) {
-		// otherwise it is hidden by the group box
-		m_picture.SetWindowPos(&wndTop, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-	}
 
 	CAppSettings& s = AfxGetAppSettings();
 
@@ -317,6 +256,18 @@ BOOL CPPageMouse::OnInitDialog()
 
 	m_chkMouseLeftClickOpenRecent.EnableWindow(m_cmbLeftButtonClick.GetCurSel() == 1 ? TRUE : FALSE);
 
+	memcpy(m_table_saved, m_table_values, sizeof(m_table_saved));
+
+	CRect rcPicture(5, 150, 291, 241);
+	MapDialogRect(&rcPicture);
+	m_picture.Create(this, rcPicture, 572, 182, IDC_OPTIONS_MOUSEPICTURE);
+
+	CRect rcMode(5, 243, 135, 256);
+	MapDialogRect(&rcMode);
+	m_mode.Init({ ResStr(IDS_MOUSE_PICTURE), ResStr(IDS_MOUSE_TABLE) }, 0, [this](int selected) { SetMode(selected == 0); });
+	m_mode.Create(this, rcMode, 260, 26, IDC_OPTIONS_MOUSEMODE);
+	SetMode(true);
+
 	return TRUE;
 }
 
@@ -381,7 +332,232 @@ BOOL CPPageMouse::OnApply()
 	s.MouseGestureRight.shift = m_table_values[ROW_GST_R][COL_SHIFT];
 	s.MouseGestureRight.rbtn  = m_table_values[ROW_GST_R][COL_RBTN];
 
+	memcpy(m_table_saved, m_table_values, sizeof(m_table_saved));
+
 	return __super::OnApply();
+}
+
+void CPPageMouse::SetMode(const bool bPicture)
+{
+	m_picture.ShowWindow(bPicture ? SW_SHOW : SW_HIDE);
+	m_list.ShowWindow(bPicture ? SW_HIDE : SW_SHOW);
+}
+
+std::vector<int> CPPageMouse::GetExtraValues()
+{
+	std::vector<int> values;
+	for (int i = 0; i < ROW_COUNT; i++) {
+		for (int j = COL_CMD; j < COL_COUNT; j++) {
+			values.emplace_back((int)m_table_values[i][j]);
+		}
+	}
+	return values;
+}
+
+void CPPageMouse::SetExtraValue(const size_t index, const int value)
+{
+	constexpr int columns = COL_COUNT - COL_CMD;
+	const int row = (int)index / columns;
+	const int col = COL_CMD + (int)index % columns;
+
+	MOUSE_COMMANDS* mc = m_table_comands[row][col];
+	if (mc && !Contains(mc->ids, (WORD)value)) {
+		mc->Add((WORD)value);
+	}
+	m_table_values[row][col] = value;
+	SyncList();
+	if (m_picture.m_hWnd) {
+		m_picture.Invalidate();
+	}
+	SetModified();
+}
+
+// An index behind the last command opens the list of all commands.
+void CPPageMouse::SetCommand(const int row, const int col, size_t index)
+{
+	MOUSE_COMMANDS* mc = m_table_comands[row][col];
+	if (!mc) {
+		return;
+	}
+
+	if (index >= mc->ids.size()) {
+		CAddCommandDlg dlg(this);
+		if (dlg.DoModal() == IDOK) {
+			const WORD id = dlg.GetSelectedCommandID();
+
+			for (index = 0; index < mc->ids.size(); index++) {
+				if (id == mc->ids[index]) {
+					break;
+				}
+			}
+			if (index == mc->ids.size()) {
+				mc->Add(id);
+			}
+		}
+	}
+
+	if (index < mc->ids.size()) {
+		m_table_values[row][col] = mc->ids[index];
+		m_list.SetItemText(row, col, GetCmdString(mc, mc->ids[index]));
+		m_list.SetColumnWidth(col, LVSCW_AUTOSIZE);
+		m_picture.Invalidate();
+		SetModified();
+	}
+}
+
+void CPPageMouse::SelectCommand(const int row, const int col, const CPoint& point)
+{
+	MOUSE_COMMANDS* mc = m_table_comands[row][col];
+	if (!mc) {
+		return;
+	}
+
+	CMenu menu;
+	menu.CreatePopupMenu();
+	size_t index = 0;
+	for (CString str : mc->str_list) {
+		if (str.IsEmpty()) {
+			str = ResStr(IDS_MOUSE_NONE);
+		}
+		str.Replace(L"&", L"&&");
+		const bool bSelected = index < mc->ids.size() && mc->ids[index] == m_table_values[row][col];
+		menu.AppendMenuW(MF_STRING | (bSelected ? MF_CHECKED : 0), index + 1, str);
+		index++;
+	}
+
+	const int id = menu.TrackPopupMenu(TPM_LEFTALIGN | TPM_RETURNCMD | TPM_NONOTIFY, point.x, point.y, this);
+	if (id > 0) {
+		SetCommand(row, col, id - 1);
+	}
+}
+
+void CPPageMouse::SelectClick(CComboBox& combo, const CPoint& point)
+{
+	CMenu menu;
+	menu.CreatePopupMenu();
+	for (int i = 0; i < combo.GetCount(); i++) {
+		CString str;
+		combo.GetLBText(i, str);
+		if (str.IsEmpty()) {
+			str = ResStr(IDS_MOUSE_NONE);
+		}
+		str.Replace(L"&", L"&&");
+		menu.AppendMenuW(MF_STRING | (i == combo.GetCurSel() ? MF_CHECKED : 0), i + 1, str);
+	}
+
+	const int id = menu.TrackPopupMenu(TPM_LEFTALIGN | TPM_RETURNCMD | TPM_NONOTIFY, point.x, point.y, this);
+	if (id > 0) {
+		SetPageCombo(this, combo.GetDlgCtrlID(), id - 1);
+		m_picture.Invalidate();
+	}
+}
+
+CStringW CPPageMouse::GetFunctionName(const int item, bool& bChanged)
+{
+	CString str;
+	if (item == FUNCTION_LEFT || item == FUNCTION_RIGHT) {
+		CComboBox& combo = item == FUNCTION_LEFT ? m_cmbLeftButtonClick : m_cmbRightButtonClick;
+		if (combo.GetCurSel() >= 0) {
+			combo.GetLBText(combo.GetCurSel(), str);
+		}
+		const CAppSettings& s = AfxGetAppSettings();
+		bChanged = (UINT)GetCurItemData(combo) != (UINT)(item == FUNCTION_LEFT ? s.nMouseLeftClick : s.nMouseRightClick);
+	} else {
+		str = GetCmdString(m_table_comands[item][COL_CMD], (WORD)m_table_values[item][COL_CMD]);
+		bChanged = m_table_values[item][COL_CMD] != m_table_saved[item][COL_CMD];
+	}
+	return str.IsEmpty() ? CStringW(ResStr(IDS_MOUSE_NONE)) : CStringW(str);
+}
+
+// The numbers of the items are the functions + 101 (texts) and + 1001 (parts of the mouse).
+void CPPageMouse::CPicture::Build(CSvgDraw& svg)
+{
+	using namespace OptionsColor;
+
+	struct label_t {
+		int          function;
+		mouse_part_t part;
+		UINT         name;
+	};
+	static const label_t labels[] = {
+		// left side
+		{ FUNCTION_LEFT,  MOUSE_PART_LEFT,          IDS_MOUSE_LEFT_CLICK },
+		{ ROW_WHL_L,      MOUSE_PART_WHEEL_LEFT,    IDS_MOUSE_WHEEL_LEFT },
+		{ ROW_WHL_U,      MOUSE_PART_WHEEL_UP,      IDS_MOUSE_WHEEL_UP },
+		{ ROW_WHL_U2,     MOUSE_PART_WHEEL_UP,      IDS_MOUSE_WHEEL_UP_2 },
+		{ ROW_BTN_X2,     MOUSE_PART_X2,            IDS_MOUSE_CLICK_X2 },
+		{ ROW_BTN_X1,     MOUSE_PART_X1,            IDS_MOUSE_CLICK_X1 },
+		{ ROW_GST_L,      MOUSE_PART_GESTURE_LEFT,  IDS_MOUSE_GESTURE_LEFT },
+		// right side
+		{ FUNCTION_RIGHT, MOUSE_PART_RIGHT,         IDS_MOUSE_RIGHT_CLICK },
+		{ ROW_WHL_R,      MOUSE_PART_WHEEL_RIGHT,   IDS_MOUSE_WHEEL_RIGHT },
+		{ ROW_BTN_M,      MOUSE_PART_MIDDLE,        IDS_MOUSE_CLICK_MIDDLE },
+		{ ROW_WHL_D,      MOUSE_PART_WHEEL_DOWN,    IDS_MOUSE_WHEEL_DOWN },
+		{ ROW_WHL_D2,     MOUSE_PART_WHEEL_DOWN,    IDS_MOUSE_WHEEL_DOWN_2 },
+		{ ROW_GST_R,      MOUSE_PART_GESTURE_RIGHT, IDS_MOUSE_GESTURE_RIGHT },
+	};
+	constexpr int leftCount = 7;
+
+	const int height = m_height / leftCount;
+	const int left   = (m_width - MOUSE_PICTURE_WIDTH) / 2;
+	const int top    = std::max((m_height - MOUSE_PICTURE_HEIGHT) / 2, 0);
+
+	mouse_part_t hot = MOUSE_PART_NONE;
+	for (const auto& label : labels) {
+		if (GetHotItem() == label.function + 101 || GetHotItem() == label.function + 1001) {
+			hot = label.part;
+		}
+	}
+	DrawMouse(svg, left, top, hot, Card(), DimText(), AccentInk());
+
+	for (int i = 0; i < (int)std::size(labels); i++) {
+		const auto& label = labels[i];
+		const bool bLeft  = i < leftCount;
+		const int  y      = height * (bLeft ? i : i - leftCount);
+		const CRect rc(bLeft ? 0 : left + MOUSE_PICTURE_WIDTH + 90, y, bLeft ? left - 90 : m_width, y + height - 15);
+		const bool bHot = hot == label.part;
+
+		// line to the part of the mouse
+		const CPoint pt = GetMousePartPoint(label.part) + CPoint(left, top);
+		CStringA line;
+		line.Format("M%d %dL%d %d", (int)(bLeft ? rc.right : rc.left), (int)rc.CenterPoint().y, (int)pt.x, (int)pt.y);
+		if (bHot) {
+			svg.Line(line, AccentInk(), 14);
+		}
+		svg.Rect(rc.left, rc.top, rc.right, rc.bottom, 40, bHot ? CardHot() : Card());
+
+		bool bChanged = false;
+		const CStringW function = m_pPage->GetFunctionName(label.function, bChanged);
+		if (bChanged) {
+			svg.Circle(rc.right - 60, rc.top + 60, 30, AccentInk());
+		}
+		const int middle = rc.top + height * 42 / 100;
+		AddText(CRect(rc.left + 60, rc.top + 5, rc.right - 100, middle), ResStr(label.name), 88, DimText());
+		AddText(CRect(rc.left + 60, middle - 5, rc.right - 30, rc.bottom - 5), function, 112, Text(), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS, true);
+		AddItem(label.function + 101, rc);
+
+		// small areas on top of the mouse, only for the first function of each part
+		if (label.function != ROW_WHL_U2 && label.function != ROW_WHL_D2) {
+			const int size = label.part == MOUSE_PART_LEFT || label.part == MOUSE_PART_RIGHT ? 130 : 65;
+			AddItem(label.function + 1001, CRect(pt.x - size, pt.y - size, pt.x + size, pt.y + size));
+		}
+	}
+}
+
+void CPPageMouse::CPicture::OnItem(const int id, const CPoint& point)
+{
+	const int function = id > 1000 ? id - 1001 : id - 101;
+
+	CPoint pt(MulDiv(point.x, m_scale, 10000), MulDiv(point.y, m_scale, 10000));
+	ClientToScreen(&pt);
+
+	if (function == FUNCTION_LEFT) {
+		m_pPage->SelectClick(m_pPage->m_cmbLeftButtonClick, pt);
+	} else if (function == FUNCTION_RIGHT) {
+		m_pPage->SelectClick(m_pPage->m_cmbRightButtonClick, pt);
+	} else if (function >= 0 && function < ROW_COUNT) {
+		m_pPage->SelectCommand(function, COL_CMD, pt);
+	}
 }
 
 BEGIN_MESSAGE_MAP(CPPageMouse, CPPageBase)
@@ -467,34 +643,7 @@ void CPPageMouse::OnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
 		MOUSE_COMMANDS* mc = m_table_comands[pItem->iItem][pItem->iSubItem];
 
 		if (mc) {
-			size_t idx = pItem->lParam;
-			LPCWSTR str = pItem->pszText;
-
-			if (idx >= mc->ids.size()) {
-				CAddCommandDlg dlg(this);
-				if (dlg.DoModal() == IDOK) {
-					const WORD id = dlg.GetSelectedCommandID();
-
-					for (idx = 0; idx < mc->ids.size(); idx++) {
-						if (id == mc->ids[idx]) {
-							break;
-						}
-					}
-					if (idx == mc->ids.size()) {
-						mc->Add(id);
-					}
-					auto it = mc->str_list.cbegin();
-					std::advance(it, idx);
-					str = *it;
-				}
-			}
-
-			if (idx < mc->ids.size()) {
-				m_table_values[pItem->iItem][pItem->iSubItem] = mc->ids[idx];
-				m_list.SetItemText(pItem->iItem, pItem->iSubItem, str);
-				m_list.SetColumnWidth(pItem->iSubItem, LVSCW_AUTOSIZE);
-				SetModified();
-			}
+			SetCommand(pItem->iItem, pItem->iSubItem, pItem->lParam);
 
 			*pResult = TRUE;
 			return;
@@ -566,6 +715,8 @@ void CPPageMouse::OnBnClickedReset()
 	m_table_values[ROW_GST_R][COL_RBTN]   = 0;
 
 	SyncList();
+	m_picture.Invalidate();
+	OnLeftClickChange();
 	OnLongPressLeftSpeedChange();
 
 	SetModified();

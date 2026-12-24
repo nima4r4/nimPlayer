@@ -395,6 +395,8 @@
 
 #define IDS_R_DLG_OPTIONS					L"Dialogs\\Options"
 #define IDS_RS_LASTUSEDPAGE					L"LastUsedPage"
+#define IDS_RS_OPTIONSEXPERT				L"OptionsExpert"
+#define IDS_RS_PROFILENAME					L"ProfileName"
 #define IDS_R_ACCELCOLWIDTHS				L"AccelColWidths"
 
 #define IDS_R_DLG_SUBTITLEDL				L"Dialogs\\SubtitleDl"

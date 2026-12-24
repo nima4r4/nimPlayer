@@ -146,7 +146,7 @@ static void MakeDarkCheckImageList(CImageList& il, int h, HWND hRef)
 	const COLORREF mask   = RGB(255, 0, 255);   // transparent key colour
 	const COLORREF back   = DarkTheme::CtrlBackColor();
 	const COLORREF border = DarkTheme::CtrlBorderColor();
-	const COLORREF mark   = RGB(76, 194, 255);  // celeste, Win11 dark-mode accent glyph
+	const COLORREF mark   = DarkTheme::AccentColor();
 
 	CClientDC screen(nullptr);
 	CDC dc;

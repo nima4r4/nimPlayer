@@ -124,6 +124,13 @@
     <ClCompile Include="PlayerFlyBar.cpp" />
     <ClCompile Include="BarStyle.cpp" />
     <ClCompile Include="ThemeOSD.cpp" />
+    <ClCompile Include="OptionsCanvas.cpp" />
+    <ClCompile Include="OptionsDraw.cpp" />
+    <ClCompile Include="OptionsHelp.cpp" />
+    <ClCompile Include="OptionsTracker.cpp" />
+    <ClCompile Include="PPageDesign.cpp" />
+    <ClCompile Include="PPageProfiles.cpp" />
+    <ClCompile Include="PPageQuick.cpp" />
     <ClCompile Include="PlayerFullscreenBar.cpp" />
     <ClCompile Include="PlayerTileBar.cpp" />
     <ClCompile Include="PlayerYouTube.cpp" />
@@ -267,6 +274,13 @@
     <ClInclude Include="PlayerFlyBar.h" />
     <ClInclude Include="BarStyle.h" />
     <ClInclude Include="ThemeOSD.h" />
+    <ClInclude Include="OptionsCanvas.h" />
+    <ClInclude Include="OptionsDraw.h" />
+    <ClInclude Include="OptionsHelp.h" />
+    <ClInclude Include="OptionsTracker.h" />
+    <ClInclude Include="PPageDesign.h" />
+    <ClInclude Include="PPageProfiles.h" />
+    <ClInclude Include="PPageQuick.h" />
     <ClInclude Include="PlayerFullscreenBar.h" />
     <ClInclude Include="PlayerTileBar.h" />
     <ClInclude Include="PlayerYouTube.h" />

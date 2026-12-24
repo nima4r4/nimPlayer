@@ -57,6 +57,10 @@ namespace DarkTheme
 	// ApplyThemeToChildren (never during it) so the child enumeration isn't disturbed.
 	void FixGroupBoxes(HWND hWndParent);
 
+	// Check boxes are drawn as switches, which need more space than the boxes. Makes the check boxes
+	// wider where there is free space beside them.
+	void FitCheckBoxes(HWND hDlg);
+
 	// Applies the same dark visual style to a single control. Use for controls created
 	// on the fly (e.g. the in-place combo/edit of a list control) that never pass
 	// through ApplyThemeToChildren.
@@ -167,6 +171,7 @@ namespace DarkTheme
 	// player); TextColor() is fixed so text stays readable regardless of the slider values.
 	COLORREF FaceColor();       // dialog / page / static background
 	COLORREF TextColor();       // text
+	COLORREF AccentColor();     // accent color of the theme
 	COLORREF CtrlBackColor();   // sunken control interior (edit / listbox)
 	COLORREF CtrlBorderColor(); // shared 1px border for every control (edits, spins, color wells, group boxes, tabs)
 	COLORREF GridlineColor();   // list-view grid lines (darker than the control borders)

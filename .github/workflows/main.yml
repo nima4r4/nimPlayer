@@ -152,6 +152,7 @@ jobs:
             [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
             [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
             [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr p, IntPtr a, string c, string t);
+            [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr p, int id);
             [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, int[] r);
             [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
             [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, IntPtr e);
@@ -277,7 +278,7 @@ jobs:
 
           # options, with the default theme again
           Remove-Item 'HKCU:\Software\MPC-BE\Theme' -Recurse -ErrorAction SilentlyContinue
-          foreach ($page in @(@('player', 10101), @('tasten', 10103), @('maus', 10104), @('interface', 10106), @('video', 10114), @('vollbild', 10117))) {
+          foreach ($page in @(@('schnellstart', 10127), @('design', 10128), @('profile', 10129), @('formate', 10102), @('audio', 10118), @('osd', 10107), @('player', 10101), @('tasten', 10103), @('maus', 10104), @('interface', 10106), @('video', 10114), @('vollbild', 10117))) {
             Stop-Process -Name mpc-be64 -Force -ErrorAction SilentlyContinue
             Start-Sleep 1
             New-Item -Force 'HKCU:\Software\MPC-BE\Dialogs\Options' | Out-Null
@@ -286,7 +287,24 @@ jobs:
             Start-Sleep 5; $p.Refresh()
             [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]815, [IntPtr]0) | Out-Null
             Start-Sleep 4
+            $sheet = [Native.Win]::FindWindow('#32770', [NullString]::Value)
+            $r = New-Object int[] 4
+            if ($page[0] -eq 'schnellstart') {
+              # change an option, the search list has the position of the page
+              [Native.Win]::GetWindowRect([Native.Win]::GetDlgItem($sheet, 10894), $r) | Out-Null
+              Click ($r[0] + 60) ($r[1] + ($r[3] - $r[1]) * 0.35)
+            }
             Save-Screen "optionen-$($page[0])"; Write-Picture "optionen-$($page[0])"
+            if ($page[0] -eq 'schnellstart') {
+              [Native.Win]::GetWindowRect([Native.Win]::GetDlgItem($sheet, 10893), $r) | Out-Null
+              Click ($r[0] + 20) ($r[1] + 10)
+              [Native.Win]::GetWindowRect([Native.Win]::GetDlgItem($sheet, 10879), $r) | Out-Null
+              Click ($r[0] + 40) ($r[1] + 10)
+              [System.Windows.Forms.SendKeys]::SendWait('maus')
+              Start-Sleep 1; Save-Screen 'optionen-suche'; Write-Picture 'optionen-suche'
+              [System.Windows.Forms.SendKeys]::SendWait('{DOWN}{DOWN}{ENTER}')
+              Start-Sleep -Milliseconds 400; Save-Screen 'optionen-treffer'; Write-Picture 'optionen-treffer'
+            }
           }
           Stop-Process -Name mpc-be64 -Force -ErrorAction SilentlyContinue
           Remove-Item shots\test.avi -ErrorAction SilentlyContinue

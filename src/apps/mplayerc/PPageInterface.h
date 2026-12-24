@@ -88,10 +88,17 @@ protected:
 	DECLARE_MESSAGE_MAP()
 
 	void ApplyOSDTransparent();
-	void SetAccentColor(const COLORREF color);
 	void SelectThemePreset();
 
 public:
+	void SetAccentColor(const COLORREF color);
+
+	std::vector<int> GetExtraValues() override { return { (int)m_clrFaceABGR, (int)m_clrOutlineABGR, (int)m_clrAccent, m_nBarStyle }; }
+	void SetExtraValue(const size_t index, const int value) override;
+	UINT GetExtraControl(const size_t index) override;
+	UINT GetMainControl() override { return IDC_THEME_COMBO; }
+	bool IsDependent(const UINT id, const int extra) override;
+
 	afx_msg void OnUpdateCheck3(CCmdUI* pCmdUI);
 	afx_msg void OnClickClrDefault();
 	afx_msg void OnClickClrFace();

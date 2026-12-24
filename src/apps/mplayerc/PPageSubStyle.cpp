@@ -120,6 +120,47 @@ void CPPageSubStyle::DoDataExchange(CDataExchange* pDX)
 	DDX_Check(pDX, IDC_CHECK_RELATIVETO, m_relativeTo);
 }
 
+bool CPPageSubStyle::IsFontChanged() const
+{
+	return m_stss->fontName != m_stss_init.fontName
+		|| m_stss->charSet != m_stss_init.charSet
+		|| m_stss->fontSize != m_stss_init.fontSize
+		|| m_stss->fontWeight != m_stss_init.fontWeight
+		|| m_stss->fItalic != m_stss_init.fItalic
+		|| m_stss->fUnderline != m_stss_init.fUnderline
+		|| m_stss->fStrikeOut != m_stss_init.fStrikeOut;
+}
+
+std::vector<int> CPPageSubStyle::GetExtraValues()
+{
+	const auto& c = m_stss->colors;
+	return { (int)c[0], (int)c[1], (int)c[2], (int)c[3], IsFontChanged() };
+}
+
+void CPPageSubStyle::SetExtraValue(const size_t index, const int value)
+{
+	if (index < 4) {
+		m_stss->colors[index] = value;
+		GetDlgItem(GetExtraControl(index))->Invalidate();
+	} else if (!value) {
+		m_stss->fontName   = m_stss_init.fontName;
+		m_stss->charSet    = m_stss_init.charSet;
+		m_stss->fontSize   = m_stss_init.fontSize;
+		m_stss->fontWeight = m_stss_init.fontWeight;
+		m_stss->fItalic    = m_stss_init.fItalic;
+		m_stss->fUnderline = m_stss_init.fUnderline;
+		m_stss->fStrikeOut = m_stss_init.fStrikeOut;
+		m_font.SetWindowTextW(m_stss->fontName);
+	}
+	SetModified();
+}
+
+UINT CPPageSubStyle::GetExtraControl(const size_t index)
+{
+	static const UINT ids[] = { IDC_COLORPRI, IDC_COLORSEC, IDC_COLOROUTL, IDC_COLORSHAD, IDC_BUTTON1 };
+	return ids[index];
+}
+
 BEGIN_MESSAGE_MAP(CPPageSubStyle, CPPageBase)
 	ON_BN_CLICKED(IDC_BUTTON1, OnBnClickedButton1)
 	ON_BN_CLICKED(IDC_RESET, OnBnClickedButton2)

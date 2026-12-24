@@ -45,3 +45,6 @@ public:
 
 	bool IsLoad() { return m_pSvgImage && m_pRasterizer; }
 };
+
+// Draws an image with transparent parts in its original size.
+bool DrawSvg(CDC* pDC, const int x, const int y, CStringA svg);

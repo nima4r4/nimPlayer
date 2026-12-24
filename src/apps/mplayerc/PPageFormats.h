@@ -95,6 +95,8 @@ public:
 	CButton m_chAssociatedWithIcons;
 
 	enum { IDD = IDD_PPAGEFORMATS };
+	bool IsTracked(const UINT id) override { return false; }
+	reset_t GetResetType() override { return RESET_NONE; }
 
 protected:
 	virtual void DoDataExchange(CDataExchange* pDX);

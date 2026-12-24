@@ -122,6 +122,7 @@ BOOL CPPageBase::OnSetActive()
 	// Keep group boxes behind the controls they frame so their dark fill never paints over them.
 	// Cheap (no SetWindowTheme), runs every activation so it self-heals after a runtime toggle.
 	DarkTheme::FixGroupBoxes(GetSafeHwnd());
+	DarkTheme::FitCheckBoxes(GetSafeHwnd());
 
 	return bRet;
 }
@@ -189,6 +190,7 @@ BOOL CPPageBase::OnApply()
 	if (auto pMainFrame = AfxFindMainFrame()) { // need dynamic_cast, because CPPageFormats can be run in a separate process without CMainFrame.
 		pMainFrame->PostMessageW(WM_SAVESETTINGS);
 	}
+	m_tracker.Reset(); // the current values are the new starting point
 
 	return __super::OnApply();
 }

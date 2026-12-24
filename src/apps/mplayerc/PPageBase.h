@@ -22,6 +22,7 @@
 #pragma once
 
 #include <ExtLib/ui/ResizableLib/ResizableDialog.h>
+#include "OptionsTracker.h"
 
 
 // CPPageBase dialog
@@ -40,6 +41,29 @@ protected:
 public:
 	CPPageBase(UINT nIDTemplate, UINT nIDCaption = 0);
 	virtual ~CPPageBase();
+
+	COptionsTracker m_tracker;
+	UINT GetTemplateID() const { return (UINT)(UINT_PTR)m_pPSP->pszTemplate; }
+
+	// Controls that are no settings, for example filters of a list, are not tracked.
+	virtual bool IsTracked(const UINT id) { return true; }
+	// Settings that are not visible as the value of a control. They are shown beside the control with the returned id.
+	virtual std::vector<int> GetExtraValues() { return {}; }
+	virtual void SetExtraValue(const size_t index, const int value) {}
+	virtual UINT GetExtraControl(const size_t index) { return 0; }
+	// A main control can change other values of the page. These changes are not counted.
+	virtual UINT GetMainControl() { return 0; }
+	virtual bool IsDependent(const UINT id, const int extra) { return false; }
+
+	enum reset_t {
+		RESET_NONE,     // not available
+		RESET_CONTROLS, // set the default values of the controls
+		RESET_OWN,      // the function ResetPage() does it
+	};
+	virtual reset_t GetResetType() { return RESET_CONTROLS; }
+	virtual void ResetPage() {}
+	// Text for the part below the mouse, only for controls with several parts
+	virtual CStringW GetHelp(CWnd* pChild) { return {}; }
 
 protected:
 	virtual void DoDataExchange(CDataExchange* pDX);

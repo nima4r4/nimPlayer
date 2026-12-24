@@ -315,6 +315,43 @@ void CPPageInterface::OnThemeChange()
 	// controls on every tick flickers (they aren't double-buffered like the player's).
 }
 
+void CPPageInterface::SetExtraValue(const size_t index, const int value)
+{
+	switch (index) {
+		case 0:
+			m_clrFaceABGR = value;
+			GetDlgItem(IDC_BUTTON_CLRFACE)->Invalidate();
+			break;
+		case 1:
+			m_clrOutlineABGR = value;
+			GetDlgItem(IDC_BUTTON_CLROUTLINE)->Invalidate();
+			break;
+		case 2:
+			SetAccentColor(value);
+			break;
+		case 3:
+			AfxGetAppSettings().nBarStyle = m_nBarStyle = value;
+			SelectThemePreset();
+			OnThemeChange();
+			break;
+	}
+}
+
+UINT CPPageInterface::GetExtraControl(const size_t index)
+{
+	static const UINT ids[] = { IDC_BUTTON_CLRFACE, IDC_BUTTON_CLROUTLINE, IDC_BUTTON_CLRACCENT, IDC_THEME_COMBO };
+	return ids[index];
+}
+
+bool CPPageInterface::IsDependent(const UINT id, const int extra)
+{
+	if (m_cbTheme.GetCurSel() < THEME_PRESET_COUNT) {
+		// the theme contains these values
+		return extra >= 2 || id == IDC_SLIDER1 || id == IDC_SLIDER2 || id == IDC_SLIDER3 || id == IDC_SLIDER4;
+	}
+	return extra < 0 && id == IDC_THEME_COMBO; // "Custom" is only the result of other changes
+}
+
 BEGIN_MESSAGE_MAP(CPPageInterface, CPPageBase)
 	ON_UPDATE_COMMAND_UI(IDC_CHECK3, OnUpdateCheck3)
 	ON_NOTIFY(NM_CUSTOMDRAW, IDC_BUTTON_CLRFACE, OnCustomDrawBtns)
