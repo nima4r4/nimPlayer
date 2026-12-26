@@ -5116,6 +5116,8 @@ void CPlayerPlaylistBar::TCalcLayout()
 	CRect rcClient;
 	GetClientRect(&rcClient);
 
+	m_nLayoutWidth = rcClient.Width();
+
 	CRect rcTabBar(rcClient);
 	rcTabBar.bottom = rcTabBar.top + GetHeaderHeight();
 	const int wButton = rcTabBar.Height();
@@ -5160,7 +5162,7 @@ void CPlayerPlaylistBar::TCalcLayout()
 		widths.clear();
 		wTsSize = 0;
 		for (size_t i = 0; i < m_tabs.size(); i++) {
-			widths.emplace_back(TGetTabWidth(mdc, i, m_pMainFrame->ScaleX(maxText)));
+			widths.emplace_back(TGetTabWidth(mdc, i, m_pMainFrame->ScaleX(i ? maxText : std::max(maxText, 90))));
 			wTsSize += widths.back();
 		}
 		if (wTsSize <= m_rcTPage.Width()) {
@@ -5176,7 +5178,7 @@ void CPlayerPlaylistBar::TCalcLayout()
 
 	const bool bArrows = m_tabs.size() > 1 && wTsSize - widths[0] > m_rcTPage.Width();
 	if (bArrows) {
-		const int wArrow = wButton * 2 / 3;
+		const int wArrow = wButton / 2;
 		m_tab_buttons[LEFT].bVisible = true;
 		m_tab_buttons[RIGHT].bVisible = true;
 		m_tab_buttons[LEFT].r.SetRect(m_rcTPage.left, rcTabBar.top, m_rcTPage.left + wArrow, rcTabBar.bottom);
@@ -5185,6 +5187,9 @@ void CPlayerPlaylistBar::TCalcLayout()
 		m_rcTPage.right -= wArrow;
 		if (m_rcTPage.right < m_rcTPage.left) {
 			m_rcTPage.right = m_rcTPage.left;
+		}
+		for (size_t i = 1; i < widths.size(); i++) {
+			widths[i] = std::min(widths[i], m_rcTPage.Width()); // the button to close it must be visible
 		}
 		m_cntOffset = std::clamp<size_t>(m_cntOffset, 1, m_tabs.size() - 1);
 		// no empty space behind the last tab
@@ -5224,8 +5229,8 @@ void CPlayerPlaylistBar::TCalcLayout()
 
 	CRect rcWindow;
 	GetWindowRect(&rcWindow);
-	const int tabWidth = m_tabs.empty() ? 0 : m_tabs[0].r.Width();
-	const int width = std::max(wButton * 4 + tabWidth, footerHeight * 5) + (rcWindow.Width() - rcClient.Width()) * 2;
+	// independent of the names, otherwise the playlist changes its size with the tabs
+	const int width = std::max(m_pMainFrame->ScaleX(320), footerHeight * 5) + (rcWindow.Width() - rcClient.Width()) * 2;
 	const CSize cz(width + (SysVersion::IsWin8orLater() ? m_pMainFrame->GetSystemMetricsDPI(SM_CXVSCROLL) : SM_CXVSCROLL),
 				   rcTabBar.Height() * 2 + footerHeight + (AfxGetAppSettings().bShowPlaylistSearchBar ? m_nSearchBarHeight * 2 : 0));
 	m_szMinFloat = m_szMinHorz = m_szMinVert = m_szFixedFloat = cz;
@@ -5276,6 +5281,11 @@ void CPlayerPlaylistBar::TDrawBar()
 {
 	if (!IsWindowVisible()) {
 		return;
+	}
+	CRect rcClient;
+	GetClientRect(&rcClient);
+	if (rcClient.Width() != m_nLayoutWidth) {
+		TCalcLayout();
 	}
 	CClientDC dc(this);
 	TIndexHighighted();

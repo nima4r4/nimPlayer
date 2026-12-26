@@ -327,6 +327,7 @@ private:
 	void TSwitchTab(const size_t index); // the playlist that was shown is saved
 	void TOnNewTab();
 	void SetFolder(const std::list<CString>& fns);
+	int  m_nLayoutWidth   = -1;
 	bool m_bOverTabClose  = false;
 	bool m_bTabMiddleDown = false;
 	int TGetPathType(const CString& path) const;
