@@ -917,7 +917,7 @@ BOOL CPlayerPlaylistBar::Create(CWnd* pParentWnd, UINT defDockBarID)
 	}
 
 	m_buttonToolTip.Create(this, TTS_ALWAYSTIP);
-	for (const int i : { SEARCH, ADD_FOLDER, CLEAR, MENU, CLOSE }) {
+	for (const int i : { SEARCH, ADD_FOLDER, CLEAR, MENU, CLOSE, NEW_TAB }) {
 		m_buttonToolTip.AddTool(this, L"", CRect(0, 0, 0, 0), i + 1);
 	}
 	m_buttonToolTip.Activate(TRUE);
@@ -1070,6 +1070,19 @@ BOOL CPlayerPlaylistBar::PreTranslateMessage(MSG* pMsg)
 			ToggleGroup(group);
 			return TRUE;
 		}
+	}
+
+	if ((pMsg->message == WM_MBUTTONDOWN || pMsg->message == WM_MBUTTONDBLCLK) && pMsg->hwnd == m_hWnd) {
+		TIndexHighighted();
+		if (m_tab_idx >= 0) {
+			m_bTabMiddleDown = true;
+			TDeleteTab(m_tab_idx);
+			return TRUE;
+		}
+	}
+	if (pMsg->message == WM_MBUTTONUP && m_bTabMiddleDown) {
+		m_bTabMiddleDown = false;
+		return TRUE;
 	}
 
 	if (pMsg->message == WM_MBUTTONDOWN || pMsg->message == WM_MBUTTONUP || pMsg->message == WM_MBUTTONDBLCLK) {
@@ -2545,13 +2558,13 @@ CString CPlayerPlaylistBar::GetFolder()
 
 	const CString lastFolder = GetAddSlash(AfxGetAppSettings().strLastOpenDir);
 	if (!bFiles) {
-		return m_strFolder.IsEmpty() ? lastFolder : m_strFolder;
+		return GetCurTab().folder.IsEmpty() ? lastFolder : GetCurTab().folder;
 	}
 
 	// the folder that was opened may have subfolders
-	if (m_bFolderKnown) {
-		if (IsInFolder(common, m_strFolder)) {
-			return m_strFolder;
+	if (GetCurTab().bFolderKnown) {
+		if (IsInFolder(common, GetCurTab().folder)) {
+			return GetCurTab().folder;
 		}
 	} else if (IsInFolder(common, lastFolder) && !::PathIsRootW(lastFolder)) {
 		return lastFolder;
@@ -2591,18 +2604,78 @@ void CPlayerPlaylistBar::Open(std::list<CString>& fns, const bool bMulti, CSubti
 
 	Empty();
 
+	SetFolder(fns);
+	ResolveLinkFiles(fns);
+	Append(fns, bMulti, subs, bCheck);
+}
+
+void CPlayerPlaylistBar::SetFolder(const std::list<CString>& fns)
+{
+	auto& tab = GetCurTab();
+	tab.bFolderKnown = true;
+	tab.folder.Empty();
 	// the first entry is a folder if a whole folder is opened, the others are its subfolders
-	m_bFolderKnown = true;
-	m_strFolder.Empty();
 	if (!fns.empty() && ::PathIsDirectoryW(fns.front())) {
 		const CString folder = GetAddSlash(fns.front());
 		if (std::all_of(fns.cbegin(), fns.cend(), [&](const CString& fn) { return IsInFolder(GetAddSlash(fn), folder); })) {
-			m_strFolder = folder;
+			tab.folder = folder;
+		}
+	}
+}
+
+void CPlayerPlaylistBar::OpenInNewTab(std::list<CString>& fns, const bool bMulti, CSubtitleItemList* subs/* = nullptr*/)
+{
+	if (fns.empty() || m_pls[0]->IsEmpty()) {
+		Open(fns, bMulti, subs);
+		return;
+	}
+
+	m_pMainFrame->m_bRememberSelectedTracks = false;
+
+	const CString first = fns.front();
+	const bool bFolder  = ::PathIsDirectoryW(first);
+
+	// the file is already in a playlist
+	if (!bFolder && (bMulti || fns.size() == 1) && (!subs || subs->empty())) {
+		for (size_t n = 0; n < m_tabs.size(); n++) {
+			const size_t i = (m_nCurPlayListIndex + n) % m_tabs.size(); // the shown one is the first
+			if (m_tabs[i].type != PL_BASIC) {
+				continue;
+			}
+			std::set<CString> files;
+			for (POSITION pos = m_pls[i]->GetHeadPosition(); pos;) {
+				files.emplace(CString(m_pls[i]->GetNext(pos).m_fi.GetPath()).MakeLower());
+			}
+			// all of them, the others would be missing
+			if (!std::all_of(fns.cbegin(), fns.cend(), [&](CString fn) { return files.count(fn.MakeLower()) > 0; })) {
+				continue;
+			}
+			for (POSITION pos = m_pls[i]->GetHeadPosition(); pos; m_pls[i]->GetNext(pos)) {
+				if (m_pls[i]->GetAt(pos).FindFile(first)) {
+					TSwitchTab(i);
+					curPlayList.m_nSelectedAudioTrack = curPlayList.m_nSelectedSubtitleTrack = -1;
+					curPlayList.SetPos(pos);
+					if (IsGrouped()) {
+						m_collapsedGroups.erase(GetGroupIndex(curPlayList.GetAt(pos)));
+						SetupList();
+					}
+					ShowFollowing(pos);
+					return;
+				}
+			}
 		}
 	}
 
+	CString name = GetFileName(GetRemoveSlash(first));
+	if (!bFolder && !::PathIsURLW(first)) {
+		name = GetRemoveFileExt(name);
+	}
+	TSwitchTab(TAddTab(name));
+	m_collapsedGroups.clear();
+	SetFolder(fns);
+
 	ResolveLinkFiles(fns);
-	Append(fns, bMulti, subs, bCheck);
+	Append(fns, bMulti, subs);
 }
 
 void CPlayerPlaylistBar::Append(const CString& fn)
@@ -3216,7 +3289,14 @@ OpenMediaData* CPlayerPlaylistBar::GetCurOMD(REFERENCE_TIME rtStart)
 		return nullptr;
 	}
 
-	m_nCurPlaybackListId = GetCurTab().id;
+	if (m_nCurPlaybackListId != GetCurTab().id) {
+		m_nCurPlaybackListId = GetCurTab().id;
+		// the tab has a mark
+		TCalcLayout();
+		TEnsureVisible(m_nCurPlayListIndex);
+		TCalcLayout();
+		TDrawBar();
+	}
 
 	if (fn.Find(L"video_ts.ifo") >= 0) {
 		if (OpenDVDData* p = DNew OpenDVDData()) {
@@ -3284,6 +3364,10 @@ void CPlayerPlaylistBar::LoadPlaylist(const CString& filename)
 			if (::PathFileExistsW(pl_path)) {
 				if (m_nCurPlayListIndex > 0 || s.bRememberPlaylistItems) {
 					ParseMPCPlayList(pl_path);
+					if ((int)i != curpl && m_tabs[i].type == PL_BASIC && !curPlayList.IsEmpty()) {
+						// needed to continue and to save it again
+						curPlayList.SetPos(curPlayList.FindIndex(curPlayList.m_nSelected_idx != INT_MAX ? curPlayList.m_nSelected_idx + 1 : 0));
+					}
 				}
 				else {
 					::DeleteFileW(pl_path);
@@ -3576,11 +3660,7 @@ void CPlayerPlaylistBar::DrawGroupHeader(CDC& dc, const CRect& rcItem, const int
 	const bool bSelected  = !!m_list.GetItemState(nItem, LVIS_SELECTED);
 	const bool bCollapsed = m_collapsedGroups.count(index) > 0;
 	// each group has its own color, neighbours differ clearly
-	static const COLORREF colors[] = {
-		RGB(255, 155, 61), RGB(255, 111, 156), RGB(176, 131, 255), RGB(79, 180, 255),
-		RGB(53, 219, 160), RGB(240, 208, 70), RGB(255, 125, 105), RGB(70, 214, 224),
-	};
-	const COLORREF color  = colors[index % std::size(colors)];
+	const COLORREF color  = GetVariedColor(index);
 	const COLORREF base   = s.bUseDarkTheme ? m_crBackground : ::GetSysColor(COLOR_WINDOW);
 	const COLORREF text   = s.bUseDarkTheme ? color : BlendColor(color, RGB(0, 0, 0), 50);
 	const COLORREF back   = BlendColor(base, color, bSelected ? 40 : 27);
@@ -4199,6 +4279,9 @@ void CPlayerPlaylistBar::OnLButtonDown(UINT nFlags, CPoint point)
 	} else if (button == CLOSE) {
 		m_pMainFrame->PostMessageW(WM_COMMAND, ID_VIEW_PLAYLIST);
 		return;
+	} else if (button == NEW_TAB) {
+		TOnNewTab();
+		return;
 	} else if (button == SEARCH) {
 		auto& s = AfxGetAppSettings();
 		s.bShowPlaylistSearchBar = !s.bShowPlaylistSearchBar;
@@ -4222,10 +4305,20 @@ void CPlayerPlaylistBar::OnLButtonDown(UINT nFlags, CPoint point)
 		} else {
 			for (size_t i = 0; i < m_tabs.size(); i++) {
 				if (m_tabs[i].r.PtInRect(point) && m_rcTPage.PtInRect(point)) {
-					SavePlaylist();
-					curPlayList.m_nFocused_idx = TGetFocusedElement();
-					m_nCurPlayListIndex = i;
-					TSelectTab();
+					if (m_tabs[i].rcClose.PtInRect(point)) {
+						TDeleteTab(i);
+					} else if (i != m_nCurPlayListIndex) {
+						TSwitchTab(i);
+						// the video of this playlist continues if the one of another playlist is played
+						const auto state = m_pMainFrame->GetLoadState();
+						if ((state == MLS_LOADED || state == MLS_LOADING) && GetCurTab().type == PL_BASIC
+								&& GetCurTab().id != m_nCurPlaybackListId && !curPlayList.IsEmpty()) {
+							if (!curPlayList.GetPos()) {
+								curPlayList.SetPos(curPlayList.GetHeadPosition());
+							}
+							m_pMainFrame->OpenCurPlaylistItem();
+						}
+					}
 					return;
 				}
 			}
@@ -5052,46 +5145,59 @@ void CPlayerPlaylistBar::TCalcLayout()
 		x -= footerHeight;
 	}
 
-	m_rcTPage = rcTabBar;
-	m_rcTPage.right = right;
+	// the button for a new tab is behind the last one
+	const int wNewTab = wButton * 3 / 4;
+	right -= wNewTab;
 
+	m_rcTPage = rcTabBar;
+	m_rcTPage.left += m_pMainFrame->ScaleX(6);
+	m_rcTPage.right = std::max(right, (int)m_rcTPage.left);
+
+	std::vector<int> widths;
 	int wTsSize = 0;
 	for (size_t i = 0; i < m_tabs.size(); i++) {
-		wTsSize += mdc.GetTextExtent(m_tabs[i].name).cx + WIDTH_TABBUTTON;
+		widths.emplace_back(TGetTabWidth(mdc, i));
+		wTsSize += widths.back();
 	}
 
-	if (wTsSize > m_rcTPage.Width() || m_cntOffset > 0) {
+	const bool bArrows = wTsSize > m_rcTPage.Width();
+	if (bArrows) {
 		const int wArrow = wButton * 2 / 3;
 		m_tab_buttons[LEFT].bVisible = true;
 		m_tab_buttons[RIGHT].bVisible = true;
 		m_tab_buttons[LEFT].r.SetRect(rcTabBar.left, rcTabBar.top, rcTabBar.left + wArrow, rcTabBar.bottom);
 		m_tab_buttons[RIGHT].r.SetRect(right - wArrow, rcTabBar.top, right, rcTabBar.bottom);
-		m_rcTPage.left  += wArrow;
+		m_rcTPage.left   = rcTabBar.left + wArrow;
 		m_rcTPage.right -= wArrow;
+	} else {
+		m_cntOffset = 0;
 	}
-	TUpdateToolTips();
 
+	int x = m_rcTPage.left;
+	for (size_t i = 0; i < m_cntOffset && i < widths.size(); i++) {
+		x -= widths[i];
+	}
 	for (size_t i = 0; i < m_tabs.size(); i++) {
 		auto& tab = m_tabs[i];
-
-		tab.r = rcTabBar;
-		int wTab = mdc.GetTextExtent(tab.name).cx + WIDTH_TABBUTTON;
-		if (i == 0) {
-			tab.r.left = m_rcTPage.left - TGetOffset();
-			tab.r.right = tab.r.left + wTab;
+		tab.r.SetRect(x, rcTabBar.top, x + widths[i], rcTabBar.bottom);
+		tab.rcClose.SetRectEmpty();
+		if (i > 0) {
+			tab.rcClose.SetRect(tab.r.right - m_iTFontSize - m_pMainFrame->ScaleX(14), tab.r.top, tab.r.right - m_pMainFrame->ScaleX(4), tab.r.bottom);
 		}
-		else {
-			tab.r.left = m_tabs[i - 1].r.right;
-			tab.r.right = tab.r.left + wTab;
-		}
+		x += widths[i];
 	}
+
+	m_tab_buttons[NEW_TAB].bVisible = true;
+	m_tab_buttons[NEW_TAB].r.SetRect(0, rcTabBar.top, wNewTab, rcTabBar.bottom);
+	m_tab_buttons[NEW_TAB].r.OffsetRect(bArrows ? right : x, 0);
+	TUpdateToolTips();
 
 	mdc.DeleteDC();
 
 	CRect rcWindow;
 	GetWindowRect(&rcWindow);
 	const int tabWidth = m_tabs.empty() ? 0 : m_tabs[0].r.Width();
-	const int width = std::max(wButton * 3 + tabWidth, footerHeight * 5) + (rcWindow.Width() - rcClient.Width()) * 2;
+	const int width = std::max(wButton * 4 + tabWidth, footerHeight * 5) + (rcWindow.Width() - rcClient.Width()) * 2;
 	const CSize cz(width + (SysVersion::IsWin8orLater() ? m_pMainFrame->GetSystemMetricsDPI(SM_CXVSCROLL) : SM_CXVSCROLL),
 				   rcTabBar.Height() * 2 + footerHeight + (AfxGetAppSettings().bShowPlaylistSearchBar ? m_nSearchBarHeight * 2 : 0));
 	m_szMinFloat = m_szMinHorz = m_szMinVert = m_szFixedFloat = cz;
@@ -5122,9 +5228,11 @@ void CPlayerPlaylistBar::TIndexHighighted()
 
 	m_tab_idx = -1;
 	m_button_idx = -1;
+	m_bOverTabClose = false;
 	for (size_t i = 0; i < m_tabs.size(); i++) {
 		if (m_tabs[i].r.PtInRect(p) && m_rcTPage.PtInRect(p)) {
 			m_tab_idx = i;
+			m_bOverTabClose = m_tabs[i].rcClose.PtInRect(p);
 			return;
 		}
 	}
@@ -5147,7 +5255,6 @@ void CPlayerPlaylistBar::TDrawBar()
 	const bool bDark = AfxGetAppSettings().bUseDarkTheme;
 	const COLORREF back   = bDark ? m_crBackground : m_crBkBar;
 	const COLORREF active = bDark ? RGB(255, 255, 255) : RGB(0, 0, 0);
-	const COLORREF dim    = BlendColor(active, back, 45);
 	const COLORREF accent = AfxGetAppSettings().clrAccent;
 
 	CDC mdc;
@@ -5164,23 +5271,50 @@ void CPlayerPlaylistBar::TDrawBar()
 	mdc.SetBkMode(TRANSPARENT);
 	mdc.FillSolidRect(rcTabBar, back);
 
-	for (const int i : { LEFT, RIGHT, CLOSE }) {
+	for (const int i : { LEFT, RIGHT, CLOSE, NEW_TAB }) {
 		TDrawButton(mdc, i);
 	}
 
 	const int saved = mdc.SaveDC();
 	mdc.IntersectClipRect(m_rcTPage);
+	const int scale = m_pMainFrame->ScaleY(100);
 	for (size_t i = 0; i < m_tabs.size(); i++) {
 		const auto& tab = m_tabs[i];
-		const bool bActive = i == m_nCurPlayListIndex;
-		mdc.SelectObject(bActive ? &m_titleFont : &m_font);
-		mdc.SetTextColor(bActive ? active : (int)i == m_tab_idx ? (bDark ? accent : active) : dim);
-		CRect rcText(tab.r);
-		mdc.DrawTextW(tab.name, &rcText, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-		if (bActive && m_tabs.size() > 1) {
-			mdc.FillSolidRect(tab.r.left + WIDTH_TABBUTTON / 2, tab.r.bottom - m_pMainFrame->ScaleY(4),
-				tab.r.Width() - WIDTH_TABBUTTON, std::max(m_pMainFrame->ScaleY(2), 1), accent);
+		if (tab.r.right <= m_rcTPage.left || tab.r.left >= m_rcTPage.right) {
+			continue;
 		}
+		const bool bActive = i == m_nCurPlayListIndex;
+		const bool bHover  = (int)i == m_tab_idx;
+
+		// the name of the file has a number, so a tab keeps its color
+		const int number = i ? _wtoi(tab.mpcpl_fn.Mid(tab.mpcpl_fn.FindOneOf(L"0123456789"))) : 0;
+		const COLORREF color = i ? GetVariedColor(number) : accent;
+		const COLORREF fill  = bActive ? color : BlendColor(back, color, bHover ? 32 : 18);
+		const COLORREF ink   = bActive ? BlendColor(color, RGB(0, 0, 0), 88) : BlendColor(active, back, bHover ? 0 : 20);
+
+		CRect rcTile(tab.r);
+		rcTile.DeflateRect(0, m_pMainFrame->ScaleY(5), m_pMainFrame->ScaleX(1), m_pMainFrame->ScaleY(5));
+		DrawTile(mdc, rcTile, scale, fill);
+
+		const int icon = m_iTFontSize;
+		const int top  = rcTile.CenterPoint().y - icon / 2;
+		CRect rcText(rcTile);
+		rcText.left += m_pMainFrame->ScaleX(12);
+		if (tab.id == m_nCurPlaybackListId) {
+			DrawTileIcon(mdc, CRect(CPoint(rcText.left - m_pMainFrame->ScaleX(2), top), CSize(icon, icon)), TILE_ICON_PLAY, bActive ? ink : color);
+			rcText.left += icon + m_pMainFrame->ScaleX(2);
+		}
+		if (i > 0) {
+			rcText.right = tab.rcClose.left;
+			const bool bOver = bHover && m_bOverTabClose;
+			DrawTileIcon(mdc, CRect(CPoint(tab.rcClose.left + (tab.rcClose.Width() - icon) / 2, top), CSize(icon, icon)), TILE_ICON_CLOSE,
+				bOver ? (bActive ? RGB(0, 0, 0) : active) : BlendColor(ink, fill, 30));
+		} else {
+			rcText.right -= m_pMainFrame->ScaleX(10);
+		}
+		mdc.SelectObject(&m_playingFont);
+		mdc.SetTextColor(ink);
+		mdc.DrawTextW(tab.name, &rcText, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
 	}
 	mdc.RestoreDC(saved);
 
@@ -5300,6 +5434,16 @@ void CPlayerPlaylistBar::TDrawButton(CDC& dc, const int index)
 		return;
 	}
 
+	if (index == NEW_TAB) {
+		const CPoint center = button.r.CenterPoint();
+		const int half  = std::max(m_pMainFrame->ScaleY(5), 3);
+		const int width = std::max(m_pMainFrame->ScaleY(3) / 2, 1);
+		dc.FillSolidRect(center.x - half, center.y - width / 2, half * 2 + width, width, color);
+		dc.FillSolidRect(center.x - width / 2, center.y - half, width, half * 2 + width, color);
+		dc.SetBkMode(TRANSPARENT);
+		return;
+	}
+
 	tile_icon_t icon = TILE_ICON_CLOSE;
 	switch (index) {
 	case SEARCH:     icon = TILE_ICON_SEARCH;     break;
@@ -5321,6 +5465,7 @@ void CPlayerPlaylistBar::TUpdateToolTips()
 			{ CLEAR,      IDS_PLAYLIST_CLEAR_TIP },
 			{ MENU,       IDS_PLAYLIST_MENU_TIP },
 			{ CLOSE,      IDS_AG_CLOSE },
+			{ NEW_TAB,    IDS_PLAYLIST_ADD_NEW },
 		};
 		for (const auto& [index, id] : tips) {
 			m_buttonToolTip.UpdateTipText(ResStr(id), this, index + 1);
@@ -5614,30 +5759,7 @@ void CPlayerPlaylistBar::TOnMenu(bool bUnderCursor)
 				break;
 			case ID_PLSMENU_DELETE_PLAYLIST:
 				{
-					if (Empty()) {
-						CloseMedia();
-					}
-
-					CString base;
-					if (AfxGetMyApp()->GetAppSavePath(base)) {
-						base.Append(GetCurTab().mpcpl_fn);
-
-						if (::PathFileExistsW(base)) {
-							::DeleteFileW(base);
-						}
-					}
-
-					m_tabs.erase(m_tabs.begin() + m_nCurPlayListIndex);
-					SAFE_DELETE(m_pls[m_nCurPlayListIndex]);
-					m_pls.erase(m_pls.begin() + m_nCurPlayListIndex);
-
-					if (m_tabs.size() <= m_nCurPlayListIndex) {
-						m_nCurPlayListIndex--;
-					}
-
-					TSelectTab();
-					TEnsureVisible(m_nCurPlayListIndex);
-					TCalcLayout();
+					TDeleteTab(m_nCurPlayListIndex);
 				}
 				break;
 			case ID_PLSMENU_POSITION_FLOAT:
@@ -6090,41 +6212,117 @@ void CPlayerPlaylistBar::TSetOffset(bool toRight)
 
 void CPlayerPlaylistBar::TEnsureVisible(int idx)
 {
-	if (m_tabs[idx].r.left >= m_rcTPage.left && m_tabs[idx].r.right <= m_rcTPage.right) {
+	if ((size_t)idx < m_cntOffset) {
+		m_cntOffset = idx;
 		return;
 	}
 
-	if (m_tabs[idx].r.left < m_rcTPage.left) {
-		for (size_t i = idx; i < m_tabs.size(); i++) {
-			if (m_cntOffset > 0) {
-				m_cntOffset--;
-			}
-			if (m_tabs[i].r.left + m_tabs[i].r.Width() == m_rcTPage.left) {
-				return;
-			}
-		}
-	} else if (m_tabs[idx].r.left > m_rcTPage.left && m_tabs[idx].r.right > m_rcTPage.right) {
-		int ftab = TGetFirstVisible();
-		int tempOffset = 0;
-		do {
-			tempOffset += m_tabs[ftab].r.Width();
-			ftab++;
-			m_cntOffset++;
-		} while (m_tabs[idx].r.right - tempOffset > m_rcTPage.right && m_tabs[idx].r.Width() <= m_rcTPage.Width());
+	int width = 0;
+	for (size_t i = m_cntOffset; i <= (size_t)idx && i < m_tabs.size(); i++) {
+		width += m_tabs[i].r.Width();
+	}
+	while (m_cntOffset < (size_t)idx && width > m_rcTPage.Width()) {
+		width -= m_tabs[m_cntOffset].r.Width();
+		m_cntOffset++;
 	}
 }
 
-int CPlayerPlaylistBar::TGetFirstVisible()
+int CPlayerPlaylistBar::TGetTabWidth(CDC& dc, const size_t index)
 {
-	int idx = -1;
-	for (size_t i = 0; i < m_tabs.size(); i++) {
-		idx++;
-		if (m_tabs[i].r.left == m_rcTPage.left) {
-			return idx;
-		}
+	const auto& tab = m_tabs[index];
+	dc.SelectObject(&m_playingFont);
 
+	int width = std::min((int)dc.GetTextExtent(tab.name).cx + m_pMainFrame->ScaleX(3), m_pMainFrame->ScaleX(150)) + m_pMainFrame->ScaleX(23);
+	if (tab.id == m_nCurPlaybackListId) {
+		width += m_iTFontSize + m_pMainFrame->ScaleX(2);
 	}
-	return idx;
+	if (index > 0) {
+		width += m_iTFontSize + m_pMainFrame->ScaleX(3);
+	}
+	return width;
+}
+
+size_t CPlayerPlaylistBar::TAddTab(CString name)
+{
+	tab_t tab;
+	for (unsigned number = 1; ; number++) {
+		tab.mpcpl_fn.Format(L"Playlist%u.mpcpl", number);
+		if (std::none_of(m_tabs.cbegin(), m_tabs.cend(), [&](const tab_t& other) { return !other.mpcpl_fn.CompareNoCase(tab.mpcpl_fn); })) {
+			if (name.IsEmpty()) {
+				name.Format(L"%s %u", ResStr(IDS_PLAYLIST_NAME).GetString(), number);
+			}
+			break;
+		}
+	}
+
+	// separators in the settings
+	name.Replace(L'|', L' ');
+	name.Replace(L';', L',');
+	tab.type = PL_BASIC;
+	tab.name = name;
+	tab.id   = GetNextId();
+	m_tabs.emplace_back(tab);
+	m_pls.emplace_back(DNew CPlaylist);
+
+	return m_tabs.size() - 1;
+}
+
+void CPlayerPlaylistBar::TSwitchTab(const size_t index)
+{
+	SavePlaylist();
+	curPlayList.m_nFocused_idx = TGetFocusedElement();
+	m_nCurPlayListIndex = index;
+	TCalcLayout();
+	TEnsureVisible(m_nCurPlayListIndex);
+	TSelectTab();
+}
+
+void CPlayerPlaylistBar::TOnNewTab()
+{
+	TSwitchTab(TAddTab(L""));
+	SavePlaylist();
+}
+
+void CPlayerPlaylistBar::TDeleteTab(const size_t index)
+{
+	if (index == 0 || index >= m_tabs.size()) {
+		return; // the first playlist always exists
+	}
+
+	const unsigned id = m_tabs[index].id;
+	if (id == m_nCurPlaybackListId) {
+		// not ID_FILE_CLOSEPLAYLIST, which leaves fullscreen and can reset the window size
+		m_pMainFrame->SendMessageW(WM_COMMAND, ID_FILE_CLOSEMEDIA);
+	}
+	if (index >= m_tabs.size() || m_tabs[index].id != id) {
+		return;
+	}
+
+	CString base;
+	if (AfxGetMyApp()->GetAppSavePath(base)) {
+		::DeleteFileW(base + m_tabs[index].mpcpl_fn);
+	}
+
+	const bool bShown = index == m_nCurPlayListIndex;
+	if (bShown) {
+		m_list.DeleteAllItems(); // the items point to the playlist
+	}
+	m_tabs.erase(m_tabs.begin() + index);
+	SAFE_DELETE(m_pls[index]);
+	m_pls.erase(m_pls.begin() + index);
+	if (index <= m_nCurPlayListIndex) {
+		m_nCurPlayListIndex--;
+	}
+
+	TCalcLayout();
+	TEnsureVisible(m_nCurPlayListIndex);
+	if (bShown) {
+		TSelectTab();
+	} else {
+		TSaveSettings();
+		TCalcLayout();
+		TDrawBar();
+	}
 }
 
 static COLORREF ColorBrightness(const int lSkale, const COLORREF color)
@@ -6215,23 +6413,6 @@ void CPlayerPlaylistBar::SetColor()
 			m_FilterEdit.SetTextColor(::GetSysColor(COLOR_WINDOWTEXT));
 		}
 	}
-}
-
-int CPlayerPlaylistBar::TGetOffset()
-{
-	CClientDC dc(this);
-	CDC mdc;
-	mdc.CreateCompatibleDC(&dc);
-	mdc.SelectObject(&m_playingFont);
-
-	int widthOffset = 0;
-	for (size_t i = 0; i < m_cntOffset; i++) {
-		widthOffset += mdc.GetTextExtent(m_tabs[i].name).cx + WIDTH_TABBUTTON;
-	}
-
-	mdc.DeleteDC();
-
-	return widthOffset;
 }
 
 bool CPlayerPlaylistBar::TNavigate()

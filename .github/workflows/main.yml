@@ -375,6 +375,59 @@ jobs:
           [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]830, [IntPtr]0) | Out-Null
           Start-Sleep 3; Save-Screen 'startbild'; Write-Picture 'startbild'
 
+          function Find-List($parent) {
+            $child = [IntPtr]0
+            while (($child = [Native.Win]::FindWindowEx($parent, $child, [NullString]::Value, [NullString]::Value)) -ne [IntPtr]0) {
+              $view = [IntPtr]0
+              while (($view = [Native.Win]::FindWindowEx($child, $view, 'SysListView32', [NullString]::Value)) -ne [IntPtr]0) {
+                $size = [int[]]::new(4); [Native.Win]::GetWindowRect($view, $size) | Out-Null
+                if ($size[2] - $size[0] -gt 100 -and $size[3] - $size[1] -gt 60) { return $view }
+              }
+              $found = Find-List $child
+              if ($found) { return $found }
+            }
+          }
+          # tabs of the playlist: files that are started from outside get their own tab
+          function Show-Tabs($name) {
+            Write-Output "tabs ${name}: $((Get-ItemProperty 'HKCU:\Software\MPC-BE\Settings' -ErrorAction SilentlyContinue).TabsSettings)"
+            Save-Screen "tabs-$name"; Write-Picture "tabs-$name" 1400
+          }
+          Stop-Process -Name mpc-be64 -Force -ErrorAction SilentlyContinue; Start-Sleep 1
+          Remove-ItemProperty 'HKCU:\Software\MPC-BE\Settings' TabsSettings -ErrorAction SilentlyContinue
+          Get-ChildItem $env:APPDATA\MPC-BE, $exe.DirectoryName -Filter *.mpcpl -ErrorAction SilentlyContinue | Remove-Item
+          New-Item -ItemType Directory -Force filme\Tabs | Out-Null
+          foreach ($name in 'Abendlicht', 'Bergtour', 'Ein ziemlich langer Name eines Films', 'Dorfleben') { Copy-Item shots\test.avi "filme\Tabs\$name.avi" }
+          $p = Start-Process $exe.FullName -ArgumentList "`"$PWD\filme\Film 13`"", '/play' -PassThru
+          Start-Sleep 8; $p.Refresh()
+          [Native.Win]::MoveWindow($p.MainWindowHandle, 20, 20, 980, 600, $true) | Out-Null
+          Start-Process $exe.FullName -ArgumentList "`"$PWD\filme\Tabs\Abendlicht.avi`""; Start-Sleep 5
+          Show-Tabs 'neu'
+          $r = [int[]]::new(4); $list = Find-List $p.MainWindowHandle
+          if ($list) {
+            [Native.Win]::GetWindowRect($list, $r) | Out-Null
+            Write-Output "tabs: list $r"
+            Click ($r[0] + 30) ($r[1] - 16); Start-Sleep 2
+            Show-Tabs 'zurueck'
+            # the same file again selects its tab
+            Start-Process $exe.FullName -ArgumentList "`"$PWD\filme\Tabs\Abendlicht.avi`""; Start-Sleep 4
+            Show-Tabs 'gleiche-datei'
+            foreach ($name in 'Bergtour', 'Ein ziemlich langer Name eines Films', 'Dorfleben') {
+              Start-Process $exe.FullName -ArgumentList "`"$PWD\filme\Tabs\$name.avi`""; Start-Sleep 4
+            }
+            Show-Tabs 'viele'
+            # everything is there again after a restart
+            $p.CloseMainWindow() | Out-Null; Start-Sleep 5
+            $p = Start-Process $exe.FullName -PassThru; Start-Sleep 6; $p.Refresh()
+            Show-Tabs 'neustart'
+            # a click with the middle button closes tabs, the first one stays
+            foreach ($i in 1..6) {
+              [Native.Win]::SetCursorPos($r[0] + 50, $r[1] - 16) | Out-Null; Start-Sleep -Milliseconds 500
+              [Native.Win]::mouse_event(0x20, 0, 0, 0, [IntPtr]0); [Native.Win]::mouse_event(0x40, 0, 0, 0, [IntPtr]0); Start-Sleep 1
+            }
+            Show-Tabs 'geschlossen'
+          }
+          $p.CloseMainWindow() | Out-Null; Start-Sleep 5
+
           # endurance: seek, change the file, fullscreen, size of the window
           Copy-Item shots\test.avi filme\Test.avi
           foreach ($i in 1..200) {
@@ -434,18 +487,6 @@ jobs:
           }
           Copy-Item filme\Liste\Nummer-1.avi 'filme\Groessen\Video 1.avi'
           Copy-Item filme\Liste\Nummer-1.avi 'filme\Groessen\Video 2.avi'
-          function Find-List($parent) {
-            $child = [IntPtr]0
-            while (($child = [Native.Win]::FindWindowEx($parent, $child, [NullString]::Value, [NullString]::Value)) -ne [IntPtr]0) {
-              $view = [IntPtr]0
-              while (($view = [Native.Win]::FindWindowEx($child, $view, 'SysListView32', [NullString]::Value)) -ne [IntPtr]0) {
-                $size = [int[]]::new(4); [Native.Win]::GetWindowRect($view, $size) | Out-Null
-                if ($size[2] - $size[0] -gt 100 -and $size[3] - $size[1] -gt 60) { return $view }
-              }
-              $found = Find-List $child
-              if ($found) { return $found }
-            }
-          }
           foreach ($mode in 1, 2) {
             $p.CloseMainWindow() | Out-Null; Start-Sleep 5
             New-Item -Force 'HKCU:\Software\MPC-BE\Playlist' -ErrorAction SilentlyContinue | Out-Null

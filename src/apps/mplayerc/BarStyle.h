@@ -109,6 +109,11 @@ CStringA MakeTileBarSvg(const CSize& size, const int scale, const COLORREF backg
 
 // Draws a single icon, the background stays visible.
 void DrawTileIcon(CDC& dc, const CRect& rect, const tile_icon_t icon, const COLORREF color);
+// Draws a single tile, the background stays visible. The slant is inside of the rectangle.
+void DrawTile(CDC& dc, const CRect& rect, const int scale, const COLORREF color);
+
+// Clearly different colors for the groups and the tabs of the playlist.
+COLORREF GetVariedColor(const int index);
 
 // Message on the video, the background is transparent.
 struct osd_image_t {

@@ -5859,7 +5859,7 @@ LRESULT CMainFrame::HandleCmdLine(WPARAM wParam, LPARAM lParam)
 					fMulti = true;
 				}
 
-				m_wndPlaylistBar.Open(sl, fMulti, &s.slSubs);
+				m_wndPlaylistBar.OpenInNewTab(sl, fMulti, &s.slSubs);
 				applyRandomizeSwitch();
 				OpenCurPlaylistItem((s.nCLSwitches & CLSW_STARTVALID) ? s.rtStart : INVALID_TIME);
 

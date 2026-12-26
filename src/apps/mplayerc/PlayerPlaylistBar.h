@@ -204,7 +204,6 @@ private:
 
 	CToolTipCtrl m_buttonToolTip;
 
-#define WIDTH_TABBUTTON 20
 	enum PLAYLIST_TYPE : int {
 		PL_BASIC,
 		PL_EXPLORER
@@ -239,6 +238,9 @@ private:
 		CString name;                  // playlist label
 		CString mpcpl_fn;              // playlist file name
 		CRect r;                       // layout
+		CRect rcClose;                 // empty if the tab cannot be closed
+		CString folder;                // set if a whole folder was opened
+		bool bFolderKnown = false;     // false: the playlist is still the one from the last start
 		unsigned id = 0;               // unique id
 		WORD sort = 0;                 // sorted flag
 
@@ -258,6 +260,7 @@ private:
 		CLEAR,
 		MENU,
 		CLOSE,
+		NEW_TAB,
 		BUTTON_COUNT
 	};
 	struct tab_button_t {
@@ -276,9 +279,6 @@ private:
 	int  m_currentRowState  = -1;
 	HICON GetExplorerIcon(const CPlaylistItem& pli, const int size, CString& label);
 	void DrawThemeRow(CDC& dc, const CRect& rcItem, const int nItem);
-
-	CString m_strFolder;            // set if a whole folder was opened
-	bool    m_bFolderKnown = false; // false: the playlist is still the one from the last start
 
 	struct HICONDeleter {
 		void operator()(HICON icon) const noexcept {
@@ -320,8 +320,14 @@ private:
 	int m_nSearchBarHeight = 20;
 	CColorEdit m_FilterEdit;
 
-	int TGetFirstVisible();
-	int TGetOffset();
+	int TGetTabWidth(CDC& dc, const size_t index); // selects the font of the tabs
+	size_t TAddTab(CString name);
+	void TDeleteTab(const size_t index);
+	void TSwitchTab(const size_t index); // the playlist that was shown is saved
+	void TOnNewTab();
+	void SetFolder(const std::list<CString>& fns);
+	bool m_bOverTabClose  = false;
+	bool m_bTabMiddleDown = false;
 	int TGetPathType(const CString& path) const;
 	bool TNavigate();
 	bool TSelectFolder(const CString& path);
@@ -422,6 +428,8 @@ public:
 	void Open(const CString& fn);
 	void Open(std::list<CString>& fns, const bool bMulti, CSubtitleItemList* subs = nullptr, bool bCheck = true);
 	void Append(const CString& fn);
+	// for files that come from outside: the other playlists are kept
+	void OpenInNewTab(std::list<CString>& fns, const bool bMulti, CSubtitleItemList* subs = nullptr);
 	void Append(std::list<CString>& fns, const bool bMulti, CSubtitleItemList* subs = nullptr, bool bCheck = true);
 	void Append(const CFileItemList& fis);
 

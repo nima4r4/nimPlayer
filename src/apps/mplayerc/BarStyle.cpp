@@ -209,6 +209,29 @@ void DrawTileIcon(CDC& dc, const CRect& rect, const tile_icon_t icon, const COLO
 	DrawSvg(&dc, rect.left, rect.top, svg);
 }
 
+void DrawTile(CDC& dc, const CRect& rect, const int scale, const COLORREF color)
+{
+	const int radius = 4 * scale / 10;
+	const int slant  = GetTileSlant(rect.Height()) * 10;
+	const CStringA path = SlantedPath(slant, 0, rect.Width() * 10 - slant, rect.Height() * 10, radius);
+
+	CStringA svg;
+	svg.Format("<svg width=\"%d\" height=\"%d\" viewBox=\"0 0 %d %d\" xmlns=\"http://www.w3.org/2000/svg\">",
+		rect.Width(), rect.Height(), rect.Width() * 10, rect.Height() * 10);
+	svg.AppendFormat("<path d=\"%s\" fill=\"%s\" stroke=\"%s\" stroke-width=\"%d\" stroke-linejoin=\"round\"/></svg>",
+		path.GetString(), SvgColor(color).GetString(), SvgColor(color).GetString(), radius * 2);
+	DrawSvg(&dc, rect.left, rect.top, svg);
+}
+
+COLORREF GetVariedColor(const int index)
+{
+	static const COLORREF colors[] = {
+		RGB(255, 155, 61), RGB(255, 111, 156), RGB(176, 131, 255), RGB(79, 180, 255),
+		RGB(53, 219, 160), RGB(240, 208, 70), RGB(255, 125, 105), RGB(70, 214, 224),
+	};
+	return colors[index % std::size(colors)];
+}
+
 CStringA MakeOsdSvg(const CSize& size, const int scale, const osd_image_t& image)
 {
 	CStringA svg;
