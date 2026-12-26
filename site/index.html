@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>nimPlayer – free video player for Windows</title>
+<meta name="claude:search" content="Website of nimPlayer, a free open source video player for Windows and fork of MPC-BE. A pink heartbeat line leaves the blue neon sign and runs down the page, changing color at every feature: themes, playlist tabs, mouse control, fullscreen, options, download. Black product landing page in neon style.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="nimPlayer is a free, open source video player for 64-bit Windows, based on MPC-BE. Ten themes, playlist tabs, and a seek bar with a heartbeat that follows the sound. No installation needed.">
+<link rel="canonical" href="https://nima4r4.github.io/nimPlayer/">
+<meta name="theme-color" content="#05070b">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="nimPlayer">
+<meta property="og:title" content="nimPlayer – free video player for Windows">
+<meta property="og:description" content="Ten themes, playlist tabs, and a heartbeat that follows the sound. Free and open source, based on MPC-BE.">
+<meta property="og:url" content="https://nima4r4.github.io/nimPlayer/">
+<meta property="og:image" content="https://nima4r4.github.io/nimPlayer/img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The nimPlayer neon sign with a pink heartbeat line">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="preload" href="fonts/quicksand-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"nimPlayer","description":"Free, open source video player for Windows, based on MPC-BE, with ten themes, playlist tabs and a seek bar with a heartbeat that follows the sound.","applicationCategory":"MultimediaApplication","operatingSystem":"Windows 7, 8, 8.1, 10, 11 (64-bit)","url":"https://nima4r4.github.io/nimPlayer/","downloadUrl":"https://github.com/nima4r4/nimPlayer/releases/latest","screenshot":"https://nima4r4.github.io/nimPlayer/screenshots/tabs.jpg","license":"https://www.gnu.org/licenses/gpl-3.0.html","isBasedOn":"https://github.com/Aleksoid1978/MPC-BE","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}
+</script>
+<style>
+@font-face{font-family:Quicksand;font-weight:300 700;font-display:swap;src:url(fonts/quicksand-latin-wght-normal.woff2) format("woff2")}
+:root{color-scheme:dark;--bg:#05070b;--ink:#e4f4ff;--soft:#b3c4d3;--pink:#f0468f;--blue:#42aefa;--g:max(16px,4.5vw)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:30px}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 18px/1.55 Quicksand,"Segoe UI",sans-serif;overflow-x:clip}
+img,svg{display:block}img{max-width:100%;height:auto}
+a{color:var(--blue);text-underline-offset:3px}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+h1,h2{margin:0;line-height:1.1;font-weight:700;text-wrap:balance}
+h1{font-size:clamp(31px,4.3vw,54px)}h2{font-size:clamp(28px,3vw,38px)}
+p{margin:0;color:var(--soft);text-wrap:pretty}small{font-size:15px;color:#93a6b6}
+#page{position:relative;max-width:1280px;margin:auto}
+#line{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+#spark{position:absolute;left:0;top:0;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 0 14px 5px #fff9;display:none;pointer-events:none}
+header,main,footer{position:relative}
+header{display:flex;align-items:center;gap:28px;min-height:78px;padding-inline:var(--g)}
+header b{font-size:25px;margin-right:auto}
+header a{color:var(--ink);text-decoration:none;padding-block:10px;font-weight:600}header a:hover{color:var(--blue)}
+.hero{text-align:center;padding-inline:var(--g)}
+#sign{width:min(860px,96%);margin:-34px auto 0;overflow:visible}
+.hero h1{margin-top:-6px}.hero p{max-width:600px;margin:16px auto 28px;font-size:clamp(18px,1.6vw,20px)}
+.btns{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}
+.b{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:12px 32px;border-radius:30px;background:var(--pink);color:#1c0310;font-weight:700;font-size:19px;text-decoration:none}
+.b:hover{filter:brightness(1.12)}.b.o{background:var(--bg);color:var(--blue);box-shadow:inset 0 0 0 2px var(--blue)}
+#rows{padding-top:150px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:clamp(110px,14vw,190px);align-items:center;padding:52px var(--g)}
+.row:nth-child(even) .pic{order:2}.row:nth-child(even) .txt{text-align:right}
+.txt{display:grid;gap:14px}.txt h2{color:var(--c)}
+.pic{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in;border-radius:14px}
+.pic img{width:100%;border-radius:14px;border:1px solid color-mix(in srgb,var(--c) 55%,transparent);box-shadow:0 0 46px color-mix(in srgb,var(--c) 34%,transparent)}
+.pic.n{width:min(100%,380px);margin-inline:auto}
+.pic:hover img{border-color:var(--c)}
+dl{margin:0;display:grid;text-align:left}dl div{display:grid;grid-template-columns:1fr 1.25fr;gap:16px;padding:9px 0;border-bottom:1px solid #1d2c3b}dt{font-weight:700}dd{margin:0;color:var(--soft)}
+#download{text-align:center;padding:210px var(--g) 80px;display:grid;justify-items:center;gap:18px}
+#download ol{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;list-style:none;margin:34px 0 0;padding:0;counter-reset:s;text-align:left;width:100%}
+#download li{counter-increment:s;color:var(--soft);border-top:3px solid var(--pink);padding-top:14px}#download li::before{content:counter(s);display:block;font-size:34px;line-height:1.1;font-weight:700;color:var(--ink)}
+b{color:var(--ink)}
+.faq{padding:40px var(--g) 80px;display:grid;grid-template-columns:1fr 1.6fr;gap:40px}
+details{border-bottom:1px solid #1d2c3b}summary{cursor:pointer;padding:15px 0;font-weight:700;font-size:20px}details p{padding-bottom:18px}
+footer{border-top:1px solid #1d2c3b;padding:30px var(--g) 46px;font-size:16px;display:grid;gap:12px}footer nav{display:flex;flex-wrap:wrap;gap:4px 26px}footer nav a{padding-block:9px}
+dialog{border:0;padding:0;background:none;max-width:97vw;max-height:95vh;overflow:auto}dialog::backdrop{background:#000d}dialog img{max-width:none;border-radius:8px}
+dialog button{position:fixed;top:14px;right:14px;min-height:46px;padding:8px 22px;border:0;border-radius:24px;background:var(--pink);color:#1c0310;font:700 17px Quicksand,sans-serif;cursor:pointer}
+@media(min-width:1000px){dialog img{max-width:96vw;max-height:94vh}}
+@media(prefers-reduced-motion:no-preference){#spark.go{display:block;animation:run 26s linear infinite}@keyframes run{from{offset-distance:0%}to{offset-distance:100%}}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media(max-width:820px){
+header a:not(.keep){display:none}
+#sign{width:100%;margin-top:0}.hero{padding-inline:36px}.hero h1{margin-top:12px}
+#rows{padding-top:120px}
+.row{grid-template-columns:minmax(0,1fr);gap:22px;padding:34px 16px 34px 62px}.row:nth-child(even) .pic{order:0}.row:nth-child(even) .txt{text-align:left}.pic.n{margin-inline:0}
+#download{padding-top:170px}#download ol,.faq{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div id="page">
+<svg id="line" aria-hidden="true"></svg><i id="spark" aria-hidden="true"></i>
+<header><b>nimPlayer</b><a href="#themes">Themes</a><a href="#playlist">Playlist</a><a href="#mouse">Mouse</a><a href="#options">Options</a><a href="https://github.com/nima4r4/nimPlayer">GitHub</a><a class="keep" href="#download">Download</a></header>
+<main>
+<div class="hero">
+  <svg id="sign" viewBox="0 0 420 280" role="img" aria-label="Neon sign: nim player, with a pink heartbeat line"><defs><filter id="b1" x="-100" y="-100" width="620" height="480" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="4"/></filter><filter id="b2" x="-100" y="-100" width="620" height="480" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="11"/></filter></defs><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M97.500 131V190M97.500 159C97.500 142 108 131.500 124 131.500S150 142 150 159V190M192.500 131V190M234 131V190M234 156C234 141 244 131.500 256 131.500S278 141 278 156V190M278 156C278 141 288 131.500 300 131.500S322 141 322 156V190" stroke="#42aefa" stroke-width="30.800000000000004" opacity=".5" filter="url(#b2)"/><path d="M97.500 131V190M97.500 159C97.500 142 108 131.500 124 131.500S150 142 150 159V190M192.500 131V190M234 131V190M234 156C234 141 244 131.500 256 131.500S278 141 278 156V190M278 156C278 141 288 131.500 300 131.500S322 141 322 156V190" stroke="#42aefa" stroke-width="14" opacity=".75" filter="url(#b1)"/><path d="M97.500 131V190M97.500 159C97.500 142 108 131.500 124 131.500S150 142 150 159V190M192.500 131V190M234 131V190M234 156C234 141 244 131.500 256 131.500S278 141 278 156V190M278 156C278 141 288 131.500 300 131.500S322 141 322 156V190" stroke="#42aefa" stroke-width="9"/><path d="M97.500 131V190M97.500 159C97.500 142 108 131.500 124 131.500S150 142 150 159V190M192.500 131V190M234 131V190M234 156C234 141 244 131.500 256 131.500S278 141 278 156V190M278 156C278 141 288 131.500 300 131.500S322 141 322 156V190" stroke="#e4f4ff" stroke-width="4.05"/></g><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M182.500 83V113.500L208.500 98Z" stroke="#ff3f8c" stroke-width="15.400000000000002" opacity=".5" filter="url(#b2)"/><path d="M182.500 83V113.500L208.500 98Z" stroke="#ff3f8c" stroke-width="7" opacity=".75" filter="url(#b1)"/><path d="M182.500 83V113.500L208.500 98Z" stroke="#ff3f8c" stroke-width="4.6"/><path d="M182.500 83V113.500L208.500 98Z" stroke="#ffd9e7" stroke-width="2.07"/></g><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M24 213.500H168L176 208.500L184 213.500H192L201 198L210.500 226.500L217 213.500H227L234 209L241 213.500H396" stroke="#f0468f" stroke-width="11" opacity=".5" filter="url(#b2)"/><path d="M24 213.500H168L176 208.500L184 213.500H192L201 198L210.500 226.500L217 213.500H227L234 209L241 213.500H396" stroke="#f0468f" stroke-width="5" opacity=".75" filter="url(#b1)"/><path d="M24 213.500H168L176 208.500L184 213.500H192L201 198L210.500 226.500L217 213.500H227L234 209L241 213.500H396" stroke="#f0468f" stroke-width="2.8"/><path d="M24 213.500H168L176 208.500L184 213.500H192L201 198L210.500 226.500L217 213.500H227L234 209L241 213.500H396" stroke="#ff9cc4" stroke-width="1.26"/></g><text x="214" y="247" text-anchor="middle" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="17.500" letter-spacing="6.700" font-weight="500" fill="#8496a6">PLAYER</text></svg>
+  <h1>The video player with a heartbeat</h1>
+  <p>Free for Windows. nimPlayer plays everything MPC-BE plays and adds ten themes, playlist tabs and a seek bar that beats with the sound of your film.</p>
+  <div class="btns"><a class="b" href="https://github.com/nima4r4/nimPlayer/releases/latest">Download for Windows</a><a class="b o" href="https://github.com/nima4r4/nimPlayer">Source code</a></div>
+</div>
+<div id="rows">
+<section id="sound" class="row" data-c="#ff9d3c" style="--c:#ff9d3c">
+  <button class="pic " data-full="screenshots/preview.jpg" aria-label="Enlarge: Seek bar with a heartbeat and a small picture of the scene above it"><img loading="lazy" src="img/preview.jpg" width="784" height="361" alt="Seek bar with a heartbeat and a small picture of the scene above it"></button>
+  <div class="txt"><h2>It beats with the sound</h2><p>In the three heartbeat themes, the seek bar draws the sound level of your film as a pulse. In a quiet scene it becomes a flat line.</p><p>Point at the bar and a small picture shows the scene before you jump.</p><small>The pulse needs sound that the player decodes itself. With bitstream or SPDIF output it stays flat.</small></div>
+</section>
+<section id="themes" class="row" data-c="#3df0a8" style="--c:#3df0a8">
+  <button class="pic " data-full="screenshots/themes.jpg" aria-label="Enlarge: All ten themes of nimPlayer"><img loading="lazy" src="screenshots/themes.jpg" width="1256" height="1318" alt="All ten themes of nimPlayer"></button>
+  <div class="txt"><h2>Ten themes</h2><p>Seven calm themes with flat buttons and three heartbeat themes with slanted tiles. The accent color is yours to choose, and the control bar comes in three sizes.</p></div>
+</section>
+<section id="playlist" class="row" data-c="#3ce0c4" style="--c:#3ce0c4">
+  <button class="pic n" data-full="screenshots/tabs.jpg" aria-label="Enlarge: Playlist with three tabs"><img loading="lazy" src="img/tabs.jpg" width="352" height="400" alt="Playlist with three tabs"></button>
+  <div class="txt"><h2>Playlist tabs</h2><p>A file you double-click in Explorer opens in its own tab, so your current playlist is not lost. Every tab remembers its file and position, even after a restart.</p></div>
+</section>
+<section id="groups" class="row" data-c="#35d0e6" style="--c:#35d0e6">
+  <button class="pic n" data-full="screenshots/groups.jpg" aria-label="Enlarge: Playlist with files in colored groups by size"><img loading="lazy" src="img/groups.jpg" width="352" height="470" alt="Playlist with files in colored groups by size"></button>
+  <div class="txt"><h2>Groups by size</h2><p>Group files like Windows Explorer does, or in fixed steps from over 10 GB down. Groups fold in and out, and each has its own color.</p></div>
+</section>
+<section id="folders" class="row" data-c="#35b8f0" style="--c:#35b8f0">
+  <button class="pic " data-full="screenshots/folders.jpg" aria-label="Enlarge: List of neighboring folders above the folder button"><img loading="lazy" src="img/folders.jpg" width="694" height="421" alt="List of neighboring folders above the folder button"></button>
+  <div class="txt"><h2>The folder next door</h2><p>The small arrow beside the folder button lists the neighboring folders. One click plays the next one.</p></div>
+</section>
+<section id="mouse" class="row" data-c="#6a9bff" style="--c:#6a9bff">
+  <button class="pic " data-full="screenshots/options-mouse.jpg" aria-label="Enlarge: Options page with a drawing of a mouse and the function of each button"><img loading="lazy" src="img/mouse.jpg" width="748" height="850" alt="Options page with a drawing of a mouse and the function of each button"></button>
+  <div class="txt"><h2>Your mouse does it all</h2><dl><div><dt>Click</dt><dd>Pause or play</dd></div><div><dt>Turn the wheel</dt><dd>Jump 20 seconds</dd></div><div><dt>Click the wheel</dt><dd>Switch it to 50 seconds, 120 seconds, volume and back</dd></div><div><dt>Tilt the wheel</dt><dd>Previous or next file</dd></div><div><dt>Hold right and drag sideways</dt><dd>Previous or next file</dd></div></dl><p>These are the settings at the start. You can assign every one yourself.</p></div>
+</section>
+<section id="drop" class="row" data-c="#a78bff" style="--c:#a78bff">
+  <button class="pic " data-full="screenshots/drop.jpg" aria-label="Enlarge: Window with two halves: Play now and Add to the playlist"><img loading="lazy" src="screenshots/drop.jpg" width="1264" height="791" alt="Window with two halves: Play now and Add to the playlist"></button>
+  <div class="txt"><h2>Drop it in</h2><p>Drop a file on the left half to play it now, or on the right half to add it to the playlist.</p></div>
+</section>
+<section id="fullscreen" class="row" data-c="#dc7fe6" style="--c:#dc7fe6">
+  <button class="pic " data-full="screenshots/fullscreen.jpg" aria-label="Enlarge: Fullscreen with the playlist at the side"><img loading="lazy" src="screenshots/fullscreen.jpg" width="1600" height="900" alt="Fullscreen with the playlist at the side"></button>
+  <div class="txt"><h2>Fullscreen</h2><p>The same look here too: file name at the top, seek bar and controls at the bottom, and the playlist at the side if you want it.</p></div>
+</section>
+<section id="options" class="row" data-c="#ff7fb0" style="--c:#ff7fb0">
+  <button class="pic " data-full="screenshots/options-quick.jpg" aria-label="Enlarge: Quick start page with eight large switches"><img loading="lazy" src="img/options.jpg" width="1088" height="590" alt="Quick start page with eight large switches"></button>
+  <div class="txt"><h2>Options you can find</h2><p>The most important switches are on one page, and a search jumps to all the others. Store everything as a profile, or start with Cinema, Music or Everyday.</p></div>
+</section>
+</div>
+<section id="download">
+  <h2>Get nimPlayer</h2>
+  <p>Free, without ads, and open source under the GNU GPL v3.</p>
+  <a class="b" id="end" href="https://github.com/nima4r4/nimPlayer/releases/latest">Download for Windows</a>
+  <ol><li>On the download page, choose the ZIP file whose name starts with <b>nimPlayer-bau</b>.</li><li>Unpack it to a folder of your choice. There is nothing to install.</li><li>Start <b>mpc-be64.exe</b>. The program is not signed, so Windows may show a warning the first time.</li></ol>
+</section>
+<section class="faq">
+  <div><h2>Good to know</h2><p style="margin-top:14px">Your question is not here? <a href="https://github.com/nima4r4/nimPlayer/issues">Ask on GitHub</a>. Ideas and bug reports are welcome there too.</p></div>
+  <div>
+    <details open><summary>What does my computer need?</summary><p>64-bit Windows 7 or newer, a processor with SSE2 and a graphics card with DirectX 9.0c (Pixel Shader 3.0).</p></details>
+    <details><summary>Which files does it play?</summary><p>The same as MPC-BE, with the same built-in codecs. That includes MKV, MP4, AVI, FLV, OGG and MPEG files, and video in H.264, HEVC, VP9 and AV1.</p></details>
+    <details><summary>Can I use it beside MPC-BE?</summary><p>Yes, but both store their settings in the same place, so they share their options.</p></details>
+    <details><summary>How do I get updates?</summary><p>In the options under Miscellaneous, the button “Check now” looks for a newer version.</p></details>
+    <details><summary>Is it made by the MPC-BE team?</summary><p>No. nimPlayer is a modified version of MPC-BE, changed since December 2026. Please report problems with nimPlayer to this project and not to the MPC-BE team.</p></details>
+  </div>
+</section>
+</main>
+<footer>
+  <nav aria-label="Footer"><a href="https://github.com/nima4r4/nimPlayer/releases">All versions</a><a href="https://github.com/nima4r4/nimPlayer/issues">Ideas and bugs</a><a href="https://github.com/nima4r4/nimPlayer/blob/master/LICENSE.txt">License</a><a href="https://github.com/Aleksoid1978/MPC-BE">MPC-BE</a></nav>
+  <p>Thank you to the authors of MPC-BE, MPC-HC and the original Media Player Classic by Gabest.</p>
+  <p>This page has no tracking and loads nothing from other websites.</p>
+</footer>
+</div>
+<dialog id="big" aria-label="Screenshot in full size"><img alt=""><button>Close</button></dialog>
+<script>
+{
+const $=s=>document.querySelector(s),page=$('#page'),svg=$('#line'),spark=$('#spark'),PINK='#f0468f';
+// The line leaves the sign, runs around the text and then down the page. Its color changes from section to section.
+function draw(){
+  const o=page.getBoundingClientRect(),W=o.width,H=page.offsetHeight,box=e=>{const r=e.getBoundingClientRect();return{l:r.left-o.left,r:r.right-o.left,t:r.top-o.top,b:r.bottom-o.top,h:r.height,w:r.width}};
+  const s=box($('#sign')),x0=s.l+s.w*396/420,y0=s.t+s.h*213.5/280,small=innerWidth<=820,rows=[...document.querySelectorAll('.row')].map(e=>({...box(e),c:e.dataset.c}));
+  const btns=box($('.btns')),X=small?32:W/2,R=small?W-15:Math.min(W-44,x0+130),y1=btns.b+(small?44:52),c=Math.min(38,(R-x0)),a=small?17:60,k=small?.5:1;
+  let d=`M${x0} ${y0}H${R-c}a${c} ${c} 0 0 1 ${c} ${c}V${y1-30}a30 30 0 0 1-30 30H${X+30}a30 30 0 0 0-30 30`;
+  for(const r of rows){const m=r.t+(small?64:r.h/2);d+=`V${m-46*k}l${-a*.2} ${12*k} ${a*.2} ${12*k}v${8*k}l${a} ${14*k} ${-a*1.75} ${18*k} ${a*.75} ${14*k}v${10*k}l${a*.16} ${10*k} ${-a*.16} ${10*k}`}
+  const g=box($('#download h2')),e=g.t-26;
+  if(small)d+=`V${e-62}a30 30 0 0 0 30 30H${W/2-30}a30 30 0 0 1 30 30`;else d+=`V${e}`;
+  const st=(y,c)=>`<stop offset="${(y/H).toFixed(4)}" stop-color="${c}"/>`;
+  const stops=st(y1+30,PINK)+rows.map(r=>st(r.t+Math.min(70,r.h*.2),r.c)+st(r.b-Math.min(70,r.h*.2),r.c)).join('')+st(e-20,PINK);
+  svg.setAttribute('width',W);svg.setAttribute('height',H);
+  const w=small?4:6;
+  svg.innerHTML=`<defs><linearGradient id="lg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${H}">${stops}</linearGradient></defs><g fill="none" stroke="url(#lg)" stroke-linejoin="round" stroke-linecap="round">`+[[w*7,.05],[w*5,.08],[w*3.4,.13],[w*2.1,.26],[w,1]].map(([q,p])=>`<path d="${d}" stroke-width="${q}" opacity="${p}"/>`).join('')+`<path d="${d}" stroke="#fff" stroke-opacity=".72" stroke-width="${w*.4}"/></g>`;
+  if(CSS.supports('offset-path','path("M0 0H1")')){spark.style.offsetPath=`path("${d}")`;spark.className='go'}
+}
+const ro=new ResizeObserver(draw);ro.observe(page);document.fonts?.ready.then(draw);draw();
+const big=$('#big'),pic=$('#big img');
+document.addEventListener('click',e=>{const z=e.target.closest('.pic');if(z){pic.src=z.dataset.full;pic.alt=z.firstElementChild.alt;big.showModal()}});
+big.onclick=()=>big.close();
+}
+</script>
+</body>
+</html>

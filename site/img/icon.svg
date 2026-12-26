@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><defs><filter id="b" x="-200" y="-200" width="700" height="700" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="9"/></filter>
+ <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#151a2c"/><stop offset="1" stop-color="#07080f"/></linearGradient></defs>
+ <rect x="6" y="6" width="244" height="244" rx="52" fill="url(#g)" stroke="#2b3c66" stroke-width="6"/><g fill="none" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M34 158V120A25 25 0 0 1 84 120V158" stroke="#39a9ff" stroke-width="29.400000000000002" opacity=".45" filter="url(#b)"/>
+ <path d="M34 158V120A25 25 0 0 1 84 120V158" stroke="#39a9ff" stroke-width="14"/><path d="M34 158V120A25 25 0 0 1 84 120V158" stroke="#dff2ff" stroke-width="5.88"/></g><g fill="none" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M112 100V158" stroke="#39a9ff" stroke-width="29.400000000000002" opacity=".45" filter="url(#b)"/>
+ <path d="M112 100V158" stroke="#39a9ff" stroke-width="14"/><path d="M112 100V158" stroke="#dff2ff" stroke-width="5.88"/></g><g fill="none" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M140 158V118A20.5 22 0 0 1 181 118V158M181 118A20.5 22 0 0 1 222 118V158" stroke="#39a9ff" stroke-width="29.400000000000002" opacity=".45" filter="url(#b)"/>
+ <path d="M140 158V118A20.5 22 0 0 1 181 118V158M181 118A20.5 22 0 0 1 222 118V158" stroke="#39a9ff" stroke-width="14"/><path d="M140 158V118A20.5 22 0 0 1 181 118V158M181 118A20.5 22 0 0 1 222 118V158" stroke="#dff2ff" stroke-width="5.88"/></g><g fill="none" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M103 48V78L128 63Z" stroke="#ff3d8b" stroke-width="18.900000000000002" opacity=".45" filter="url(#b)"/>
+ <path d="M103 48V78L128 63Z" stroke="#ff3d8b" stroke-width="9"/><path d="M103 48V78L128 63Z" stroke="#ffd3e4" stroke-width="3.78"/></g><g fill="none" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M26 200H92L104 188L118 200L130 176L146 222L158 200H230" stroke="#ff3d8b" stroke-width="16.8" opacity=".45" filter="url(#b)"/>
+ <path d="M26 200H92L104 188L118 200L130 176L146 222L158 200H230" stroke="#ff3d8b" stroke-width="8"/><path d="M26 200H92L104 188L118 200L130 176L146 222L158 200H230" stroke="#ffd3e4" stroke-width="3.36"/></g></svg>
