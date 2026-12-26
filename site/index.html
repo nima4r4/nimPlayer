@@ -57,6 +57,7 @@ header a{color:var(--ink);text-decoration:none;padding-block:10px;font-weight:60
 .pic img{width:100%;border-radius:14px;border:1px solid color-mix(in srgb,var(--c) 55%,transparent);box-shadow:0 0 46px color-mix(in srgb,var(--c) 34%,transparent)}
 .pic.n{width:min(100%,380px);margin-inline:auto}
 .pic:hover img{border-color:var(--c)}
+.opts{display:grid}.opts button{display:grid;grid-template-columns:1fr 1.5fr;gap:16px;padding:11px 14px;border:0;border-left:3px solid #1d2c3b;border-bottom:1px solid #1d2c3b;background:none;color:var(--soft);font:inherit;text-align:left;cursor:pointer}.opts button:hover{background:#0d1721}.opts [aria-pressed=true]{border-left-color:var(--c);background:#0d1c27;color:var(--ink)}.opts [aria-pressed=true] b{color:var(--c)}
 dl{margin:0;display:grid;text-align:left}dl div{display:grid;grid-template-columns:1fr 1.25fr;gap:16px;padding:9px 0;border-bottom:1px solid #1d2c3b}dt{font-weight:700}dd{margin:0;color:var(--soft)}
 #download{text-align:center;padding:210px var(--g) 80px;display:grid;justify-items:center;gap:18px}
 #download ol{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;list-style:none;margin:34px 0 0;padding:0;counter-reset:s;text-align:left;width:100%}
@@ -71,6 +72,7 @@ dialog button{position:fixed;top:14px;right:14px;min-height:46px;padding:8px 22p
 @media(prefers-reduced-motion:no-preference){#spark.go{display:block;animation:run 26s linear infinite}@keyframes run{from{offset-distance:0%}to{offset-distance:100%}}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 @media(max-width:820px){
+.opts{grid-template-columns:repeat(3,1fr)}.opts button{display:block;padding:11px 12px}.opts span{display:none}.opts [aria-pressed=true]{grid-column:1/-1;order:-1}.opts [aria-pressed=true] span{display:block}
 header a:not(.keep){display:none}
 #sign{width:100%;margin-top:0}.hero{padding-inline:36px}.hero h1{margin-top:12px}
 #rows{padding-top:120px}
@@ -103,8 +105,8 @@ header a:not(.keep){display:none}
   <div class="txt"><h2>Playlist tabs</h2><p>A file you double-click in Explorer opens in its own tab, so your current playlist is not lost. Every tab remembers its file and position, even after a restart.</p></div>
 </section>
 <section id="groups" class="row" data-c="#35d0e6" style="--c:#35d0e6">
-  <button class="pic n" data-full="screenshots/groups.jpg" aria-label="Enlarge: Playlist with files in colored groups by size"><img loading="lazy" src="img/groups.jpg" width="352" height="470" alt="Playlist with files in colored groups by size"></button>
-  <div class="txt"><h2>Group by whatever you like</h2><dl><div><dt>Size</dt><dd>Like Windows Explorer, or in fixed steps from over 10 GB down</dd></div><div><dt>Name</dt><dd>One group for each letter, from A to Z</dd></div><div><dt>Type</dt><dd>MKV, MP4, AVI and so on</dd></div><div><dt>Date modified</dt><dd>In days, weeks, months or years. The player picks what fits, depending on how far apart your files are.</dd></div></dl><p>Groups fold in and out, and each has its own color.</p><small>Size works today. Name, type and date come with the next version.</small></div>
+  <button class="pic n" data-full="img/group-name-full.jpg" aria-label="Enlarge: Playlist with files in colored groups"><img loading="lazy" src="img/group-name.jpg" width="351" height="470" alt="Playlist with files in colored groups"></button>
+  <div class="txt"><h2>Group by whatever you like</h2><div class="opts"><button data-g="size" aria-pressed="false"><b>Size</b><span>Like Windows Explorer, or in fixed steps from over 10 GB down</span></button><button data-g="name" aria-pressed="true"><b>Name</b><span>One group for each letter, from A to Z</span></button><button data-g="type" aria-pressed="false"><b>Type</b><span>MKV, MP4, AVI and so on</span></button><button data-g="date" aria-pressed="false"><b>Date modified</b><span>In days, weeks, months or years. The player picks what fits, depending on how far apart your files are.</span></button></div><p>Groups fold in and out, and each has its own color.</p><small>Size works today. Name, type and date come with the next version.</small></div>
 </section>
 <section id="folders" class="row" data-c="#35b8f0" style="--c:#35b8f0">
   <button class="pic " data-full="screenshots/folders.jpg" aria-label="Enlarge: List of neighboring folders above the folder button"><img loading="lazy" src="img/folders.jpg" width="694" height="421" alt="List of neighboring folders above the folder button"></button>
@@ -172,7 +174,7 @@ function draw(){
 }
 const ro=new ResizeObserver(draw);ro.observe(page);document.fonts?.ready.then(draw);draw();
 const big=$('#big'),pic=$('#big img');
-document.addEventListener('click',e=>{const z=e.target.closest('.pic');if(z){pic.src=z.dataset.full;pic.alt=z.firstElementChild.alt;big.showModal()}});
+document.addEventListener('click',e=>{const o=e.target.closest('.opts button');if(o){for(const b of o.parentNode.children)b.setAttribute('aria-pressed',b==o);const z=$('#groups .pic'),i=z.firstElementChild;i.src=`img/group-${o.dataset.g}.jpg`;z.dataset.full=`img/group-${o.dataset.g}-full.jpg`}const z=e.target.closest('.pic');if(z){pic.src=z.dataset.full;pic.alt=z.firstElementChild.alt;big.showModal()}});
 big.onclick=()=>big.close();
 }
 </script>
