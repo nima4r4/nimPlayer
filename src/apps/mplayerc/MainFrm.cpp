@@ -1813,7 +1813,8 @@ bool CMainFrame::FlyBarSetPos()
 		return false;
 	}
 
-	if (m_bIsMadVRExclusiveMode || m_bIsMPCVRExclusiveMode || !m_wndView.IsWindowVisible()) {
+	// while the mode changes, the window does not have its new place yet: the bar would jump
+	if (m_bFullScreenChangingMode || m_bIsMadVRExclusiveMode || m_bIsMPCVRExclusiveMode || !m_wndView.IsWindowVisible()) {
 		if (m_wndFlyBar.IsWindowVisible()) {
 			m_wndFlyBar.ShowWindow(SW_HIDE);
 		}
@@ -11360,6 +11361,7 @@ void CMainFrame::ToggleFullscreen(bool fToNearest, bool fSwitchScreenResWhenHasT
 	}
 
 	m_bFullScreenChangingMode = true;
+	FlyBarSetPos(); // hides the bar until the window has its new place
 
 	CAppSettings& s = AfxGetAppSettings();
 	CRect r;
@@ -11570,6 +11572,7 @@ void CMainFrame::ToggleFullscreen(bool fToNearest, bool fSwitchScreenResWhenHasT
 
 	m_bFullScreenChangingMode = false;
 	MoveVideoWindow();
+	FlyBarSetPos();
 
 	if (bChangeMonitor && (!m_bToggleShader || !m_bToggleShaderScreenSpace)) { // Enabled shader ...
 		SetShaders();
