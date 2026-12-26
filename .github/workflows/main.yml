@@ -492,25 +492,33 @@ jobs:
           }
           Copy-Item filme\Liste\Nummer-1.avi 'filme\Groessen\Video 1.avi'
           Copy-Item filme\Liste\Nummer-1.avi 'filme\Groessen\Video 2.avi'
-          foreach ($mode in 1, 2) {
+          Copy-Item filme\Liste\Nummer-1.avi 'filme\Groessen\Übersee.mkv'
+          Copy-Item filme\Liste\Nummer-1.avi 'filme\Groessen\2 Inseln.mp4'
+          Copy-Item filme\Liste\Nummer-1.avi 'filme\Groessen\Brandung.mkv'
+          # mode 5: by date, the time between the files is different for each run
+          foreach ($run in @(1), @(2), @(3), @(4), @(5, 1), @(5, 6), @(5, 25), @(5, 200)) {
+            $mode = $run[0]; $test = "$run" -replace ' ', '-'
             $p.CloseMainWindow() | Out-Null; Start-Sleep 5
+            Remove-ItemProperty 'HKCU:\Software\MPC-BE\Settings' TabsSettings -ErrorAction SilentlyContinue
+            Get-ChildItem $env:APPDATA\MPC-BE, $exe.DirectoryName -Filter *.mpcpl -ErrorAction SilentlyContinue | Remove-Item
             New-Item -Force 'HKCU:\Software\MPC-BE\Playlist' -ErrorAction SilentlyContinue | Out-Null
             Set-ItemProperty 'HKCU:\Software\MPC-BE\Playlist' PlaylistGroup $mode -Type DWord
+            if ($run[1]) { $n = 0; Get-ChildItem filme\Groessen | ForEach-Object { $_.LastWriteTime = ([datetime]'2026-12-20 12:00').AddDays(-$run[1] * $n++) } }
             $p = Start-Process $exe.FullName -ArgumentList "`"$PWD\filme\Groessen\Video 2.avi`"", '/play' -PassThru
             Start-Sleep 6; $p.Refresh()
             [Native.Win]::MoveWindow($p.MainWindowHandle, 60, 20, 900, 660, $true) | Out-Null
             Start-Process $exe.FullName -ArgumentList "`"$PWD\filme\Groessen`"", '/add'; Start-Sleep 5
-            Save-Screen "gruppen-$mode"; Write-Picture "gruppen-$mode"
+            Save-Screen "gruppen-$test"; Write-Picture "gruppen-$test"
             $list = Find-List $p.MainWindowHandle
-            if ($list) {
+            if ($list -and $mode -lt 5) {
               $r = [int[]]::new(4); [Native.Win]::GetWindowRect($list, $r) | Out-Null
               Write-Output "groups: list $list $r"
               Click ($r[0] + 60) ($r[1] + 10)
-              Save-Screen "gruppen-$mode-zu"; Write-Picture "gruppen-$mode-zu"
+              Save-Screen "gruppen-$test-zu"; Write-Picture "gruppen-$test-zu"
               Click ($r[0] + 60) ($r[1] + 10)
-              Save-Screen "gruppen-$mode-auf"; Write-Picture "gruppen-$mode-auf"
+              Save-Screen "gruppen-$test-auf"; Write-Picture "gruppen-$test-auf"
             }
-            Show-State "groups $mode"
+            Show-State "groups $test"
           }
           # the large folder
           $time = Get-Date

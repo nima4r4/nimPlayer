@@ -20,23 +20,38 @@
 
 #pragma once
 
-// Groups of the playlist by the size of the files, the largest files come first.
+// Groups of the playlist. The largest and the newest files come first.
 enum playlist_group_t : int {
 	PLAYLIST_GROUP_NONE = 0,
 	PLAYLIST_GROUP_WINDOWS, // the groups and limits of the Windows Explorer
 	PLAYLIST_GROUP_STEPS,   // fixed limits: 10 GB, 5 GB, 1 GB, 900 MB, 800 MB ...
+	PLAYLIST_GROUP_NAME,    // first letter
+	PLAYLIST_GROUP_TYPE,    // extension
+	PLAYLIST_GROUP_DATE,    // days, weeks, months or years, this depends on the files
 	PLAYLIST_GROUP_COUNT
 };
 
 namespace PlaylistGroups
 {
-	// size -1: unknown, for example an address on the internet. The index is higher for smaller files.
-	int GetIndex(const int mode, const LONGLONG size);
-	CString GetName(const int mode, const int index);
+	struct file_info_t {
+		LONGLONG size = -1; // -1: unknown, for example an address on the internet
+		LONGLONG time = -1; // last change as FILETIME
+	};
+
+	struct item_t {
+		CString     label;
+		CString     path; // empty if it is not a file
+		file_info_t info;
+		int         group = 0; // the same group always has the same number
+	};
+
+	// Sets the groups of the items and returns the new order as positions in items.
+	std::vector<size_t> Sort(const int mode, std::vector<item_t>& items, std::map<int, CString>& names);
 
 	CString FormatSize(const LONGLONG size);
+	CString FormatDate(const LONGLONG time);
 
-	// Reads the sizes of the files. Each folder is only listed once, this is faster than a query for each file.
+	// Each folder is only listed once, this is faster than a query for each file.
 	// Discs get the size of all their files.
-	std::vector<LONGLONG> GetFileSizes(const std::vector<CString>& paths);
+	std::vector<file_info_t> GetFileInfos(const std::vector<CString>& paths);
 }
