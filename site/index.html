@@ -24,6 +24,7 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"nimPlayer","description":"Free, open source video player for Windows, based on MPC-BE, with ten themes, playlist tabs and a seek bar with a heartbeat that follows the sound.","applicationCategory":"MultimediaApplication","operatingSystem":"Windows 7, 8, 8.1, 10, 11 (64-bit)","url":"https://nima4r4.github.io/nimPlayer/","downloadUrl":"https://github.com/nima4r4/nimPlayer/releases/latest","screenshot":"https://nima4r4.github.io/nimPlayer/screenshots/tabs.jpg","license":"https://www.gnu.org/licenses/gpl-3.0.html","isBasedOn":"https://github.com/Aleksoid1978/MPC-BE","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}
 </script>
+<script>try{if(!location.hash&&!sessionStorage.nimIntro&&!matchMedia('(prefers-reduced-motion:reduce)').matches&&performance.getEntriesByType('navigation')[0]?.type!='back_forward')document.documentElement.classList.add('intro')}catch{}</script>
 <style>
 @font-face{font-family:Quicksand;font-weight:300 700;font-display:swap;src:url(fonts/quicksand-latin-wght-normal.woff2) format("woff2")}
 :root{color-scheme:dark;--bg:#05070b;--ink:#e4f4ff;--soft:#b3c4d3;--pink:#f0468f;--blue:#42aefa;--g:max(16px,4.5vw)}
@@ -40,6 +41,9 @@ p{margin:0;color:var(--soft);text-wrap:pretty}small{font-size:15px;color:#93a6b6
 #line{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
 #spark{position:absolute;left:0;top:0;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 0 14px 5px #fff9;display:none;pointer-events:none}
 header,main,footer{position:relative}
+/* opening animation, see intro.js */
+#intro{position:fixed;inset:0;width:100%;height:100%;z-index:5;background:var(--bg);pointer-events:none}#flow{position:absolute;left:0;top:0;pointer-events:none}#sign{cursor:pointer}
+.intro :is(header,h1,.hero p,.btns){opacity:var(--rest,0)}.intro #sign{position:relative;z-index:6}.intro #spark{visibility:hidden}
 header{display:flex;align-items:center;gap:28px;min-height:78px;padding-inline:var(--g)}
 header b{font-size:25px;margin-right:auto}
 header a{color:var(--ink);text-decoration:none;padding-block:10px;font-weight:600}header a:hover{color:var(--blue)}
@@ -178,5 +182,6 @@ document.addEventListener('click',e=>{const o=e.target.closest('.opts button');i
 big.onclick=()=>big.close();
 }
 </script>
+<script src="intro.js" onerror="document.documentElement.classList.remove('intro')"></script>
 </body>
 </html>
