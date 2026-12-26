@@ -3,6 +3,8 @@ name: Build MPC-BE
 on:
   workflow_dispatch:
   push:
+    # Other branches (website, screenshots, release) must not use up build numbers and minutes.
+    branches: [kontrollpult-akzentfarbe]
     paths-ignore:
       - '**.txt'
       - '**.md'
