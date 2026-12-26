@@ -1,11 +1,11 @@
 name: Release
 
-# A tag such as "bau-37" builds the player from exactly this source and publishes it as a release.
-# The number in the tag becomes the build number that the update check compares.
+# A new number in docs/release-number.txt builds the player from exactly this commit and publishes it
+# as the release "bau-<number>". The update check of the player compares this number.
 on:
   push:
-    tags:
-      - 'bau-[0-9]+'
+    branches: [master]
+    paths: ['docs/release-number.txt']
 
 permissions:
   contents: write
@@ -22,6 +22,18 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
+      - name: Read the number
+        run: |
+          $number = (Get-Content docs\release-number.txt -Raw).Trim()
+          if ($number -notmatch '^[1-9][0-9]*$') { throw "Wrong number: $number" }
+          gh release view "bau-$number" --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) { throw "The release bau-$number exists already." }
+          $global:LASTEXITCODE = 0
+          "NUMBER=$number" >> $env:GITHUB_ENV
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+
       - name: Prepare MSYS
         run: |
           curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors https://github.com/Aleksoid1978/MSYS/raw/main/MSYS_MinGW-w64_GCC_1521_x86-x64.7z -o MSYS.7z
@@ -34,10 +46,9 @@ jobs:
 
       - name: Build
         run: |
-          $number = $env:GITHUB_REF_NAME -replace '^bau-', ''
           $file = 'src\apps\mplayerc\BuildNumber.h'
-          (Get-Content $file) -replace 'NIM_BUILD_NUMBER 0', "NIM_BUILD_NUMBER $number" | Set-Content $file
-          if (-not (Select-String -Path $file -Pattern "NIM_BUILD_NUMBER $number\b" -Quiet)) { throw 'The build number was not set.' }
+          (Get-Content $file) -replace 'NIM_BUILD_NUMBER 0', "NIM_BUILD_NUMBER $env:NUMBER" | Set-Content $file
+          if (-not (Select-String -Path $file -Pattern "NIM_BUILD_NUMBER $env:NUMBER\b" -Quiet)) { throw 'The build number was not set.' }
           .\\build.bat Build x64 Zip NoWait
         shell: pwsh
 
@@ -46,7 +57,7 @@ jobs:
           $package = Get-ChildItem _bin\Packages -Recurse -Filter MPC-BE*.x64.7z | Select-Object -First 1
           if (-not $package) { throw 'The build made no package.' }
           7z x $package.FullName -o_bin\Upload
-          $folder = "NimPlayer-$env:GITHUB_REF_NAME"
+          $folder = "NimPlayer-bau-$env:NUMBER"
           Get-ChildItem _bin\Upload -Directory | Rename-Item -NewName $folder
           7z a -tzip "$folder.zip" ".\_bin\Upload\$folder"
         shell: pwsh
@@ -64,6 +75,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create $env:GITHUB_REF_NAME "NimPlayer-$env:GITHUB_REF_NAME.zip" --repo $env:GITHUB_REPOSITORY --verify-tag --latest `
-            --title "NimPlayer $($env:GITHUB_REF_NAME -replace '^bau-', 'Bau ')" --notes-file docs/release-notes.md
+          gh release create "bau-$env:NUMBER" "NimPlayer-bau-$env:NUMBER.zip" --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --latest `
+            --title "NimPlayer Bau $env:NUMBER" --notes-file docs/release-notes.md
         shell: pwsh
