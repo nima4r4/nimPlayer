@@ -2858,7 +2858,11 @@ void CPlayerPlaylistBar::Append(std::list<CString>& fns, const bool bMulti, CSub
 	}
 
 	Refresh();
-	EnsureVisible(FindByOrder((int)(curPlayList.m_nSelected_idx != INT_MAX ? curPlayList.m_nSelected_idx + 1 : idx)));
+	if (IsPlayingHere()) {
+		ShowFollowing(curPlayList.GetPos()); // not the added files
+	} else {
+		EnsureVisible(FindByOrder((int)(curPlayList.m_nSelected_idx != INT_MAX ? curPlayList.m_nSelected_idx + 1 : idx)));
+	}
 	if (!idx && AfxGetAppSettings().bShufflePlaylistItems && GetCount() > 2) {
 		SetNext();
 	}
@@ -2893,7 +2897,11 @@ void CPlayerPlaylistBar::Append(const CFileItemList& fis)
 	}
 
 	Refresh();
-	EnsureVisible(FindByOrder((int)idx));
+	if (IsPlayingHere()) {
+		ShowFollowing(curPlayList.GetPos());
+	} else {
+		EnsureVisible(FindByOrder((int)idx));
+	}
 	SavePlaylist();
 
 	UpdateList();
@@ -3103,6 +3111,22 @@ void CPlayerPlaylistBar::EnsureVisible(POSITION pos, bool bMatchPos)
 	m_list.SetItemState(i, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
 
 	m_list.Invalidate();
+}
+
+// The video of the list that is playing or was played last, otherwise another item.
+void CPlayerPlaylistBar::ShowCurrent(POSITION other)
+{
+	const POSITION pos = GetCurTab().type == PL_BASIC ? curPlayList.GetPos() : nullptr;
+	if (pos) {
+		ShowFollowing(pos);
+	} else {
+		EnsureVisible(other);
+	}
+}
+
+bool CPlayerPlaylistBar::IsPlayingHere()
+{
+	return GetCurTab().id == m_nCurPlaybackListId && curPlayList.GetPos() && m_pMainFrame->GetLoadState() != MLS_CLOSED;
 }
 
 // Selects the item and scrolls it to the top, so that the following items are visible.
@@ -3462,7 +3486,11 @@ bool CPlayerPlaylistBar::SelectFileInPlaylist(const CString& filename)
 		CPlaylistItem& pli = curPlayList.GetAt(pos);
 		if (pli.FindFile(filename)) {
 			curPlayList.SetPos(pos);
-			EnsureVisible(pos, false);
+			if (GetCurTab().type == PL_BASIC) {
+				ShowFollowing(pos);
+			} else {
+				EnsureVisible(pos, false);
+			}
 			return true;
 		}
 		curPlayList.GetNext(pos);
@@ -6003,7 +6031,7 @@ void CPlayerPlaylistBar::TOnMenu(bool bUnderCursor)
 		EnsureVisible(FindPos(0));
 	}
 	else {
-		EnsureVisible(FindPos(curPlayList.m_nFocused_idx));
+		ShowCurrent(FindPos(curPlayList.m_nFocused_idx));
 	}
 }
 
@@ -6043,7 +6071,7 @@ void CPlayerPlaylistBar::TSelectTab()
 	}
 
 	TCalcLayout();
-	EnsureVisible(FindPos(curPlayList.m_nFocused_idx));
+	ShowCurrent(FindPos(curPlayList.m_nFocused_idx));
 	if (IsWindowVisible()) {
 		TDrawBar();
 		m_list.SetFocus();

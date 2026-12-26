@@ -170,6 +170,8 @@ private:
 	void UpdateList();
 	void EnsureVisible(POSITION pos, bool bMatchPos = true);
 	void ShowFollowing(POSITION pos);
+	void ShowCurrent(POSITION other);
+	bool IsPlayingHere();
 
 	// Groups, see playlist_group_t. The headers are items of the list without a POSITION, the items of a collapsed group are not in the list.
 	struct group_t {
