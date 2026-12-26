@@ -40,7 +40,7 @@ Zeigst du auf den Suchbalken, siehst du eine Vorschau der Szene.
 - **Positionen:** Die Playlist merkt sich zu jeder ihrer Dateien, wo du aufgehört hast.
 - **Knöpfe unten:** Suche, Ordner hinzufügen, Liste leeren, Menü.
 
-![Playlist, nach Dateigröße gruppiert](docs/screenshots/groups.jpg)
+![Playlist, nach Datum gruppiert](docs/screenshots/groups.jpg)
 
 ## Schnell den Ordner wechseln
 

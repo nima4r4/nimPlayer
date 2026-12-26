@@ -40,7 +40,7 @@ Point at the seek bar to see a preview of the scene.
 - **Positions:** The playlist remembers where you stopped in each of its files.
 - **Buttons at the bottom:** search, add a folder, clear the list, menu.
 
-![Playlist grouped by file size](docs/screenshots/groups.jpg)
+![Playlist grouped by date](docs/screenshots/groups.jpg)
 
 ## Change folders quickly
 
