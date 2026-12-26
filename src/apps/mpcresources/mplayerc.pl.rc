@@ -3800,7 +3800,7 @@ BEGIN
     IDS_RESET_COLOR         "Resetuj ustawienia kolorów"
     IDS_UPDATE_ERROR_DATA   "The update server gives the wrong data.\n\nPlease try later."
     IDS_USING_NEWER_VERSION "Używasz aktualnej wersji %s."
-    IDS_NEW_UPDATE_AVAILABLE  "Dostepna %s jest nowa aktualizacja.\n\nCzy chcesz przejść na stronę MPC-BE, aby ją pobrać?"
+    IDS_NEW_UPDATE_AVAILABLE  "Dostepna %s jest nowa aktualizacja.\n\nCzy chcesz przejść na stronę NimPlayer, aby ją pobrać?"
     IDS_UPDATE_ERROR_CONNECT  "Serwer aktualizacji jest niedostępny.\n\nSprawdź swoje połączenie internetowe lub spróbuj ponownie później."
     IDS_UPDATE_CLOSE        "&Zamknij"
     IDS_OSD_ZOOM            "Rozmiar okna: %.0lf%%"

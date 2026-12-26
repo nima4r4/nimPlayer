@@ -3798,7 +3798,7 @@ BEGIN
     IDS_RESET_COLOR         "색 설정 초기화"
     IDS_UPDATE_ERROR_DATA   "업데이트 서버 데이터에 오류가 있습니다.\n\n잠시 후 다시 시도하세요."
     IDS_USING_NEWER_VERSION "이미 최신 버전 %s 사용 중입니다."
-    IDS_NEW_UPDATE_AVAILABLE  "새 버전 %s이 있습니다.\n\n  MPC-BE 웹사이트로 가서 내려받으시겠습니까?"
+    IDS_NEW_UPDATE_AVAILABLE  "새 버전 %s이 있습니다.\n\n  NimPlayer 웹사이트로 가서 내려받으시겠습니까?"
     IDS_UPDATE_ERROR_CONNECT  "업데이트 서버를 찾을 수 없습니다.\n\n인터넷 연결을 확인하고 다시 시도하세요."
     IDS_UPDATE_CLOSE        "종료(&C)"
     IDS_OSD_ZOOM            "확대/축소 : %.0lf%%"

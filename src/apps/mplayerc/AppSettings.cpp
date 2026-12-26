@@ -1377,25 +1377,7 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	profile.ReadBool(IDS_R_OSD, IDS_RS_OSD_FILE_NAME, bOSDFileName);
 
 	// Theme
-	profile.ReadBool(IDS_R_THEME, IDS_RS_USEDARKTHEME, bUseDarkTheme);
-	profile.ReadInt(IDS_R_THEME, IDS_RS_THEMEBRIGHTNESS, nThemeBrightness);
-	COLORREF themeColor;
-	if (profile.ReadHex32(IDS_R_THEME, IDS_RS_THEMECOLOR, *(unsigned*)&themeColor)) {
-		nThemeRed   = GetRValue(themeColor);
-		nThemeGreen = GetGValue(themeColor);
-		nThemeBlue  = GetBValue(themeColor);
-	}
-	profile.ReadHex32(IDS_R_THEME, IDS_RS_TOOLBARCOLORFACE, *(unsigned*)&clrFaceABGR);
-	profile.ReadHex32(IDS_R_THEME, IDS_RS_TOOLBARCOLOROUTLINE, *(unsigned*)&clrOutlineABGR);
-	profile.ReadHex32(IDS_R_THEME, IDS_RS_ACCENTCOLOR, *(unsigned*)&clrAccent);
-	clrAccent &= 0x00ffffff;
-	profile.ReadInt(IDS_R_THEME, IDS_RS_BARSTYLE, nBarStyle, BAR_STYLE_CONSOLE, BAR_STYLE_COUNT - 1);
-	profile.ReadInt(IDS_R_THEME, IDS_RS_BARSIZE, nBarSize, BAR_SIZE_SMALL, BAR_SIZE_COUNT - 1);
-	profile.ReadInt(IDS_R_THEME, IDS_RS_PLAYLISTROWSTYLE, nPlaylistRowStyle, PLAYLIST_ROW_LINE, PLAYLIST_ROW_COUNT - 1);
-	profile.ReadBool(IDS_R_THEME, IDS_RS_DARKMENU, bDarkMenu);
-	profile.ReadBool(IDS_R_THEME, IDS_RS_DARKTITLE, bDarkTitle);
-	profile.ReadBool(IDS_R_THEME, IDS_RS_DARKDIALOGS, bDarkDialogs);
-	profile.ReadBool(IDS_R_THEME, IDS_RS_MENUINCAPTION, bMenuInCaption);
+	LoadTheme();
 
 	// FullScreen
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_LAUNCHFULLSCREEN, fLaunchfullscreen);
@@ -2613,6 +2595,31 @@ bool CAppSettings::IsISRSelect() const
 bool CAppSettings::IsISRAutoLoadEnabled() const
 {
 	return iSubtitleRenderer == SUBRNDT_ISR && IsISRSelect();
+}
+
+void CAppSettings::LoadTheme()
+{
+	auto& profile = AfxGetProfile();
+
+	profile.ReadBool(IDS_R_THEME, IDS_RS_USEDARKTHEME, bUseDarkTheme);
+	profile.ReadInt(IDS_R_THEME, IDS_RS_THEMEBRIGHTNESS, nThemeBrightness);
+	COLORREF themeColor;
+	if (profile.ReadHex32(IDS_R_THEME, IDS_RS_THEMECOLOR, *(unsigned*)&themeColor)) {
+		nThemeRed   = GetRValue(themeColor);
+		nThemeGreen = GetGValue(themeColor);
+		nThemeBlue  = GetBValue(themeColor);
+	}
+	profile.ReadHex32(IDS_R_THEME, IDS_RS_TOOLBARCOLORFACE, *(unsigned*)&clrFaceABGR);
+	profile.ReadHex32(IDS_R_THEME, IDS_RS_TOOLBARCOLOROUTLINE, *(unsigned*)&clrOutlineABGR);
+	profile.ReadHex32(IDS_R_THEME, IDS_RS_ACCENTCOLOR, *(unsigned*)&clrAccent);
+	clrAccent &= 0x00ffffff;
+	profile.ReadInt(IDS_R_THEME, IDS_RS_BARSTYLE, nBarStyle, BAR_STYLE_CONSOLE, BAR_STYLE_COUNT - 1);
+	profile.ReadInt(IDS_R_THEME, IDS_RS_BARSIZE, nBarSize, BAR_SIZE_SMALL, BAR_SIZE_COUNT - 1);
+	profile.ReadInt(IDS_R_THEME, IDS_RS_PLAYLISTROWSTYLE, nPlaylistRowStyle, PLAYLIST_ROW_LINE, PLAYLIST_ROW_COUNT - 1);
+	profile.ReadBool(IDS_R_THEME, IDS_RS_DARKMENU, bDarkMenu);
+	profile.ReadBool(IDS_R_THEME, IDS_RS_DARKTITLE, bDarkTitle);
+	profile.ReadBool(IDS_R_THEME, IDS_RS_DARKDIALOGS, bDarkDialogs);
+	profile.ReadBool(IDS_R_THEME, IDS_RS_MENUINCAPTION, bMenuInCaption);
 }
 
 void CAppSettings::SavePlaylistTabSetting()

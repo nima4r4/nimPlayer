@@ -1002,15 +1002,13 @@ BOOL CMPlayerCApp::InitInstance()
 	if (m_s.nCLSwitches & CLSW_ADMINOPTION) {
 		m_bRunAdmin = true;
 		m_s.LoadFormats(true);
-		// This elevated instance only loads the Formats settings, so bUseDarkTheme would stay at
-		// its default (dark) and the dialog would appear dark even when the user turned the dark
-		// theme off. Load the flag so the elevated Formats dialog matches the chosen theme.
-		AfxGetProfile().ReadBool(IDS_R_THEME, IDS_RS_USEDARKTHEME, m_s.bUseDarkTheme);
-		AfxGetProfile().ReadBool(IDS_R_THEME, IDS_RS_DARKDIALOGS, m_s.bDarkDialogs);
+		// the window must look like the other one
+		m_s.LoadTheme();
 
 		switch (m_s.iAdminOption) {
 			case CPPageFormats::IDD : {
-				CPPageSheet options(ResStr(IDS_OPTIONS_CAPTION), nullptr, m_s.iAdminOption);
+				const CString caption = ResStr(IDS_OPTIONS_CAPTION) + L" - Administrator";
+				CPPageSheet options(caption, nullptr, m_s.iAdminOption);
 				options.LockPage();
 				options.DoModal();
 			}

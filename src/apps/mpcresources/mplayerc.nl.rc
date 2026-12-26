@@ -3800,7 +3800,7 @@ BEGIN
     IDS_RESET_COLOR         "Kleurinstellingen resetten"
     IDS_UPDATE_ERROR_DATA   "De updateserver geeft verkeerde gegevens.\n\nProbeer het later."
     IDS_USING_NEWER_VERSION "U bent al de laatste versie %s aan het gebruiken."
-    IDS_NEW_UPDATE_AVAILABLE  "Een nieuw %s is beschikbaar.\n\nWilt u MPC-BE's website bezoeken om te downloaden?"
+    IDS_NEW_UPDATE_AVAILABLE  "Een nieuw %s is beschikbaar.\n\nWilt u NimPlayer's website bezoeken om te downloaden?"
     IDS_UPDATE_ERROR_CONNECT  "Updateserver niet gevonden.\n\nControleer uw internetverbinding of probeer later opnieuw a.u.b."
     IDS_UPDATE_CLOSE        "Sl&uiten"
     IDS_OSD_ZOOM            "Zoom: %.0lf%%"

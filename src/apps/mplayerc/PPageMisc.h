@@ -64,6 +64,7 @@ protected:
 
 public:
 	afx_msg void OnBnClickedButton1();
+	afx_msg void OnCheckForUpdate();
 	afx_msg void OnUpdateDelayEditBox(CCmdUI* pCmdUI);
 	afx_msg void OnResetSettings();
 	afx_msg void OnExportSettings();

@@ -23,6 +23,7 @@
 #include "MainFrm.h"
 #include "PPageMisc.h"
 #include "DSUtil/Filehandle.h"
+#include "UpdateChecker.h"
 
 // CPPageMisc dialog
 
@@ -61,6 +62,7 @@ void CPPageMisc::DoDataExchange(CDataExchange* pDX)
 
 BEGIN_MESSAGE_MAP(CPPageMisc, CPPageBase)
 	ON_BN_CLICKED(IDC_BUTTON1, OnBnClickedButton1)
+	ON_BN_CLICKED(IDC_BUTTON2, OnCheckForUpdate)
 	ON_BN_CLICKED(IDC_RESET_SETTINGS, OnResetSettings)
 	ON_BN_CLICKED(IDC_EXPORT_SETTINGS, OnExportSettings)
 	ON_UPDATE_COMMAND_UI(IDC_EDIT4, OnUpdateDelayEditBox)
@@ -144,6 +146,11 @@ void CPPageMisc::OnBnClickedButton1()
 	UpdateData(FALSE);
 
 	SetModified();
+}
+
+void CPPageMisc::OnCheckForUpdate()
+{
+	UpdateChecker::CheckForUpdate();
 }
 
 void CPPageMisc::OnUpdateDelayEditBox(CCmdUI* pCmdUI)

@@ -23,14 +23,6 @@
 #include <afxwin.h>
 #include "afxdialogex.h"
 
-struct Version
-{
-	unsigned major;
-	unsigned minor;
-	unsigned patch;
-	unsigned revision;
-};
-
 enum Update_Status
 {
 	UPDATER_ERROR_CONNECT,
@@ -44,7 +36,7 @@ class UpdateChecker
 	static inline bool bUpdating = false;
 	static inline CCritSec csUpdating;
 
-	static inline Version m_UpdateVersion = {};
+	static inline unsigned m_UpdateBuild = 0;
 	static inline CString m_UpdateURL;
 
 public:
