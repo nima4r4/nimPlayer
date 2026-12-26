@@ -3800,7 +3800,7 @@ BEGIN
     IDS_RESET_COLOR         "Restablecer la configuración de color"
     IDS_UPDATE_ERROR_DATA   "El servidor de actualización proporciona datos incorrectos.\n\nPor favor inténtelo más tarde."
     IDS_USING_NEWER_VERSION "Ya estás usando la última versión %s."
-    IDS_NEW_UPDATE_AVAILABLE  "Una nueva %s está disponible.\n\nDeseas visitar el sitio web de NimPlayer para descargarlo?"
+    IDS_NEW_UPDATE_AVAILABLE  "Una nueva %s está disponible.\n\nDeseas visitar el sitio web de nimPlayer para descargarlo?"
     IDS_UPDATE_ERROR_CONNECT  "Servidor de actualización no encontrado.\n\nPor favor compruebe su conexión a internet o vuelva a intentarlo más tarde."
     IDS_UPDATE_CLOSE        "&Cerrar"
     IDS_OSD_ZOOM            "Zoom: %.0lf%%"

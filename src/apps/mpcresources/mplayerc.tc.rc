@@ -3798,7 +3798,7 @@ BEGIN
     IDS_RESET_COLOR         "重設色彩設定"
     IDS_UPDATE_ERROR_DATA   "更新伺服器資料錯誤。\n\n請稍後再試。"
     IDS_USING_NEWER_VERSION "您已經使用最新的穩定版本 %s"
-    IDS_NEW_UPDATE_AVAILABLE  "新版本 %s 已經發佈。\n\n您要前往 NimPlayer 網站下載嗎？"
+    IDS_NEW_UPDATE_AVAILABLE  "新版本 %s 已經發佈。\n\n您要前往 nimPlayer 網站下載嗎？"
     IDS_UPDATE_ERROR_CONNECT  "找不到更新伺服器。\n\n請檢查您的連線狀態或稍後再嘗試。"
     IDS_UPDATE_CLOSE        "關閉(&C)"
     IDS_OSD_ZOOM            "縮放：%.0lf%%"

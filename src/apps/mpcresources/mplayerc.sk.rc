@@ -3800,7 +3800,7 @@ BEGIN
     IDS_RESET_COLOR         "Obnoviť nastavenia farby"
     IDS_UPDATE_ERROR_DATA   "Aktualizačný server poskytuje nesprávne údaje.\n\nSkúste to neskôr."
     IDS_USING_NEWER_VERSION "Už používate najnovšiu verziu %s."
-    IDS_NEW_UPDATE_AVAILABLE  "K dispozícii je nový %s.\n\nChcete navštíviť webovú stránku NimPlayer a stiahnuť si ho?"
+    IDS_NEW_UPDATE_AVAILABLE  "K dispozícii je nový %s.\n\nChcete navštíviť webovú stránku nimPlayer a stiahnuť si ho?"
     IDS_UPDATE_ERROR_CONNECT  "Aktualizačný server sa nenašiel.\n\nSkontrolujte svoje internetové pripojenie alebo to skúste neskôr."
     IDS_UPDATE_CLOSE        "&Zavrieť"
     IDS_OSD_ZOOM            "Zväčšiť: %.0lf%%"

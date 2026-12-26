@@ -3798,7 +3798,7 @@ BEGIN
     IDS_RESET_COLOR         "إعادة تعيين إعدادات الألوان"
     IDS_UPDATE_ERROR_DATA   "خادم التحديث يعطي بيانات خاطئة.\n\nيرجى المحاولة مرة أخرى لاحقًا."
     IDS_USING_NEWER_VERSION "أنت تستخدم بالفعل الإصدار الأحدث %s."
-    IDS_NEW_UPDATE_AVAILABLE  "الإصدار %s الجديد متوفر.\n\nهل تريد زيارة موقع NimPlayer لتنزيله؟"
+    IDS_NEW_UPDATE_AVAILABLE  "الإصدار %s الجديد متوفر.\n\nهل تريد زيارة موقع nimPlayer لتنزيله؟"
     IDS_UPDATE_ERROR_CONNECT  "تعذر التحقق من التحديثات.\n\nتحقق من اتصالك بالإنترنت أو حاول مرة أخرى لاحقًا."
     IDS_UPDATE_CLOSE        "&إغلاق"
     IDS_OSD_ZOOM            "التكبير: %.0lf%%"
