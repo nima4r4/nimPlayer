@@ -25,7 +25,11 @@
 #include "PlayerListCtrl.h"
 #include "controls/ColorEdit.h"
 #include "FileItem.h"
+#include <condition_variable>
+#include <deque>
+#include <mutex>
 #include <set>
+#include <thread>
 
 class CPlaylistItem
 {
@@ -92,7 +96,7 @@ public:
 	CPlaylist() = default;
 	~CPlaylist() = default;
 
-	POSITION Append(CPlaylistItem& item, const bool bParseDuration);
+	POSITION Append(CPlaylistItem& item);
 
 	bool RemoveAll();
 	bool RemoveAt(POSITION pos);
@@ -515,4 +519,16 @@ protected:
 
 	bool m_bDrawDragImage = false;
 	bool m_bEdit = false;
+
+	// the length of the files is read in the background
+	std::thread             m_durationThread;
+	std::mutex              m_durationMutex;
+	std::condition_variable m_durationEvent;
+	std::deque<std::wstring> m_durationQueue;
+	std::map<std::wstring, REFERENCE_TIME> m_durations; // results that are not shown yet
+	bool                    m_bStopDurations = false;
+
+	void AppendItem(CPlaylist& playlist, CPlaylistItem& item, const bool bParseDuration);
+	void DurationThread(const HWND hWnd);
+	afx_msg LRESULT OnDurations(WPARAM wParam, LPARAM lParam);
 };

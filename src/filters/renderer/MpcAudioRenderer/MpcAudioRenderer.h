@@ -30,9 +30,13 @@
 #include "AudioTools/DitherInt16.h"
 #include "AudioSyncClock.h"
 #include "DSUtil/Packet.h"
+#include <FilterInterfaces.h>
 #include <ExtLib/libbs2b/bs2bclass.h>
 
+#include <atomic>
+#include <mutex>
 #include <optional>
+#include <vector>
 
 #define MpcAudioRendererName L"MPC Audio Renderer"
 
@@ -51,10 +55,14 @@ class __declspec(uuid("601D2A2B-9CDE-40bd-8650-0485E3522727"))
 	, public IMpcAudioRendererFilter
 {
 	CCritSec          m_csResampler;
-	CCritSec          m_csRender;
+	std::recursive_mutex m_csRender;
 	CCritSec          m_csProps;
 	CCritSec          m_csCheck;
 	CCritSec          m_csAudioClock;
+	CCritSec          m_csReleaseTimer;
+	CCritSec          m_csDecoders;
+
+	std::vector<CComPtr<IExFilterConfig>> m_pDecoders;
 
 	CMixer            m_Resampler;
 
@@ -101,6 +109,7 @@ public:
 
 	bool m_bReleased             = false;
 	HANDLE m_hReleaseTimerHandle = nullptr;
+	std::atomic_bool m_bReleaseTimerDone = false;
 
 	void StartReleaseTimer();
 	void EndReleaseTimer();
@@ -109,6 +118,9 @@ public:
 	DECLARE_IUNKNOWN
 
 	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void **ppv) override;
+
+	// === IBaseFilter
+	STDMETHODIMP JoinFilterGraph(IFilterGraph* pGraph, LPCWSTR pName) override;
 
 	// === IMediaFilter
 	STDMETHODIMP Run(REFERENCE_TIME rtStart) override;
@@ -225,6 +237,8 @@ private:
 	HRESULT CheckAudioClient(const WAVEFORMATEX *pWaveFormatEx);
 	HRESULT CreateRenderClient(WAVEFORMATEX *pWaveFormatEx, const BOOL bCheckFormat = TRUE);
 
+	void FindDecoders();
+
 	HRESULT Transform(IMediaSample *pMediaSample);
 	HRESULT PushToQueue(std::unique_ptr<CPacket>& p);
 
@@ -287,7 +301,8 @@ private:
 	static DWORD WINAPI RenderThreadEntryPoint(LPVOID lpParameter);
 	DWORD               RenderThread();
 	DWORD               m_nThreadId;
-	BOOL                m_bThreadPaused;
+	std::atomic<BOOL>   m_bThreadPaused;
+	std::atomic_int     m_nThreadRequests = 0; // threads that wait until the rendering thread is paused or resumed
 	HRESULT             StopRendererThread();
 	HRESULT             StartRendererThread();
 	HRESULT             PauseRendererThread();

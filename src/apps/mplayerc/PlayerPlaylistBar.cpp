@@ -522,24 +522,8 @@ void CPlaylistItem::AutoLoadFiles()
 // CPlaylist
 //
 
-POSITION CPlaylist::Append(CPlaylistItem& item, const bool bParseDuration)
+POSITION CPlaylist::Append(CPlaylistItem& item)
 {
-	if (bParseDuration && !item.m_duration && item.m_fi.Valid()) {
-		const auto& fn = item.m_fi.GetPath();
-		if (!::PathIsURLW(item.m_fi) && ::PathFileExistsW(item.m_fi)) {
-			MediaInfoLib::MediaInfo MI;
-			MI.Option(L"ParseSpeed", L"0");
-			if (MI.Open(fn.GetString())) {
-				using namespace MediaInfoLib;
-
-				String duration = MI.Get(Stream_General, 0, L"Duration", Info_Text, Info_Name);
-				if (!duration.empty() && StrToInt64(duration.c_str(), item.m_duration)) {
-					item.m_duration *= 10000LL;
-				}
-			}
-		}
-	}
-
 	return AddTail(item);
 }
 
@@ -892,12 +876,125 @@ CPlayerPlaylistBar::CPlayerPlaylistBar(CMainFrame* pMainFrame)
 
 CPlayerPlaylistBar::~CPlayerPlaylistBar()
 {
+	if (m_durationThread.joinable()) {
+		{
+			std::lock_guard<std::mutex> lock(m_durationMutex);
+			m_bStopDurations = true;
+		}
+		m_durationEvent.notify_all();
+		m_durationThread.join();
+	}
+
 	TEnsureVisible(m_nCurPlayListIndex); // save selected tab visible
 	TSaveSettings();
 
 	for (auto& pl : m_pls) {
 		SAFE_DELETE(pl);
 	}
+}
+
+void CPlayerPlaylistBar::AppendItem(CPlaylist& playlist, CPlaylistItem& item, const bool bParseDuration)
+{
+	playlist.Append(item);
+
+	if (!bParseDuration || item.m_duration || !item.m_fi.Valid() || ::PathIsURLW(item.m_fi)) {
+		return;
+	}
+
+	// Large folders take many seconds, so the files are examined in another thread.
+	{
+		std::lock_guard<std::mutex> lock(m_durationMutex);
+		m_durationQueue.emplace_back(item.m_fi.GetPath().GetString());
+	}
+	if (m_durationThread.joinable()) {
+		m_durationEvent.notify_one();
+	} else if (m_hWnd) {
+		m_durationThread = std::thread([this, hWnd = m_hWnd] { DurationThread(hWnd); });
+	}
+}
+
+void CPlayerPlaylistBar::DurationThread(const HWND hWnd)
+{
+	::SetThreadPriority(::GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+
+	ULONGLONG lastMessage = 0;
+	std::unique_lock<std::mutex> lock(m_durationMutex);
+	for (;;) {
+		m_durationEvent.wait(lock, [this] { return m_bStopDurations || !m_durationQueue.empty(); });
+		if (m_bStopDurations) {
+			return;
+		}
+		const std::wstring path = std::move(m_durationQueue.front());
+		m_durationQueue.pop_front();
+		lock.unlock();
+
+		__int64 duration = 0;
+		if (::PathFileExistsW(path.c_str())) {
+			using namespace MediaInfoLib;
+
+			MediaInfoLib::MediaInfo MI;
+			MI.Option(L"ParseSpeed", L"0");
+			if (MI.Open(path)) {
+				const String str = MI.Get(Stream_General, 0, L"Duration", Info_Text, Info_Name);
+				if (str.empty() || !StrToInt64(str.c_str(), duration)) {
+					duration = 0;
+				}
+			}
+		}
+
+		lock.lock();
+		if (duration > 0) {
+			m_durations[path] = duration * 10000LL;
+		}
+		// not a message for each file, the whole list is searched each time
+		const ULONGLONG now = ::GetTickCount64();
+		if (!m_durations.empty() && (m_durationQueue.empty() || now >= lastMessage + 500)) {
+			lastMessage = now;
+			::PostMessageW(hWnd, WM_PLAYLIST_DURATIONS, 0, 0);
+		}
+	}
+}
+
+LRESULT CPlayerPlaylistBar::OnDurations(WPARAM wParam, LPARAM lParam)
+{
+	std::map<std::wstring, REFERENCE_TIME> durations;
+	{
+		std::lock_guard<std::mutex> lock(m_durationMutex);
+		durations.swap(m_durations);
+	}
+	if (durations.empty()) {
+		return 0;
+	}
+
+	std::set<POSITION> changed;
+	for (size_t i = 0; i < m_pls.size(); i++) {
+		for (POSITION pos = m_pls[i]->GetHeadPosition(); pos;) {
+			const POSITION current = pos;
+			CPlaylistItem& pli = m_pls[i]->GetNext(pos);
+			if (pli.m_duration || !pli.m_fi.Valid()) {
+				continue;
+			}
+			if (const auto it = durations.find(pli.m_fi.GetPath().GetString()); it != durations.end()) {
+				pli.m_duration = it->second;
+				if (i == m_nCurPlayListIndex) {
+					changed.emplace(current);
+				}
+			}
+		}
+	}
+
+	if (!changed.empty()) {
+		for (int i = 0, count = m_list.GetItemCount(); i < count; i++) {
+			// the headers of the groups are not in the set
+			const POSITION pos = (POSITION)m_list.GetItemData(i);
+			if (changed.count(pos)) {
+				m_list.SetItemText(i, COL_TIME, curPlayList.GetAt(pos).GetLabel(1));
+			}
+		}
+		CWnd::Invalidate(FALSE); // the total time below the list
+	}
+
+	return 0;
 }
 
 BOOL CPlayerPlaylistBar::Create(CWnd* pParentWnd, UINT defDockBarID)
@@ -1388,7 +1485,7 @@ void CPlayerPlaylistBar::AddItem(std::list<CString>& fns, CSubtitleItemList* sub
 		pli.m_autolabel = true;
 	}
 
-	curPlayList.Append(pli, s.bPlaylistDetermineDuration);
+	AppendItem(curPlayList, pli, s.bPlaylistDetermineDuration);
 }
 
 static bool SearchFiles(CString path, std::list<CString>& sl, bool bSingleElement)
@@ -1717,7 +1814,7 @@ bool CPlayerPlaylistBar::ParseMPCPlayList(const CString& fn)
 
 	const bool bParseDuration = AfxGetAppSettings().bPlaylistDetermineDuration && curTab.type == PL_BASIC;
 	for (size_t i = 0; i < idx.size(); i++) {
-		PlayList.Append(pli[idx[i]], bParseDuration);
+		AppendItem(PlayList, pli[idx[i]], bParseDuration);
 	}
 
 	if (curTab.type == PL_EXPLORER) {
@@ -2032,7 +2129,7 @@ bool CPlayerPlaylistBar::ParseM3UPlayList(CString fn)
 			if (::PathIsURLW(fn) && m_pMainFrame->OpenYoutubePlaylist(fn, TRUE)) {
 				continue;
 			}
-			curPlayList.Append(pli, AfxGetAppSettings().bPlaylistDetermineDuration);
+			AppendItem(curPlayList, pli, AfxGetAppSettings().bPlaylistDetermineDuration);
 		}
 	}
 
@@ -2122,7 +2219,7 @@ bool CPlayerPlaylistBar::ParseCUEPlayList(CString fn)
 
 			pli.m_fi = fi;
 
-			curPlayList.Append(pli, AfxGetAppSettings().bPlaylistDetermineDuration);
+			AppendItem(curPlayList, pli, AfxGetAppSettings().bPlaylistDetermineDuration);
 		}
 	}
 
@@ -2200,7 +2297,7 @@ bool CPlayerPlaylistBar::ParseASXPlayList(CString fn)
 					CPlaylistItem pli;
 					pli.m_fi = path;
 					pli.m_label = title;
-					curPlayList.Append(pli, bPlaylistDetermineDuration);
+					AppendItem(curPlayList, pli, bPlaylistDetermineDuration);
 				}
 			}
 		}
@@ -2253,7 +2350,7 @@ bool CPlayerPlaylistBar::ParseDplPlayList(CString fn)
 						CPlaylistItem pli;
 						pli.m_fi = path;
 						pli.m_label = title;
-						curPlayList.Append(pli, false);
+						curPlayList.Append(pli);
 					}
 					path.Empty();
 					title.Empty();
@@ -2272,7 +2369,7 @@ bool CPlayerPlaylistBar::ParseDplPlayList(CString fn)
 		CPlaylistItem pli;
 		pli.m_fi = path;
 		pli.m_label = title;
-		curPlayList.Append(pli, false);
+		curPlayList.Append(pli);
 	}
 
 	return (curPlayList.GetCount() > c);
@@ -2792,7 +2889,7 @@ void CPlayerPlaylistBar::Append(const CFileItemList& fis)
 		pli.m_fi = fi.GetPath();
 		pli.m_label = fi.GetTitle();
 		pli.m_duration = fi.GetDuration();
-		curPlayList.Append(pli, AfxGetAppSettings().bPlaylistDetermineDuration);
+		AppendItem(curPlayList, pli, AfxGetAppSettings().bPlaylistDetermineDuration);
 	}
 
 	Refresh();
@@ -3471,6 +3568,7 @@ BEGIN_MESSAGE_MAP(CPlayerPlaylistBar, CSizingControlBarG)
 	ON_NOTIFY(LVN_ENDLABELEDITW, IDC_PLAYLIST, OnLvnEndlabeleditList)
 	ON_WM_MEASUREITEM()
 	ON_WM_SETFOCUS()
+	ON_MESSAGE(WM_PLAYLIST_DURATIONS, OnDurations)
 END_MESSAGE_MAP()
 
 // CPlayerPlaylistBar message handlers
