@@ -36,7 +36,7 @@ Zeigst du auf den Suchbalken, siehst du eine Vorschau der Szene.
 ## Playlist
 
 - **Tabs:** Eine Datei, die du im Explorer doppelt anklickst, öffnet sich in einem eigenen Tab. Deine bisherige Playlist bleibt erhalten. Jeder Tab merkt sich Datei und Position, auch nach einem Neustart.
-- **Gruppen nach Größe:** Gruppiere die Dateien wie im Windows-Explorer oder in festen Stufen ab über 10 GB. Die Gruppen lassen sich auf- und zuklappen, jede hat ihre eigene Farbe.
+- **Gruppen:** Gruppiere die Dateien nach Name, Typ, Datum oder Größe. Beim Datum wählt der Player selbst Tage, Wochen, Monate oder Jahre. Größen gibt es wie im Windows-Explorer oder in festen Stufen ab über 10 GB. Die Gruppen lassen sich auf- und zuklappen, jede hat ihre eigene Farbe.
 - **Positionen:** Die Playlist merkt sich zu jeder ihrer Dateien, wo du aufgehört hast.
 - **Knöpfe unten:** Suche, Ordner hinzufügen, Liste leeren, Menü.
 

@@ -253,6 +253,8 @@ CPlaylistItem& CPlaylistItem::operator = (const CPlaylistItem& pli)
 		m_ainput     = pli.m_ainput;
 		m_country    = pli.m_country;
 		m_size       = pli.m_size;
+		m_time       = pli.m_time;
+		m_group      = pli.m_group;
 		m_order      = pli.m_order;
 	}
 	return(*this);
@@ -746,15 +748,36 @@ void CPlaylist::SortIntoGroups(const int mode)
 			paths.emplace_back(pli.m_type == CPlaylistItem::file && pli.m_fi.Valid() ? pli.m_fi.GetPath() : CString());
 		}
 	}
-	const auto sizes = PlaylistGroups::GetFileSizes(paths);
+	const auto infos = PlaylistGroups::GetFileInfos(paths);
 	for (size_t i = 0; i < unknown.size(); i++) {
-		GetAt(unknown[i]).m_size = sizes[i];
+		CPlaylistItem& pli = GetAt(unknown[i]);
+		pli.m_size = infos[i].size;
+		pli.m_time = infos[i].time;
 	}
 
-	std::stable_sort(order.begin(), order.end(), [&](POSITION a, POSITION b) {
-		return GetAt(a).m_size > GetAt(b).m_size;
-	});
-	Relink(order);
+	std::vector<PlaylistGroups::item_t> items(order.size());
+	for (size_t i = 0; i < order.size(); i++) {
+		const CPlaylistItem& pli = GetAt(order[i]);
+		items[i].label = pli.GetLabel(0);
+		if (pli.m_type == CPlaylistItem::file && pli.m_fi.Valid()) {
+			items[i].path = pli.m_fi.GetPath();
+		}
+		items[i].info = { pli.m_size, pli.m_time };
+	}
+
+	std::vector<POSITION> sorted;
+	sorted.reserve(order.size());
+	for (const size_t i : PlaylistGroups::Sort(mode, items, m_groupNames)) {
+		GetAt(order[i]).m_group = items[i].group;
+		sorted.emplace_back(order[i]);
+	}
+	Relink(sorted);
+}
+
+CString CPlaylist::GetGroupName(const int group) const
+{
+	const auto it = m_groupNames.find(group);
+	return it != m_groupNames.end() ? it->second : CString();
 }
 
 void CPlaylist::RestoreOrder()
@@ -2851,7 +2874,7 @@ void CPlayerPlaylistBar::SetupList()
 				group = index;
 				bCollapsed = m_collapsedGroups.count(group) > 0;
 				// odd number: a header, the address of an item is always even
-				m_list.SetItemData(m_list.InsertItem(i, PlaylistGroups::GetName(mode, group)), ((DWORD_PTR)group << 1) | 1);
+				m_list.SetItemData(m_list.InsertItem(i, PlayList.GetGroupName(group)), ((DWORD_PTR)group << 1) | 1);
 				i++;
 			}
 			if (bCollapsed) {
@@ -2871,7 +2894,7 @@ bool CPlayerPlaylistBar::IsGrouped()
 
 int CPlayerPlaylistBar::GetGroupIndex(const CPlaylistItem& pli) const
 {
-	return PlaylistGroups::GetIndex(AfxGetAppSettings().nPlaylistGroup, pli.m_size);
+	return pli.m_group;
 }
 
 int CPlayerPlaylistBar::GetHeaderGroup(const int nItem)
@@ -3662,7 +3685,8 @@ void CPlayerPlaylistBar::DrawGroupHeader(CDC& dc, const CRect& rcItem, const int
 	const bool bSelected  = !!m_list.GetItemState(nItem, LVIS_SELECTED);
 	const bool bCollapsed = m_collapsedGroups.count(index) > 0;
 	// each group has its own color, neighbours differ clearly
-	const COLORREF color  = GetVariedColor(index);
+	const bool bSizes     = s.nPlaylistGroup == PLAYLIST_GROUP_WINDOWS || s.nPlaylistGroup == PLAYLIST_GROUP_STEPS;
+	const COLORREF color  = GetVariedColor(bSizes ? index : (int)(it - m_groups.cbegin()));
 	const COLORREF base   = s.bUseDarkTheme ? m_crBackground : ::GetSysColor(COLOR_WINDOW);
 	const COLORREF text   = s.bUseDarkTheme ? color : BlendColor(color, RGB(0, 0, 0), 50);
 	const COLORREF back   = BlendColor(base, color, bSelected ? 40 : 27);
@@ -3789,9 +3813,10 @@ void CPlayerPlaylistBar::DrawThemeRow(CDC& dc, const CRect& rcItem, const int nI
 	int sizeLeft = timeLeft;
 	if (IsGrouped()) {
 		nameLeft = rcItem.left + m_pMainFrame->ScaleX(24); // below the name of the group
-		if (pli.m_size >= 0) {
+		const bool bDate = s.nPlaylistGroup == PLAYLIST_GROUP_DATE;
+		if (bDate ? pli.m_time > 0 : pli.m_size >= 0) {
 			// a column next to the times
-			size = PlaylistGroups::FormatSize(pli.m_size);
+			size = bDate ? PlaylistGroups::FormatDate(pli.m_time) : PlaylistGroups::FormatSize(pli.m_size);
 			const int timeWidth = std::max((int)rcItem.right - padding - timeLeft, (int)dc.GetTextExtent(L"0:00:00").cx + italic);
 			sizeLeft = rcItem.right - padding - timeWidth - space - dc.GetTextExtent(size).cx - italic;
 			if (sizeLeft - nameLeft < rcItem.Width() * 30 / 100) {
@@ -5611,9 +5636,16 @@ void CPlayerPlaylistBar::TOnMenu(bool bUnderCursor)
 	{
 		CMenu groupSubMenu;
 		groupSubMenu.CreatePopupMenu();
-		const UINT names[PLAYLIST_GROUP_COUNT] = { IDS_PLAYLIST_GROUP_NONE, IDS_PLAYLIST_GROUP_WINDOWS, IDS_PLAYLIST_GROUP_STEPS };
-		for (int i = 0; i < PLAYLIST_GROUP_COUNT; i++) {
-			groupSubMenu.AppendMenuW(MF_STRING | MF_ENABLED | (i == s.nPlaylistGroup ? (MF_CHECKED | MFT_RADIOCHECK) : 0), ID_PLSMENU_GROUP + i, ResStr(names[i]));
+		const std::pair<int, UINT> modes[] = {
+			{ PLAYLIST_GROUP_NONE,    IDS_PLAYLIST_GROUP_NONE },
+			{ PLAYLIST_GROUP_NAME,    IDS_PLAYLIST_GROUP_NAME },
+			{ PLAYLIST_GROUP_TYPE,    IDS_PLAYLIST_GROUP_TYPE },
+			{ PLAYLIST_GROUP_DATE,    IDS_PLAYLIST_GROUP_DATE },
+			{ PLAYLIST_GROUP_WINDOWS, IDS_PLAYLIST_GROUP_WINDOWS },
+			{ PLAYLIST_GROUP_STEPS,   IDS_PLAYLIST_GROUP_STEPS },
+		};
+		for (const auto& [mode, id] : modes) {
+			groupSubMenu.AppendMenuW(MF_STRING | MF_ENABLED | (mode == s.nPlaylistGroup ? (MF_CHECKED | MFT_RADIOCHECK) : 0), ID_PLSMENU_GROUP + mode, ResStr(id));
 		}
 		groupSubMenu.AppendMenuW(MF_SEPARATOR);
 		const UINT groupFlags = MF_STRING | (IsGrouped() && !m_groups.empty() ? MF_ENABLED : (MF_DISABLED | MF_GRAYED));
