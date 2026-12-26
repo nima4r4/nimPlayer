@@ -121,4 +121,4 @@ Der Code steht wie MPC-BE unter der [GNU GPL v3](LICENSE.txt). Wer eine verände
 
 Danke an die Autoren von MPC-BE, MPC-HC und des ursprünglichen Media Player Classic von Gabest. Sie stehen in [docs/Authors.txt](docs/Authors.txt), der Code anderer Projekte in der [README von MPC-BE](docs/README.md).
 
-Die Filme auf den Bildern sind gezeichnete Landschaften, die für diese Seite entstanden sind.
+Der Film auf den Bildern ist das Startbild von nimPlayer, die Dateinamen sind Beispiele.
