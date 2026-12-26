@@ -1620,7 +1620,7 @@ STRING IDS_HELP_INTERNALFILTERS		"Formats that the player reads by itself, witho
 STRING IDS_HELP_LOGO		"Picture that is visible while no film is open."
 STRING IDS_HELP_MISC		"Jump distances, updates and rare options."
 STRING IDS_HELP_MISC_CHECK2		"Writes a file after a crash that helps to find the error."
-STRING IDS_HELP_MISC_CHECK3		"Looks for a new version of MPC-BE. It does not contain the changes of this player."
+STRING IDS_HELP_MISC_CHECK3		"Looks for a new version of nimPlayer on GitHub."
 STRING IDS_HELP_MISC_CHECK5		"The mouse pointer also disappears in the window while the film is running."
 STRING IDS_HELP_MISC_CHECK6		"The film on the second screen stays visible when you work on the first one."
 STRING IDS_HELP_MISC_CHECK7		"""Next"" only stays in the playlist and does not open other files of the folder."

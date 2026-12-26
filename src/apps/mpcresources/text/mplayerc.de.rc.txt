@@ -1629,7 +1629,7 @@ STRING IDS_HELP_INTERNALFILTERS		"Formate, die der Player selbst liest, ohne wei
 STRING IDS_HELP_LOGO		"Bild, das zu sehen ist, solange kein Film offen ist."
 STRING IDS_HELP_MISC		"Sprungweiten, Updates und seltene Optionen."
 STRING IDS_HELP_MISC_CHECK2		"Schreibt nach einem Absturz eine Datei, die bei der Fehlersuche hilft."
-STRING IDS_HELP_MISC_CHECK3		"Sucht nach einer neuen Version von MPC-BE. Sie enthält die Änderungen dieses Players nicht."
+STRING IDS_HELP_MISC_CHECK3		"Sucht auf GitHub nach einer neuen Version von nimPlayer."
 STRING IDS_HELP_MISC_CHECK5		"Der Mauszeiger verschwindet auch im Fenster, solange der Film läuft."
 STRING IDS_HELP_MISC_CHECK6		"Der Film auf dem zweiten Bildschirm bleibt sichtbar, wenn du auf dem ersten arbeitest."
 STRING IDS_HELP_MISC_CHECK7		"""Weiter"" bleibt in der Playlist und öffnet keine anderen Dateien des Ordners."

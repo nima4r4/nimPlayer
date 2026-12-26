@@ -1035,7 +1035,7 @@ BOOL CMPlayerCApp::InitInstance()
 				DWORD_PTR dwResult;
 				if ((::IsHungAppWindow(hWnd) || !::SendMessageTimeoutW(hWnd, WM_NULL, 0, 0, SMTO_NORMAL, 5000, &dwResult)) && ::IsWindow(hWnd)) {
 					// the running player hangs, it would swallow each new start
-					if (MessageBoxW(nullptr, ResStr(IDS_NOT_RESPONDING), L"MPC-BE", MB_ICONQUESTION | MB_YESNO | MB_SETFOREGROUND | MB_TOPMOST) != IDYES) {
+					if (MessageBoxW(nullptr, ResStr(IDS_NOT_RESPONDING), L"nimPlayer", MB_ICONQUESTION | MB_YESNO | MB_SETFOREGROUND | MB_TOPMOST) != IDYES) {
 						m_mutexOneInstance.Close();
 						return FALSE;
 					}
@@ -1653,7 +1653,7 @@ void CMPlayerCApp::SetLanguage(int nLanguage, bool bSave/* = true*/)
 				DarkTheme::CDarkMessageBoxHook mbHook;
 				// This message should stay in English!
 				MessageBoxW(nullptr, L"Your language pack will not work with this version. Please download a compatible one from the MPC-BE homepage.",
-					L"MPC-BE", MB_OK);
+					L"nimPlayer", MB_OK);
 			}
 		}
 	} else if (bSave && nLanguage == GetLanguageIndex(ID_LANGUAGE_ENGLISH)) {

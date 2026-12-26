@@ -153,6 +153,8 @@ static LPCWSTR s_strPlayerTitle = "MPC-BE "
 /////////////////////////////////////////////////////////////////////////////
 // CMainFrame
 
+static LPCWSTR s_strWindowTitle = L"nimPlayer";
+
 IMPLEMENT_DYNAMIC(CMainFrame, CFrameWnd)
 
 BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
@@ -884,8 +886,8 @@ int CMainFrame::OnCreate(LPCREATESTRUCT lpCreateStruct)
 	m_bToggleShader = s.bToggleShader;
 	m_bToggleShaderScreenSpace = s.bToggleShaderScreenSpace;
 
-	SetWindowTextW(s_strPlayerTitle);
-	m_Lcd.SetMediaTitle(s_strPlayerTitle);
+	SetWindowTextW(s_strWindowTitle);
+	m_Lcd.SetMediaTitle(s_strWindowTitle);
 
 	m_hWnd_toolbar = m_wndToolBar.GetSafeHwnd();
 
@@ -1326,7 +1328,7 @@ void CMainFrame::ShowTrayIcon(bool fShow)
 			tnid.hIcon = (HICON)LoadImageW(AfxGetInstanceHandle(), MAKEINTRESOURCEW(IDR_MAINFRAME), IMAGE_ICON, 16, 16, LR_DEFAULTCOLOR);
 			tnid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
 			tnid.uCallbackMessage = WM_NOTIFYICON;
-			StringCchCopyW(tnid.szTip, std::size(tnid.szTip), L"MPC-BE");
+			StringCchCopyW(tnid.szTip, std::size(tnid.szTip), s_strWindowTitle);
 			Shell_NotifyIconW(NIM_ADD, &tnid);
 
 			m_bTrayIcon = true;
@@ -4985,8 +4987,8 @@ void CMainFrame::OnFilePostCloseMedia()
 	RecalcLayout();
 	UpdateWindow();
 
-	SetWindowTextW(s_strPlayerTitle);
-	m_Lcd.SetMediaTitle(s_strPlayerTitle);
+	SetWindowTextW(s_strWindowTitle);
+	m_Lcd.SetMediaTitle(s_strWindowTitle);
 
 	SetAlwaysOnTop(s.iOnTop);
 
@@ -13904,10 +13906,10 @@ void CMainFrame::UpdateWindowTitle()
 	m_Lcd.SetMediaTitle(title);
 
 	if (style == TEXTBAR_EMPTY) {
-		title = s_strPlayerTitle;
+		title = s_strWindowTitle;
 	} else {
 		title.Append(L" - ");
-		title.Append(s_strPlayerTitle);
+		title.Append(s_strWindowTitle);
 	}
 
 	CString curTitle;
@@ -15300,7 +15302,7 @@ bool CMainFrame::ParseDirs(std::list<CString>& sl, bool* pHasMedia/* = nullptr*/
 
 		CComPtr<IProgressDialog> pDialog;
 		if (SUCCEEDED(pDialog.CoCreateInstance(CLSID_ProgressDialog))) {
-			pDialog->SetTitle(L"MPC-BE");
+			pDialog->SetTitle(s_strWindowTitle);
 			pDialog->SetLine(1, ResStr(IDS_FOLDERS_SEARCH), FALSE, nullptr);
 			pDialog->StartProgressDialog(m_hWnd, nullptr, PROGDLG_MARQUEEPROGRESS | PROGDLG_NOMINIMIZE, nullptr);
 		}
@@ -18899,7 +18901,7 @@ afx_msg void CMainFrame::OnLanguage(UINT nID)
 
 	if (nID == CMPlayerCApp::GetLanguageIndex(ID_LANGUAGE_HEBREW)) { // Show a warning when switching to Hebrew (must not be translated)
 		MessageBoxW(L"The Hebrew translation will be correctly displayed (with a right-to-left layout) after restarting the application.\n",
-					L"MPC-BE", MB_ICONINFORMATION | MB_OK);
+					s_strWindowTitle, MB_ICONINFORMATION | MB_OK);
 	}
 
 	CMPlayerCApp::SetLanguage(nID);

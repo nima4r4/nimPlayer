@@ -2578,7 +2578,7 @@ END
 
 STRINGTABLE
 BEGIN
-    AFX_IDS_APP_TITLE       "MPC-BE"
+    AFX_IDS_APP_TITLE       "nimPlayer"
 END
 
 STRINGTABLE
@@ -3321,7 +3321,7 @@ BEGIN
     IDS_HELP_MISC_CHECK_LCD "Zeigt Titel und Zeit auf dem Display mancher Logitech-Tastaturen."
     IDS_HELP_MISC_CHECK9 "Der Film lässt sich im Lautstärke-Fenster von Windows steuern."
     IDS_HELP_MISC_CHECK2 "Schreibt nach einem Absturz eine Datei, die bei der Fehlersuche hilft."
-    IDS_HELP_MISC_CHECK3 "Sucht nach einer neuen Version von MPC-BE. Sie enthält die Änderungen dieses Players nicht."
+    IDS_HELP_MISC_CHECK3 "Sucht auf GitHub nach einer neuen Version von nimPlayer."
     IDS_HELP_QUICK "Die wichtigsten Schalter auf einen Blick. Sie ändern dieselben Optionen wie die anderen Seiten."
     IDS_HELP_DESIGN "Themen, Farben und Größen. Du siehst jede Änderung sofort im Player, Abbrechen nimmt sie zurück."
     IDS_HELP_PROFILES "Alle Einstellungen unter einem Namen speichern und wechseln, zum Beispiel für Filme und Musik."
