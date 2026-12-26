@@ -320,7 +320,8 @@ private:
 	int m_nSearchBarHeight = 20;
 	CColorEdit m_FilterEdit;
 
-	int TGetTabWidth(CDC& dc, const size_t index); // selects the font of the tabs
+	int TGetTabWidth(CDC& dc, const size_t index, const int maxText); // selects the font of the tabs
+	bool TIsOverTab(const size_t index, const CPoint& point) const;
 	size_t TAddTab(CString name);
 	void TDeleteTab(const size_t index);
 	void TSwitchTab(const size_t index); // the playlist that was shown is saved

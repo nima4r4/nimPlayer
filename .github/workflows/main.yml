@@ -167,6 +167,7 @@ jobs:
             [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, int[] r);
             [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
             [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
+            [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint f);
             [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, IntPtr e);
           "@
           $exe = Get-ChildItem _bin -Recurse -Filter mpc-be64.exe | Select-Object -First 1
@@ -418,10 +419,12 @@ jobs:
             # everything is there again after a restart
             $p.CloseMainWindow() | Out-Null; Start-Sleep 5
             $p = Start-Process $exe.FullName -PassThru; Start-Sleep 6; $p.Refresh()
+            [Native.Win]::MoveWindow($p.MainWindowHandle, 20, 20, 980, 600, $true) | Out-Null
+            [Native.Win]::SetWindowPos($p.MainWindowHandle, [IntPtr](-1), 0, 0, 0, 0, 3) | Out-Null; Start-Sleep 1
             Show-Tabs 'neustart'
             # a click with the middle button closes tabs, the first one stays
             foreach ($i in 1..6) {
-              [Native.Win]::SetCursorPos($r[0] + 50, $r[1] - 16) | Out-Null; Start-Sleep -Milliseconds 500
+              [Native.Win]::SetCursorPos($r[0] + 160, $r[1] - 16) | Out-Null; Start-Sleep -Milliseconds 500
               [Native.Win]::mouse_event(0x20, 0, 0, 0, [IntPtr]0); [Native.Win]::mouse_event(0x40, 0, 0, 0, [IntPtr]0); Start-Sleep 1
             }
             Show-Tabs 'geschlossen'

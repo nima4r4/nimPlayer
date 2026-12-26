@@ -2422,7 +2422,7 @@ END
 STRINGTABLE
 BEGIN
     IDS_PLAYLIST_CAPTION    "Wiedergabeliste"
-    IDS_PLAYLIST_MAIN_NAME  "Standard-Wiedergabeliste"
+    IDS_PLAYLIST_MAIN_NAME  "Hauptliste"
     IDS_PLAYLIST_ADD_NEW    "Wiedergabeliste hinzufügen"
     IDS_PLAYLIST_ADD_PLAYLIST "Wiedergabeliste"
 END

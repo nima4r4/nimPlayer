@@ -4304,7 +4304,7 @@ void CPlayerPlaylistBar::OnLButtonDown(UINT nFlags, CPoint point)
 			TDrawBar();
 		} else {
 			for (size_t i = 0; i < m_tabs.size(); i++) {
-				if (m_tabs[i].r.PtInRect(point) && m_rcTPage.PtInRect(point)) {
+				if (TIsOverTab(i, point)) {
 					if (m_tabs[i].rcClose.PtInRect(point)) {
 						TDeleteTab(i);
 					} else if (i != m_nCurPlayListIndex) {
@@ -5153,38 +5153,66 @@ void CPlayerPlaylistBar::TCalcLayout()
 	m_rcTPage.left += m_pMainFrame->ScaleX(6);
 	m_rcTPage.right = std::max(right, (int)m_rcTPage.left);
 
+	// long names are shortened before the tabs are scrolled
 	std::vector<int> widths;
 	int wTsSize = 0;
-	for (size_t i = 0; i < m_tabs.size(); i++) {
-		widths.emplace_back(TGetTabWidth(mdc, i));
-		wTsSize += widths.back();
+	for (int maxText = 150; maxText >= 60; maxText -= 10) {
+		widths.clear();
+		wTsSize = 0;
+		for (size_t i = 0; i < m_tabs.size(); i++) {
+			widths.emplace_back(TGetTabWidth(mdc, i, m_pMainFrame->ScaleX(maxText)));
+			wTsSize += widths.back();
+		}
+		if (wTsSize <= m_rcTPage.Width()) {
+			break;
+		}
 	}
 
-	const bool bArrows = wTsSize > m_rcTPage.Width();
+	// the first tab always stays visible, the others are scrolled
+	const int xMain = m_rcTPage.left;
+	if (!widths.empty()) {
+		m_rcTPage.left = std::min(m_rcTPage.left + widths[0], m_rcTPage.right);
+	}
+
+	const bool bArrows = m_tabs.size() > 1 && wTsSize - widths[0] > m_rcTPage.Width();
 	if (bArrows) {
 		const int wArrow = wButton * 2 / 3;
 		m_tab_buttons[LEFT].bVisible = true;
 		m_tab_buttons[RIGHT].bVisible = true;
-		m_tab_buttons[LEFT].r.SetRect(rcTabBar.left, rcTabBar.top, rcTabBar.left + wArrow, rcTabBar.bottom);
+		m_tab_buttons[LEFT].r.SetRect(m_rcTPage.left, rcTabBar.top, m_rcTPage.left + wArrow, rcTabBar.bottom);
 		m_tab_buttons[RIGHT].r.SetRect(right - wArrow, rcTabBar.top, right, rcTabBar.bottom);
-		m_rcTPage.left   = rcTabBar.left + wArrow;
+		m_rcTPage.left  += wArrow;
 		m_rcTPage.right -= wArrow;
+		if (m_rcTPage.right < m_rcTPage.left) {
+			m_rcTPage.right = m_rcTPage.left;
+		}
+		m_cntOffset = std::clamp<size_t>(m_cntOffset, 1, m_tabs.size() - 1);
+		// no empty space behind the last tab
+		int rest = 0;
+		for (size_t i = m_cntOffset; i < widths.size(); i++) {
+			rest += widths[i];
+		}
+		while (m_cntOffset > 1 && rest + widths[m_cntOffset - 1] <= m_rcTPage.Width()) {
+			rest += widths[--m_cntOffset];
+		}
 	} else {
 		m_cntOffset = 0;
 	}
 
 	int x = m_rcTPage.left;
-	for (size_t i = 0; i < m_cntOffset && i < widths.size(); i++) {
+	for (size_t i = 1; i < m_cntOffset; i++) {
 		x -= widths[i];
 	}
 	for (size_t i = 0; i < m_tabs.size(); i++) {
 		auto& tab = m_tabs[i];
-		tab.r.SetRect(x, rcTabBar.top, x + widths[i], rcTabBar.bottom);
 		tab.rcClose.SetRectEmpty();
-		if (i > 0) {
+		if (i == 0) {
+			tab.r.SetRect(xMain, rcTabBar.top, xMain + widths[i], rcTabBar.bottom);
+		} else {
+			tab.r.SetRect(x, rcTabBar.top, x + widths[i], rcTabBar.bottom);
+			x += widths[i];
 			tab.rcClose.SetRect(tab.r.right - m_iTFontSize - m_pMainFrame->ScaleX(14), tab.r.top, tab.r.right - m_pMainFrame->ScaleX(4), tab.r.bottom);
 		}
-		x += widths[i];
 	}
 
 	m_tab_buttons[NEW_TAB].bVisible = true;
@@ -5230,7 +5258,7 @@ void CPlayerPlaylistBar::TIndexHighighted()
 	m_button_idx = -1;
 	m_bOverTabClose = false;
 	for (size_t i = 0; i < m_tabs.size(); i++) {
-		if (m_tabs[i].r.PtInRect(p) && m_rcTPage.PtInRect(p)) {
+		if (TIsOverTab(i, p)) {
 			m_tab_idx = i;
 			m_bOverTabClose = m_tabs[i].rcClose.PtInRect(p);
 			return;
@@ -5276,11 +5304,13 @@ void CPlayerPlaylistBar::TDrawBar()
 	}
 
 	const int saved = mdc.SaveDC();
-	mdc.IntersectClipRect(m_rcTPage);
 	const int scale = m_pMainFrame->ScaleY(100);
 	for (size_t i = 0; i < m_tabs.size(); i++) {
 		const auto& tab = m_tabs[i];
-		if (tab.r.right <= m_rcTPage.left || tab.r.left >= m_rcTPage.right) {
+		if (i == 1) {
+			mdc.IntersectClipRect(m_rcTPage); // the first tab is not scrolled
+		}
+		if (i > 0 && (tab.r.right <= m_rcTPage.left || tab.r.left >= m_rcTPage.right)) {
 			continue;
 		}
 		const bool bActive = i == m_nCurPlayListIndex;
@@ -6190,33 +6220,25 @@ void CPlayerPlaylistBar::TGetSettings()
 
 void CPlayerPlaylistBar::TSetOffset(bool toRight)
 {
-	if (toRight) {
-		for (size_t i = 1; i < m_tabs.size(); i++) {
-			if (m_tabs[i].r.left == m_rcTPage.left) {
-				if (m_cntOffset > 0) {
-					m_cntOffset--;
-				}
-				return;
-			}
-		}
-		return;
-	}
-
-	for (size_t i = 0; i < m_tabs.size() - 1; i++) {
-		if (m_tabs[i].r.left == m_rcTPage.left) {
-			m_cntOffset++;
-			return;
-		}
+	// TCalcLayout keeps it inside of the limits
+	if (!toRight) {
+		m_cntOffset++;
+	} else if (m_cntOffset > 0) {
+		m_cntOffset--;
 	}
 }
 
 void CPlayerPlaylistBar::TEnsureVisible(int idx)
 {
+	if (idx <= 0) {
+		return; // the first tab is always visible
+	}
 	if ((size_t)idx < m_cntOffset) {
 		m_cntOffset = idx;
 		return;
 	}
 
+	m_cntOffset = std::max<size_t>(m_cntOffset, 1);
 	int width = 0;
 	for (size_t i = m_cntOffset; i <= (size_t)idx && i < m_tabs.size(); i++) {
 		width += m_tabs[i].r.Width();
@@ -6227,12 +6249,17 @@ void CPlayerPlaylistBar::TEnsureVisible(int idx)
 	}
 }
 
-int CPlayerPlaylistBar::TGetTabWidth(CDC& dc, const size_t index)
+bool CPlayerPlaylistBar::TIsOverTab(const size_t index, const CPoint& point) const
+{
+	return m_tabs[index].r.PtInRect(point) && (index == 0 || m_rcTPage.PtInRect(point));
+}
+
+int CPlayerPlaylistBar::TGetTabWidth(CDC& dc, const size_t index, const int maxText)
 {
 	const auto& tab = m_tabs[index];
 	dc.SelectObject(&m_playingFont);
 
-	int width = std::min((int)dc.GetTextExtent(tab.name).cx + m_pMainFrame->ScaleX(3), m_pMainFrame->ScaleX(150)) + m_pMainFrame->ScaleX(23);
+	int width = std::min((int)dc.GetTextExtent(tab.name).cx + m_pMainFrame->ScaleX(3), maxText) + m_pMainFrame->ScaleX(23);
 	if (tab.id == m_nCurPlaybackListId) {
 		width += m_iTFontSize + m_pMainFrame->ScaleX(2);
 	}
