@@ -1,15 +1,15 @@
-<p align="center"><img src="docs/screenshots/start.jpg" width="640" alt="NimPlayer start screen with a neon heartbeat"></p>
+<p align="center"><img src="docs/screenshots/start.jpg" width="640" alt="nimPlayer start screen with a neon heartbeat"></p>
 
-<h1 align="center">NimPlayer</h1>
+<h1 align="center">nimPlayer</h1>
 
 <p align="center">A video player for Windows with a new look, playlist tabs and a heartbeat that follows the sound.<br>
 Fork of <a href="https://github.com/Aleksoid1978/MPC-BE">Media Player Classic – Black Edition (MPC-BE)</a></p>
 
 <p align="center"><b>English</b> · <a href="README.de.md">Deutsch</a></p>
 
-![NimPlayer with the theme "Heartbeat colorful" and a playlist with tabs](docs/screenshots/tabs.jpg)
+![nimPlayer with the theme "Heartbeat colorful" and a playlist with tabs](docs/screenshots/tabs.jpg)
 
-NimPlayer plays everything MPC-BE plays, with the same built-in codecs. This page shows what is different.
+nimPlayer plays everything MPC-BE plays, with the same built-in codecs. This page shows what is different.
 
 ## Download
 
@@ -103,7 +103,7 @@ Drop a file on the left half to play it now, or on the right half to add it to t
 - 64-bit Windows 7 or newer
 - Processor with SSE2, graphics card with DirectX 9.0c (Pixel Shader 3.0)
 
-NimPlayer stores its settings in the same place as MPC-BE. If you use both on one computer, they share their options.
+nimPlayer stores its settings in the same place as MPC-BE. If you use both on one computer, they share their options.
 
 ## Suggestions are welcome
 
@@ -111,11 +111,11 @@ Do you have an idea or found a bug? Open an [issue](../../issues) or send a [pul
 
 ## Building
 
-NimPlayer is built like MPC-BE, see [docs/Compilation.txt](docs/Compilation.txt). The downloads are built on GitHub by [this workflow](.github/workflows/release.yml), from the source code of their tag.
+nimPlayer is built like MPC-BE, see [docs/Compilation.txt](docs/Compilation.txt). The downloads are built on GitHub by [this workflow](.github/workflows/release.yml), from the source code of their tag.
 
 ## License and credits
 
-NimPlayer is a modified version of [MPC-BE](https://github.com/Aleksoid1978/MPC-BE), changed since December 2026, starting from MPC-BE commit `7931938a0`. It is not made or supported by the MPC-BE team, so please report problems with NimPlayer here and not there.
+nimPlayer is a modified version of [MPC-BE](https://github.com/Aleksoid1978/MPC-BE), changed since December 2026, starting from MPC-BE commit `7931938a0`. It is not made or supported by the MPC-BE team, so please report problems with nimPlayer here and not there.
 
 The code is licensed under the [GNU GPL v3](LICENSE.txt), like MPC-BE. If you pass on a modified version, you must make its source code available under the same license.
 

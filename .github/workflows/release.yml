@@ -57,7 +57,7 @@ jobs:
           $package = Get-ChildItem _bin\Packages -Recurse -Filter MPC-BE*.x64.7z | Select-Object -First 1
           if (-not $package) { throw 'The build made no package.' }
           7z x $package.FullName -o_bin\Upload
-          $folder = "NimPlayer-bau-$env:NUMBER"
+          $folder = "nimPlayer-bau-$env:NUMBER"
           Get-ChildItem _bin\Upload -Directory | Rename-Item -NewName $folder
           7z a -tzip "$folder.zip" ".\_bin\Upload\$folder"
         shell: pwsh
@@ -75,6 +75,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "bau-$env:NUMBER" "NimPlayer-bau-$env:NUMBER.zip" --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --latest `
-            --title "NimPlayer Bau $env:NUMBER" --notes-file docs/release-notes.md
+          gh release create "bau-$env:NUMBER" "nimPlayer-bau-$env:NUMBER.zip" --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --latest `
+            --title "nimPlayer Bau $env:NUMBER" --notes-file docs/release-notes.md
         shell: pwsh

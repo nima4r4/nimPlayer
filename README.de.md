@@ -1,15 +1,15 @@
-<p align="center"><img src="docs/screenshots/start.jpg" width="640" alt="Startbild von NimPlayer mit Neon-Herzschlag"></p>
+<p align="center"><img src="docs/screenshots/start.jpg" width="640" alt="Startbild von nimPlayer mit Neon-Herzschlag"></p>
 
-<h1 align="center">NimPlayer</h1>
+<h1 align="center">nimPlayer</h1>
 
 <p align="center">Ein Videoplayer für Windows mit neuem Aussehen, Playlist-Tabs und einem Herzschlag, der dem Ton folgt.<br>
 Fork von <a href="https://github.com/Aleksoid1978/MPC-BE">Media Player Classic – Black Edition (MPC-BE)</a></p>
 
 <p align="center"><a href="README.md">English</a> · <b>Deutsch</b></p>
 
-![NimPlayer mit dem Thema „Herzschlag bunt“ und einer Playlist mit Tabs](docs/screenshots/tabs.jpg)
+![nimPlayer mit dem Thema „Herzschlag bunt“ und einer Playlist mit Tabs](docs/screenshots/tabs.jpg)
 
-NimPlayer spielt alles ab, was MPC-BE abspielt, mit denselben eingebauten Codecs. Diese Seite zeigt, was anders ist. Die Oberfläche gibt es auch auf Deutsch, die Bilder zeigen die englische.
+nimPlayer spielt alles ab, was MPC-BE abspielt, mit denselben eingebauten Codecs. Diese Seite zeigt, was anders ist. Die Oberfläche gibt es auch auf Deutsch, die Bilder zeigen die englische.
 
 ## Herunterladen
 
@@ -103,7 +103,7 @@ Links loslassen spielt die Datei sofort ab, rechts loslassen hängt sie an die P
 - Windows 7 oder neuer, 64 Bit
 - Prozessor mit SSE2, Grafikkarte mit DirectX 9.0c (Pixel Shader 3.0)
 
-NimPlayer speichert seine Einstellungen am selben Ort wie MPC-BE. Wer beide auf einem Computer benutzt, hat in beiden dieselben Einstellungen.
+nimPlayer speichert seine Einstellungen am selben Ort wie MPC-BE. Wer beide auf einem Computer benutzt, hat in beiden dieselben Einstellungen.
 
 ## Vorschläge sind willkommen
 
@@ -111,11 +111,11 @@ Du hast eine Idee oder einen Fehler gefunden? Öffne ein [Issue](../../issues) o
 
 ## Selbst bauen
 
-NimPlayer wird wie MPC-BE gebaut, siehe [docs/Compilation.txt](docs/Compilation.txt). Die Downloads baut [dieser Workflow](.github/workflows/release.yml) auf GitHub, aus dem Quellcode ihres Tags.
+nimPlayer wird wie MPC-BE gebaut, siehe [docs/Compilation.txt](docs/Compilation.txt). Die Downloads baut [dieser Workflow](.github/workflows/release.yml) auf GitHub, aus dem Quellcode ihres Tags.
 
 ## Lizenz und Dank
 
-NimPlayer ist eine veränderte Fassung von [MPC-BE](https://github.com/Aleksoid1978/MPC-BE), geändert seit Dezember 2026, ausgehend vom MPC-BE-Commit `7931938a0`. Er wird nicht vom MPC-BE-Team entwickelt oder betreut. Bitte melde Probleme mit NimPlayer deshalb hier und nicht dort.
+nimPlayer ist eine veränderte Fassung von [MPC-BE](https://github.com/Aleksoid1978/MPC-BE), geändert seit Dezember 2026, ausgehend vom MPC-BE-Commit `7931938a0`. Er wird nicht vom MPC-BE-Team entwickelt oder betreut. Bitte melde Probleme mit nimPlayer deshalb hier und nicht dort.
 
 Der Code steht wie MPC-BE unter der [GNU GPL v3](LICENSE.txt). Wer eine veränderte Fassung weitergibt, muss ihren Quellcode unter derselben Lizenz zugänglich machen.
 
