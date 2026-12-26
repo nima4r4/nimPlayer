@@ -3518,6 +3518,8 @@ void CPlayerPlaylistBar::OnSize(UINT nType, int cx, int cy)
 
 	ResizeListColumn();
 	TCalcLayout();
+	TEnsureVisible(m_nCurPlayListIndex);
+	TCalcLayout();
 	TCalcREdit();
 }
 
@@ -5285,6 +5287,8 @@ void CPlayerPlaylistBar::TDrawBar()
 	CRect rcClient;
 	GetClientRect(&rcClient);
 	if (rcClient.Width() != m_nLayoutWidth) {
+		TCalcLayout();
+		TEnsureVisible(m_nCurPlayListIndex);
 		TCalcLayout();
 	}
 	CClientDC dc(this);

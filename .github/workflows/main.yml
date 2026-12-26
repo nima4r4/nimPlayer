@@ -535,6 +535,10 @@ jobs:
           Write-Output 'LOG-END'
 
           # options, with the default theme again
+          # the window for the file formats with administrator rights has the same colors
+          $q = Start-Process $exe.FullName -ArgumentList '/adminoption 10102' -PassThru
+          Start-Sleep 5; Save-Screen 'administrator'; Write-Picture 'administrator'
+          Stop-Process -Id $q.Id -Force -ErrorAction SilentlyContinue
           Remove-Item 'HKCU:\Software\MPC-BE\Theme' -Recurse -ErrorAction SilentlyContinue
           foreach ($page in @(@('schnellstart', 10127), @('design', 10128), @('profile', 10129), @('player', 10101), @('maus', 10104), @('video', 10114))) {
             Stop-Process -Name mpc-be64 -Force -ErrorAction SilentlyContinue

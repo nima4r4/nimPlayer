@@ -916,6 +916,7 @@ public:
 	void			SavePlaylistTabSetting();
 
 	void			LoadFormats(const bool bLoadLanguage);
+	void			LoadTheme();
 	void			SaveFormats();
 
 	int				nCmdVolume;
