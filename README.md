@@ -36,7 +36,7 @@ Point at the seek bar to see a preview of the scene.
 ## Playlist
 
 - **Tabs:** A file you double-click in Explorer opens in its own tab, so your current playlist is not lost. Every tab remembers its file and position, even after a restart.
-- **Groups by size:** Group the files like Windows Explorer does, or in fixed steps from over 10 GB down. Groups fold in and out, and each has its own color.
+- **Groups:** Group the files by name, type, date or size. For dates, the player chooses days, weeks, months or years itself. Sizes work like in Windows Explorer or in fixed steps from over 10 GB down. Groups fold in and out, and each has its own color.
 - **Positions:** The playlist remembers where you stopped in each of its files.
 - **Buttons at the bottom:** search, add a folder, clear the list, menu.
 
