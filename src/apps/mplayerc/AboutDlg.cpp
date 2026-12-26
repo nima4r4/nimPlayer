@@ -20,6 +20,7 @@
 
 #include "stdafx.h"
 #include "AboutDlg.h"
+#include "BuildNumber.h"
 #include "DSUtil/FileHandle.h"
 #include "controls/DarkTheme.h"
 
@@ -58,6 +59,9 @@ BOOL CAboutDlg::OnInitDialog()
 #ifdef _DEBUG
 	m_strVersionNumber.Append(L", Debug");
 #endif
+	if (NIM_BUILD_NUMBER) {
+		m_strVersionNumber.AppendFormat(L" (NimPlayer %u)", NIM_BUILD_NUMBER);
+	}
 #ifdef REV_HASH
 	m_strGitInfo.AppendFormat(L"git %hs - %hs", REV_DATE, REV_HASH);
 #endif

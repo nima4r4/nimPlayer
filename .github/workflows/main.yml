@@ -92,6 +92,8 @@ jobs:
 
       - name: Build MPC-BE
         run: |
+          # the player compares this number with the latest release
+          (Get-Content src\apps\mplayerc\BuildNumber.h) -replace 'NIM_BUILD_NUMBER 0', 'NIM_BUILD_NUMBER ${{ github.run_number }}' | Set-Content src\apps\mplayerc\BuildNumber.h
           .\\build.bat Build x64 Zip NoWait
         shell: pwsh
 
