@@ -56,6 +56,8 @@ public:
 
 	static constexpr LONGLONG SIZE_NOT_READ = -2;
 	LONGLONG m_size = SIZE_NOT_READ; // -1 - unknown
+	LONGLONG m_time = -1;            // last change of the file, it is read together with the size
+	int m_group     = 0;             // set by SortIntoGroups()
 	int m_order     = 0;             // original position (1 ...), if the playlist is sorted into groups
 
 public:
@@ -103,6 +105,7 @@ public:
 	// The groups keep the POSITION of the items, only the order is changed.
 	void SortIntoGroups(const int mode);
 	void RestoreOrder();
+	CString GetGroupName(const int group) const;
 	std::vector<POSITION> GetOriginalOrder() const;
 	POSITION GetPos() const;
 	void SetPos(POSITION pos);
@@ -120,6 +123,9 @@ public:
 
 	int m_nSelectedAudioTrack = -1;
 	int m_nSelectedSubtitleTrack = -1;
+
+private:
+	std::map<int, CString> m_groupNames;
 };
 
 class OpenMediaData;
@@ -161,7 +167,7 @@ private:
 	void EnsureVisible(POSITION pos, bool bMatchPos = true);
 	void ShowFollowing(POSITION pos);
 
-	// Groups by size. The headers are items of the list without a POSITION, the items of a collapsed group are not in the list.
+	// Groups, see playlist_group_t. The headers are items of the list without a POSITION, the items of a collapsed group are not in the list.
 	struct group_t {
 		int      index = 0;
 		int      count = 0;
