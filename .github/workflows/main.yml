@@ -17,6 +17,8 @@ permissions:
 
 jobs:
   build:
+    # development builds with tests of the interface, releases are made by release.yml
+    if: github.repository == 'nima4r4/mpcPlayerNim'
     runs-on: windows-2022
     timeout-minutes: 60
 

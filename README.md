@@ -11,6 +11,14 @@ Fork of <a href="https://github.com/Aleksoid1978/MPC-BE">Media Player Classic â€
 
 NimPlayer plays everything MPC-BE plays, with the same built-in codecs. This page shows what is different.
 
+## Download
+
+**[Download the latest version](../../releases/latest)** (64-bit Windows, ZIP file)
+
+Unpack the ZIP file and start `mpc-be64.exe`, there is nothing to install. The program is not signed, so Windows may show a warning at the first start.
+
+Under `Options > Miscellaneous`, the button `Check now` looks for a newer version on this page.
+
 ## Ten themes
 
 Seven calm themes with flat buttons and three heartbeat themes with slanted tiles. The accent color is free to choose, and the control bar has three sizes. Change the theme in `View > Theme` or on the options page `Design`, which shows every change right away.
@@ -103,7 +111,7 @@ Do you have an idea or found a bug? Open an [issue](../../issues) or send a [pul
 
 ## Building
 
-NimPlayer is built like MPC-BE, see [docs/Compilation.txt](docs/Compilation.txt). [The workflow](.github/workflows/main.yml) builds the 64-bit version on GitHub.
+NimPlayer is built like MPC-BE, see [docs/Compilation.txt](docs/Compilation.txt). The downloads are built on GitHub by [this workflow](.github/workflows/release.yml), from the source code of their tag.
 
 ## License and credits
 

@@ -1,0 +1,69 @@
+name: Release
+
+# A tag such as "bau-37" builds the player from exactly this source and publishes it as a release.
+# The number in the tag becomes the build number that the update check compares.
+on:
+  push:
+    tags:
+      - 'bau-[0-9]+'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-2022
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Prepare MSYS
+        run: |
+          curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors https://github.com/Aleksoid1978/MSYS/raw/main/MSYS_MinGW-w64_GCC_1521_x86-x64.7z -o MSYS.7z
+          7z x MSYS.7z -oC:\\MSYS
+          echo '@ECHO OFF' > environments.bat
+          echo 'SET "MPCBE_MSYS=C:\\MSYS"' >> environments.bat
+          echo 'SET "MPCBE_MINGW=C:\\MSYS\\mingw"' >> environments.bat
+          .\\update_gcc.bat
+        shell: pwsh
+
+      - name: Build
+        run: |
+          $number = $env:GITHUB_REF_NAME -replace '^bau-', ''
+          $file = 'src\apps\mplayerc\BuildNumber.h'
+          (Get-Content $file) -replace 'NIM_BUILD_NUMBER 0', "NIM_BUILD_NUMBER $number" | Set-Content $file
+          if (-not (Select-String -Path $file -Pattern "NIM_BUILD_NUMBER $number\b" -Quiet)) { throw 'The build number was not set.' }
+          .\\build.bat Build x64 Zip NoWait
+        shell: pwsh
+
+      - name: Pack
+        run: |
+          $package = Get-ChildItem _bin\Packages -Recurse -Filter MPC-BE*.x64.7z | Select-Object -First 1
+          if (-not $package) { throw 'The build made no package.' }
+          7z x $package.FullName -o_bin\Upload
+          $folder = "NimPlayer-$env:GITHUB_REF_NAME"
+          Get-ChildItem _bin\Upload -Directory | Rename-Item -NewName $folder
+          7z a -tzip "$folder.zip" ".\_bin\Upload\$folder"
+        shell: pwsh
+
+      - name: Check that the player starts
+        run: |
+          $exe = Get-ChildItem _bin\Upload -Recurse -Filter mpc-be64.exe | Select-Object -First 1
+          $p = Start-Process $exe.FullName -PassThru
+          Start-Sleep 10; $p.Refresh()
+          if ($p.HasExited -or -not $p.Responding -or $p.MainWindowHandle -eq 0) { throw 'The player did not start.' }
+          Stop-Process -Id $p.Id -Force
+        shell: pwsh
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME "NimPlayer-$env:GITHUB_REF_NAME.zip" --repo $env:GITHUB_REPOSITORY --verify-tag --latest `
+            --title "NimPlayer $($env:GITHUB_REF_NAME -replace '^bau-', 'Bau ')" --notes-file docs/release-notes.md
+        shell: pwsh
