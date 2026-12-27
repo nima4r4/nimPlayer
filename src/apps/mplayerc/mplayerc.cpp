@@ -561,9 +561,9 @@ void CMPlayerCApp::ExportSettings()
 	CFileDialog fileSaveDialog(
 		FALSE, 0,
 #ifdef _WIN64
-		L"mpc-be64-settings." + ext,
+		L"nimPlayer-settings." + ext,
 #else
-		L"mpc-be-settings." + ext,
+		L"nimPlayer-settings." + ext,
 #endif
 		OFN_EXPLORER | OFN_ENABLESIZING | OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR,
 		 ext_list
@@ -1652,7 +1652,7 @@ void CMPlayerCApp::SetLanguage(int nLanguage, bool bSave/* = true*/)
 				// hook is installed in CMainFrame::OnCreate, so the RAII guard installs a scoped one).
 				DarkTheme::CDarkMessageBoxHook mbHook;
 				// This message should stay in English!
-				MessageBoxW(nullptr, L"Your language pack will not work with this version. Please download a compatible one from the MPC-BE homepage.",
+				MessageBoxW(nullptr, L"Your language pack will not work with this version. Please download a compatible one from the nimPlayer homepage.",
 					L"nimPlayer", MB_OK);
 			}
 		}

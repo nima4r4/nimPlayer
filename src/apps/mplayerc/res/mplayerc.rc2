@@ -185,15 +185,15 @@ BEGIN
             VALUE "FileVersion", MPC_VERSION_FULL_STR
             VALUE "LegalCopyright", MPC_COPYRIGHT_STR
 #ifdef _WIN64
-            VALUE "FileDescription", "MPC-BE x64"
-            VALUE "InternalName", "mpc-be64"
-            VALUE "OriginalFilename", "mpc-be64.exe"
-            VALUE "ProductName", "MPC-BE x64"
+            VALUE "FileDescription", "nimPlayer"
+            VALUE "InternalName", "nimPlayer"
+            VALUE "OriginalFilename", "nimPlayer.exe"
+            VALUE "ProductName", "nimPlayer"
 #else
-            VALUE "FileDescription", "MPC-BE"
-            VALUE "InternalName", "mpc-be"
-            VALUE "OriginalFilename", "mpc-be.exe"
-            VALUE "ProductName", "MPC-BE"
+            VALUE "FileDescription", "nimPlayer"
+            VALUE "InternalName", "nimPlayer"
+            VALUE "OriginalFilename", "nimPlayer.exe"
+            VALUE "ProductName", "nimPlayer"
 #endif
             VALUE "ProductVersion", MPC_VERSION_STR
         END

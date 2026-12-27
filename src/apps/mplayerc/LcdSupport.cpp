@@ -554,7 +554,7 @@ CMPC_Lcd::CMPC_Lcd(void)
 	// lcd init
 	ZeroMemory(&m_ConnCtx, sizeof(m_ConnCtx));
 
-	m_ConnCtx.appFriendlyName = MPC_WND_CLASS_NAMEW;
+	m_ConnCtx.appFriendlyName = L"nimPlayer";
 	m_ConnCtx.dwAppletCapabilitiesSupported = LGLCD_APPLET_CAP_BW | LGLCD_APPLET_CAP_QVGA;
 	m_ConnCtx.isAutostartable = FALSE;
 	m_ConnCtx.isPersistent = FALSE;

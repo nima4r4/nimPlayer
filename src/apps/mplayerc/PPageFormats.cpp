@@ -703,7 +703,7 @@ void CPPageFormats::AddAutoPlayToRegistry(autoplay_t ap, bool fRegister)
 			return;
 		}
 		key.SetStringValue(L"Action", ResStr(handlers[i].action));
-		key.SetStringValue(L"Provider", L"MPC-BE");
+		key.SetStringValue(L"Provider", L"nimPlayer");
 		key.SetStringValue(L"InvokeProgID", L"MPCBE.Autorun");
 		key.SetStringValue(L"InvokeVerb", CString(CStringA("Play") + handlers[i].verb));
 		key.SetStringValue(L"DefaultIcon", exe + L",0");

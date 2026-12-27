@@ -218,11 +218,11 @@ CAPTION "Sobre"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
     ICON            IDR_MAINFRAME,IDC_MAINFRAME_ICON,5,5,21,20
-    LTEXT           "MPC-BE",IDC_STATIC1,30,5,195,8,SS_NOPREFIX
+    LTEXT           "nimPlayer",IDC_STATIC1,30,5,195,8,SS_NOPREFIX
     CONTROL         "Copyright © 2002-2026 - veja o arquivo Authors.txt",IDC_AUTHORS_LINK,
                     "SysLink",WS_TABSTOP,30,17,195,8
     LTEXT           "Versão :",IDC_VERSION,30,34,90,8
-    LTEXT           "Compilador MPC-BE :",IDC_STATIC,30,66,90,8
+    LTEXT           "Compilador nimPlayer :",IDC_STATIC,30,66,90,8
     LTEXT           "Compilador FFmpeg :",IDC_STATIC,30,83,90,8
     LTEXT           "Libavcodec / Libavutil :",IDC_STATIC,30,99,90,8
     EDITTEXT        IDC_VERSION_NUMBER,120,32,110,13,ES_AUTOHSCROLL | ES_READONLY
@@ -675,7 +675,7 @@ EXSTYLE WS_EX_TOOLWINDOW
 CAPTION "Aviso"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
-    LTEXT           "MPC-BE não conseguiu renderizar alguns dos pinos no gráfico, você pode não ter os codecs ou filtros necessários instalados no sistema.",IDC_STATIC1,5,5,286,18
+    LTEXT           "nimPlayer não conseguiu renderizar alguns dos pinos no gráfico, você pode não ter os codecs ou filtros necessários instalados no sistema.",IDC_STATIC1,5,5,286,18
     LTEXT           "Os seguintes pinos não conseguiram encontrar um filtro conectável:",IDC_STATIC2,5,27,286,8
     COMBOBOX        IDC_COMBO1,5,39,286,87,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     EDITTEXT        IDC_EDIT1,5,56,286,140,ES_MULTILINE | ES_AUTOHSCROLL | ES_READONLY | WS_VSCROLL | WS_HSCROLL
@@ -2383,7 +2383,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDR_MAINFRAME           "MPC-BE"
+    IDR_MAINFRAME           "nimPlayer"
 END
 
 STRINGTABLE
@@ -2685,7 +2685,7 @@ BEGIN
     IDS_CM_INTENT_RELATIVECM "Colorimétrico relativo"
     IDS_CM_INTENT_SATURATION "Saturação"
     IDS_CM_INTENT_ABSOLUTECM "Colorimétrico absoluto"
-    IDS_WEBUI_DISABLED_PREVIEW_MSG  "Prévia está desativada no momento. Você pode ativá-la nas opções MPC-BE."
+    IDS_WEBUI_DISABLED_PREVIEW_MSG  "Prévia está desativada no momento. Você pode ativá-la nas opções nimPlayer."
 END
 
 STRINGTABLE
@@ -2731,7 +2731,7 @@ BEGIN
     IDC_CHECK_RELATIVETO    "O estado padrão é herdado para outros estilos onde ainda é indefinido"
     IDC_CHECK_ALLOW_DROPPING_SUBPIC  "Desativar esta opção impedirá que as legendas pisquem, mas pode fazer com que o renderizador de vídeo pule alguns quadros de vídeo."
     IDC_CHECK_SPCANIMWITHBUFFER  "Permitir animação de legenda ao usar um buffer de legenda maior que 0. Desativar esta opção diminuirá o uso da CPU. Também desative se houver legendas piscando."
-    IDC_BUTTON_EXT_SET      "Após clicar neste botão, o estado marcado do grupo de formatos refletirá a associação de arquivo real do MPC-BE. Uma extensão recém-adicionada geralmente a deixará em cinza, então não se esqueça de verificar novamente antes de fechar este diálogo!"
+    IDC_BUTTON_EXT_SET      "Após clicar neste botão, o estado marcado do grupo de formatos refletirá a associação de arquivo real do nimPlayer. Uma extensão recém-adicionada geralmente a deixará em cinza, então não se esqueça de verificar novamente antes de fechar este diálogo!"
 END
 
 STRINGTABLE
@@ -2924,8 +2924,8 @@ BEGIN
     IDS_MENU_VIDEO_STREAM   "&Fluxo de vídeo"
     IDS_MENU_VIDEO_ANGLE    "Ângu&lo de vídeo"
     IDS_RESET_SETTINGS      "Resetar configurações"
-    IDS_RESET_SETTINGS_WARNING  "Tem certeza e quer restaurar as configurações padrão do MPC-BE?\nSeja avisado que TODAS as configurações atuais serão perdidas!"
-    IDS_RESET_SETTINGS_MUTEX  "Fechar todas as instâncias do MPC-BE para que as configurações padrão possam ser restauradas."
+    IDS_RESET_SETTINGS_WARNING  "Tem certeza e quer restaurar as configurações padrão do nimPlayer?\nSeja avisado que TODAS as configurações atuais serão perdidas!"
+    IDS_RESET_SETTINGS_MUTEX  "Fechar todas as instâncias do nimPlayer para que as configurações padrão possam ser restauradas."
     IDS_EXPORT_SETTINGS     "Configurar exportar"
     IDS_EXPORT_SETTINGS_WARNING  "Algumas mudanças ainda não foram salvas.\nDeseja salvá-las antes de exportar?"
     IDS_EXPORT_SETTINGS_SUCCESS  "As configurações foram exportadas com sucesso."
@@ -3155,9 +3155,9 @@ STRINGTABLE
 BEGIN
     IDS_ZOOM_AUTOFIT        "Autoajustar"
     IDS_ZOOM_AUTOFITLARGE   "Autoajustar (apenas maior)"
-    IDS_ADD_TO_PLAYLIST     "Adicionar à lista de reprodução do MPC-BE"
-    IDS_OPEN_WITH_MPC       "Reproduzir com MPC-BE"
-    IDS_CANNOT_CHANGE_FORMAT  "MPC-BE não tem privilégios suficientes para mudar associações de formatos de arquivos. Clique no botão ""Modificar"" para obter direitos de administrador."
+    IDS_ADD_TO_PLAYLIST     "Adicionar à lista de reprodução do nimPlayer"
+    IDS_OPEN_WITH_MPC       "Reproduzir com nimPlayer"
+    IDS_CANNOT_CHANGE_FORMAT  "nimPlayer não tem privilégios suficientes para mudar associações de formatos de arquivos. Clique no botão ""Modificar"" para obter direitos de administrador."
     IDS_APP_DESCRIPTION     "Um dos mais poderosos reprodutores multimídia configuráveis ​​para o sistema operacional Windows. Originalmente feita por um desenvolvedor húngaro conhecido como Gabest, esta versão possui recursos adicionais, como modo de tela cheia exclusivo e melhor suporte para Windows Vista/7."
     IDS_MAINFRM_12          "Canal"
     IDS_MAINFRM_13          "Canais"
@@ -3200,7 +3200,7 @@ STRINGTABLE
 BEGIN
     IDS_ADDTOPLS_FROMDIR_SIMILAR "arquivos semelhantes da pasta"
     IDS_ADDTOPLS_FROMDIR_ALL "todos os arquivos da pasta"
-    IDS_EXCLUSIVE_FS_WARNING  "A opção foi projetada para evitar distorção. No entanto, também impedirá que o MPC-BE exiba o menu de contexto e qualquer diálogo durante a reprodução.\n\nPara sair da tela cheia exclusiva, use as teclas: Alt+Enter, Ctrl+Enter ou Ctrl+C.\n\nVocê realmente deseja ativar esta opção?"
+    IDS_EXCLUSIVE_FS_WARNING  "A opção foi projetada para evitar distorção. No entanto, também impedirá que o nimPlayer exiba o menu de contexto e qualquer diálogo durante a reprodução.\n\nPara sair da tela cheia exclusiva, use as teclas: Alt+Enter, Ctrl+Enter ou Ctrl+C.\n\nVocê realmente deseja ativar esta opção?"
     IDS_MAINFRM_139         "Sub demora: %ld ms"
     IDS_AG_TITLE2           "Título: %02d/%02d"
     IDS_THUMB_ROWNUMBER     "Linhas: "
@@ -3271,7 +3271,7 @@ BEGIN
     IDS_GAIN_OSD            "Ganho: %+.1f dB"
     IDS_BALANCE_OSD         "Balanço: %s"
     IDS_FULLSCREENMONITOR_CURRENT "Atual"
-    IDS_MPC_CRASH           "MPC-BE encerrado inesperadamente. Para nos ajudar a corrigir esse problema, envie este arquivo '%s' para nosso rastreador de bug.\n\nDeseja abrir a pasta que contém o arquivo minidespejo e visitar o rastreador de bug agora?"
+    IDS_MPC_CRASH           "nimPlayer encerrado inesperadamente. Para nos ajudar a corrigir esse problema, envie este arquivo '%s' para nosso rastreador de bug.\n\nDeseja abrir a pasta que contém o arquivo minidespejo e visitar o rastreador de bug agora?"
     IDS_MPC_MINIDUMP_FAIL   "Falhou ao criar arquivo de despejo para '%s' (erro %d)"
     IDS_MAINFRM_DIR_TITLE   "Selecionar diretório"
     IDS_MAINFRM_DIR_CHECK   "Incluir subdiretórios"
@@ -3329,7 +3329,7 @@ BEGIN
     IDS_AG_REMOVING         "Removendo: "
     IDS_MAINFRM_134         "AVISO: CMainFrame::CloseMedia() chamado duas vezes ou mais\n"
     IDS_MAINFRM_135         "ERRO CRÍTICO: !!! Deve cancelar o encadeamento !!!"
-    IDS_MAINFRM_136         "MPC-BE em tela cheia exclusiva"
+    IDS_MAINFRM_136         "nimPlayer em tela cheia exclusiva"
     IDS_MAINFRM_137         "Formato desconhecido"
     IDS_MAINFRM_138         "Sub deslocamento: %ld"
     IDS_VOLUME_GAIN_INC     "Aumentar ganho de volume"
@@ -3359,7 +3359,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_CMD_USAGE           "Uso: mpc-be.exe ""pathname"" [opções]"
+    IDS_CMD_USAGE           "Uso: nimPlayer.exe ""pathname"" [opções]"
     IDS_CMD_PATHNAME        """pathname""\tO arquivo principal ou diretório a ser carregado\n(curingas permitidos)"
     IDS_CMD_HELP            "/help /h /?\tMostrar ajuda sobre opção linha de comando"
     IDS_CMD_DUB             "/dub ""dubname""\tCarregar um arquivo de áudio adicional"
@@ -4012,14 +4012,14 @@ BEGIN
     BEGIN
         BLOCK "041604b0"
         BEGIN
-            VALUE "Comments", "Portuguese (Brasil) language resource for MPC-BE"
+            VALUE "Comments", "Portuguese (Brasil) language resource for nimPlayer"
             VALUE "CompanyName", MPC_COMP_NAME_STR
-            VALUE "FileDescription", "Portuguese (Brasil) language resource for MPC-BE"
+            VALUE "FileDescription", "Portuguese (Brasil) language resource for nimPlayer"
             VALUE "FileVersion", MPC_VERSION_FULL_STR
             VALUE "InternalName", "mpc-be"
             VALUE "LegalCopyright", MPC_COPYRIGHT_STR
             VALUE "OriginalFilename", "mpcresources.br.dll"
-            VALUE "ProductName", "MPC-BE"
+            VALUE "ProductName", "nimPlayer"
             VALUE "ProductVersion", MPC_VERSION_STR
         END
     END

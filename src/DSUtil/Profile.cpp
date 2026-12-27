@@ -38,7 +38,12 @@ CStringW GetIniProgramDir()
 CStringW GetIniUserProfile()
 {
 	CStringW path = GetIniProgramDir();
-	const CStringW fname = ::PathFindFileNameW(path);
+	// the settings keep the place and name they have in MPC-BE
+#ifdef _WIN64
+	const CStringW fname = L"mpc-be64.ini";
+#else
+	const CStringW fname = L"mpc-be.ini";
+#endif
 
 	PWSTR pathRoamingAppData = nullptr;
 	HRESULT hr = SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &pathRoamingAppData);
@@ -55,6 +60,15 @@ CStringW GetIniUserProfile()
 CProfile::CProfile()
 {
 	CStringW path = GetIniProgramDir();
+	if (!::PathFileExistsW(path)) {
+		// the settings beside the program were named after mpc-be64.exe until build 50
+		const CStringW dir = path.Left(path.ReverseFind(L'\\') + 1);
+#ifdef _WIN64
+		::MoveFileExW(dir + L"mpc-be64.ini", path, 0);
+#else
+		::MoveFileExW(dir + L"mpc-be.ini", path, 0);
+#endif
+	}
 	if (::PathFileExistsW(path)) {
 		m_IniPath = path;
 		m_bIniProgDir = true;
