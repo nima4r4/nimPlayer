@@ -1807,6 +1807,13 @@ void CMainFrame::CreateFlyBar()
 	}
 }
 
+void CMainFrame::HideFullscreenBars()
+{
+	m_wndFullscreenBar.HideByUser();
+	FlyBarSetPos();
+	OSDBarSetPos();
+}
+
 bool CMainFrame::FlyBarSetPos()
 {
 	if (!m_wndFlyBar || !(::IsWindow(m_wndFlyBar.GetSafeHwnd()))) {
@@ -1814,7 +1821,8 @@ bool CMainFrame::FlyBarSetPos()
 	}
 
 	// while the mode changes, the window does not have its new place yet: the bar would jump
-	if (m_bFullScreenChangingMode || m_bIsMadVRExclusiveMode || m_bIsMPCVRExclusiveMode || !m_wndView.IsWindowVisible()) {
+	if (m_bFullScreenChangingMode || m_wndFullscreenBar.IsHiddenByUser()
+			|| m_bIsMadVRExclusiveMode || m_bIsMPCVRExclusiveMode || !m_wndView.IsWindowVisible()) {
 		if (m_wndFlyBar.IsWindowVisible()) {
 			m_wndFlyBar.ShowWindow(SW_HIDE);
 		}
@@ -4574,7 +4582,7 @@ void CMainFrame::OnUnInitMenuPopup(CMenu* pPopupMenu, UINT nFlags)
 	m_bLeftMouseDown = FALSE;
 }
 
-BOOL CMainFrame::OnMenu(CMenu* pMenu)
+BOOL CMainFrame::OnMenu(CMenu* pMenu, const CRect* pButton/* = nullptr*/)
 {
 	CheckPointer(pMenu, FALSE);
 
@@ -4594,7 +4602,13 @@ BOOL CMainFrame::OnMenu(CMenu* pMenu)
 
 	CPoint point;
 	GetCursorPos(&point);
-	pMenu->TrackPopupMenu(TPM_RIGHTBUTTON | TPM_NOANIMATION, point.x + 1, point.y + 1, this);
+	if (pButton) {
+		// always at the same place, below or above the button
+		TPMPARAMS params = { sizeof(params), *pButton };
+		::TrackPopupMenuEx(pMenu->m_hMenu, TPM_RIGHTBUTTON | TPM_NOANIMATION | TPM_VERTICAL, pButton->left, pButton->bottom, m_hWnd, &params);
+	} else {
+		pMenu->TrackPopupMenu(TPM_RIGHTBUTTON | TPM_NOANIMATION, point.x + 1, point.y + 1, this);
+	}
 
 	return TRUE;
 }
@@ -9571,7 +9585,15 @@ void CMainFrame::OnMenuNavJumpTo()
 void CMainFrame::OnMenuRecentFiles()
 {
 	SetupRecentFilesSubMenu();
-	OnMenu(&m_recentfilesMenu);
+
+	CPoint point;
+	GetCursorPos(&point);
+	if (auto pTileBar = dynamic_cast<CPlayerTileBar*>(CWnd::FromHandlePermanent(::WindowFromPoint(point)))) {
+		const CRect rect = pTileBar->GetFolderRect();
+		OnMenu(&m_recentfilesMenu, &rect);
+	} else {
+		OnMenu(&m_recentfilesMenu);
+	}
 }
 
 void CMainFrame::OnMenuFavorites()

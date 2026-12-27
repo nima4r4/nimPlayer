@@ -914,7 +914,7 @@ public:
 	afx_msg void OnInitMenuPopup(CMenu* pPopupMenu, UINT nIndex, BOOL bSysMenu);
 	afx_msg void OnUnInitMenuPopup(CMenu* pPopupMenu, UINT nFlags);
 
-	BOOL OnMenu(CMenu* pMenu);
+	BOOL OnMenu(CMenu* pMenu, const CRect* pButton = nullptr);
 	afx_msg void OnMenuPlayerShort();
 	afx_msg void OnMenuPlayerLong();
 	afx_msg void OnMenuFilters();
@@ -1258,6 +1258,7 @@ public:
 	bool		m_bStopTunerScan;
 
 	MPC_LOADSTATE GetLoadState() { return m_eMediaLoadState; }
+	void HideFullscreenBars();
 	void		SetLoadState(MPC_LOADSTATE iState);
 	void		SetPlayState(MPC_PLAYSTATE iState);
 	BOOL		CreateFullScreenWindow();

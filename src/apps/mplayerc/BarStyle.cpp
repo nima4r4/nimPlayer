@@ -55,7 +55,8 @@ namespace
 		"M5 18h14",
 		"M4 5h16v14H4zM4 8h16",
 		"M4 9h11v10H4zM8 9V5h12v10h-5",
-		"M6 6l12 12M18 6L6 18"
+		"M6 6l12 12M18 6L6 18",
+		"M6 6l6 6 6-6M5 18h14"
 	};
 
 	CStringA BeginSvg(const CSize& size, const COLORREF background)

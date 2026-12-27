@@ -78,12 +78,15 @@ class CFullscreenBar : public CWnd
 	bool m_bTrackingMouseLeave = false;
 	REFERENCE_TIME m_rtSeek    = 0; // position while dragging
 	ULONGLONG m_lastActivity   = 0;
+	bool m_bHiddenByUser       = false;
+	bool m_bLeftEdge           = false; // the mouse was away from the edges since then
 
 	bool CreateBar();
 	bool IsAllowed() const;
 	int GetBarHeight() const;
 	bool UpdateLayout();
 	bool UpdateVisibility();
+	bool IsMouseAtEdge() const;
 	void UpdateImages();
 	void PaintSeekBar(CDC& dc);
 
@@ -102,6 +105,9 @@ public:
 	// Opens the bar if the click is at the bottom edge or in the black area below the video.
 	bool OnFrameClick(const CPoint& screenPoint);
 	void Hide();
+	// The button "Hide": hides also the bar at the top, until the mouse is moved to the upper or lower edge of the screen.
+	void HideByUser();
+	bool IsHiddenByUser() const { return m_bHiddenByUser; }
 	void UpdateBeat(); // the heartbeats have moved
 	bool IsShown() const { return m_hWnd && IsWindowVisible(); }
 

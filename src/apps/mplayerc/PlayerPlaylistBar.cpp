@@ -915,7 +915,8 @@ void CPlayerPlaylistBar::AppendItem(CPlaylist& playlist, CPlaylistItem& item, co
 
 void CPlayerPlaylistBar::DurationThread(const HWND hWnd)
 {
-	::SetThreadPriority(::GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+	// also a low priority for the drive, the playback needs it more
+	::SetThreadPriority(::GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
 
 	ULONGLONG lastMessage = 0;
 	std::unique_lock<std::mutex> lock(m_durationMutex);
@@ -923,6 +924,11 @@ void CPlayerPlaylistBar::DurationThread(const HWND hWnd)
 		m_durationEvent.wait(lock, [this] { return m_bStopDurations || !m_durationQueue.empty(); });
 		if (m_bStopDurations) {
 			return;
+		}
+		if (m_pMainFrame->GetLoadState() == MLS_LOADING) {
+			// first the video
+			m_durationEvent.wait_for(lock, std::chrono::milliseconds(200), [this] { return m_bStopDurations; });
+			continue;
 		}
 		const std::wstring path = std::move(m_durationQueue.front());
 		m_durationQueue.pop_front();
@@ -1443,7 +1449,7 @@ void CPlayerPlaylistBar::SetHiddenDueToFullscreen(bool bHiddenDueToFullscreen)
 	m_bHiddenDueToFullscreen = bHiddenDueToFullscreen;
 }
 
-void CPlayerPlaylistBar::AddItem(std::list<CString>& fns, CSubtitleItemList* subs)
+void CPlayerPlaylistBar::AddItem(std::list<CString>& fns, CSubtitleItemList* subs, const bool bInFolder/* = false*/)
 {
 	CPlaylistItem pli;
 
@@ -1463,7 +1469,9 @@ void CPlayerPlaylistBar::AddItem(std::list<CString>& fns, CSubtitleItemList* sub
 
 	const CAppSettings& s = AfxGetAppSettings();
 
-	pli.AutoLoadFiles();
+	if (!bInFolder) {
+		pli.AutoLoadFiles(); // otherwise GetCurOMD does this
+	}
 	if (pli.m_auds.empty() && s.bPlaylistDetermineDuration) {
 		// Get the title and duration of a YouTube video.
 		// If you have network problems, the player may freeze for 10 seconds.
@@ -1488,7 +1496,8 @@ void CPlayerPlaylistBar::AddItem(std::list<CString>& fns, CSubtitleItemList* sub
 	AppendItem(curPlayList, pli, s.bPlaylistDetermineDuration);
 }
 
-static bool SearchFiles(CString path, std::list<CString>& sl, bool bSingleElement)
+// cueNames: names of the cue sheets in the folder, lower case without extension
+static bool SearchFiles(CString path, std::list<CString>& sl, bool bSingleElement, std::set<CString>& cueNames)
 {
 	if (path.Find(L"://") >= 0
 			|| !::PathIsDirectoryW(path)) {
@@ -1511,12 +1520,15 @@ static bool SearchFiles(CString path, std::list<CString>& sl, bool bSingleElemen
 				if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
 					if (bSingleElement
 							&& (_wcsicmp(fd.cFileName, L"VIDEO_TS") == 0 || _wcsicmp(fd.cFileName, L"BDMV") == 0)) {
-						SearchFiles(path + fd.cFileName, sl, bSingleElement);
+						SearchFiles(path + fd.cFileName, sl, bSingleElement, cueNames);
 					}
 					continue;
 				}
 
 				const CString ext = GetFileExt(fd.cFileName).MakeLower();
+				if (ext == L".cue") {
+					cueNames.emplace(GetRemoveFileExt(fd.cFileName).MakeLower());
+				}
 				if (mf.FindExt(ext)) {
 					for (auto& mfc : mf) {
 						/* playlist files are skipped when playing the contents of an entire directory */
@@ -1548,11 +1560,11 @@ static bool SearchFiles(CString path, std::list<CString>& sl, bool bSingleElemen
 		   || sl.size() == 0 && mask.FindOneOf(L"?*") >= 0);
 }
 
-void CPlayerPlaylistBar::ParsePlayList(CString fn, CSubtitleItemList* subs, bool bCheck/* = true*/)
+void CPlayerPlaylistBar::ParsePlayList(CString fn, CSubtitleItemList* subs, bool bCheck/* = true*/, const bool bInFolder/* = false*/)
 {
 	std::list<CString> sl;
 	sl.emplace_back(fn);
-	ParsePlayList(sl, subs, bCheck);
+	ParsePlayList(sl, subs, bCheck, bInFolder);
 }
 
 // Resolve .lnk and .url files.
@@ -1608,7 +1620,7 @@ void CPlayerPlaylistBar::ResolveLinkFiles(std::list<CString> &fns)
 	}
 }
 
-void CPlayerPlaylistBar::ParsePlayList(std::list<CString>& fns, CSubtitleItemList* subs, bool bCheck/* = true*/)
+void CPlayerPlaylistBar::ParsePlayList(std::list<CString>& fns, CSubtitleItemList* subs, bool bCheck/* = true*/, const bool bInFolder/* = false*/)
 {
 	if (fns.empty()) {
 		return;
@@ -1620,7 +1632,8 @@ void CPlayerPlaylistBar::ParsePlayList(std::list<CString>& fns, CSubtitleItemLis
 
 	if (bCheck && !YT_DLP::CheckVideoURL(fns.front())) {
 		std::list<CString> sl;
-		if (SearchFiles(fns.front(), sl, m_bSingleElement)) {
+		std::set<CString> cueNames;
+		if (!bInFolder && SearchFiles(fns.front(), sl, m_bSingleElement, cueNames)) {
 			bool bDVD_BD = false;
 			for (const auto& fn : sl) {
 				if (m_pMainFrame->IsBDStartFile(fn) || m_pMainFrame->IsDVDStartFile(fn)) {
@@ -1636,7 +1649,9 @@ void CPlayerPlaylistBar::ParsePlayList(std::list<CString>& fns, CSubtitleItemLis
 					subs = nullptr;
 				}
 				for (const auto& fn : sl) {
-					ParsePlayList(fn, subs);
+					// a cue sheet has the title of the file
+					const bool bCue = !cueNames.empty() && cueNames.count(GetRemoveFileExt(GetFileName(fn)).MakeLower()) > 0;
+					ParsePlayList(fn, subs, true, !bCue && (!subs || subs->empty()));
 				}
 				return;
 			}
@@ -2510,11 +2525,12 @@ void CPlayerPlaylistBar::Remove(const std::vector<int>& selected, const bool bDe
 	}
 }
 
-void CPlayerPlaylistBar::CollectFiles(const CPlaylistItem& item, std::list<CString>& fns)
+void CPlayerPlaylistBar::CollectFiles(CPlaylistItem item, std::list<CString>& fns)
 {
 	if (item.m_type != CPlaylistItem::file || item.m_bDirectory || !item.m_fi.Valid()) {
 		return;
 	}
+	item.AutoLoadFiles(); // not known yet if the item was not played
 
 	const CStringW ext = item.m_fi.GetExt().MakeLower();
 	if (ext == L".ifo" || ext == L".bdmv" || ext == L".mpls") {
@@ -2825,6 +2841,7 @@ static void CorrectPaths(std::list<CString>& fns)
 void CPlayerPlaylistBar::Append(std::list<CString>& fns, const bool bMulti, CSubtitleItemList* subs/* = nullptr*/, bool bCheck/* = true*/)
 {
 	const INT_PTR idx = curPlayList.GetCount();
+	const bool bFolder = !fns.empty() && ::PathIsDirectoryW(fns.front());
 
 	CorrectPaths(fns);
 
@@ -2860,8 +2877,13 @@ void CPlayerPlaylistBar::Append(std::list<CString>& fns, const bool bMulti, CSub
 	Refresh();
 	if (IsPlayingHere()) {
 		ShowFollowing(curPlayList.GetPos()); // not the added files
+	} else if (curPlayList.m_nSelected_idx != INT_MAX) {
+		ShowFollowing(FindByOrder(curPlayList.m_nSelected_idx + 1));
+	} else if (!idx && bFolder) {
+		// A new list of a folder starts at its top. With groups the first file of the folder can be anywhere in the list.
+		ShowFollowing(curPlayList.GetHeadPosition());
 	} else {
-		EnsureVisible(FindByOrder((int)(curPlayList.m_nSelected_idx != INT_MAX ? curPlayList.m_nSelected_idx + 1 : idx)));
+		ShowFollowing(FindByOrder((int)idx));
 	}
 	if (!idx && AfxGetAppSettings().bShufflePlaylistItems && GetCount() > 2) {
 		SetNext();
@@ -2943,6 +2965,7 @@ void CPlayerPlaylistBar::Append(const CStringW& vdn, const CStringW& adn, const 
 
 void CPlayerPlaylistBar::SetupList()
 {
+	m_list.SetRedraw(FALSE);
 	m_list.DeleteAllItems();
 	m_groups.clear();
 
@@ -2990,6 +3013,8 @@ void CPlayerPlaylistBar::SetupList()
 		m_list.SetItemText(i, COL_TIME, pli.GetLabel(1));
 		i++;
 	}
+	m_list.SetRedraw();
+	m_list.Invalidate();
 }
 
 bool CPlayerPlaylistBar::IsGrouped()
@@ -3133,19 +3158,29 @@ bool CPlayerPlaylistBar::IsPlayingHere()
 void CPlayerPlaylistBar::ShowFollowing(POSITION pos)
 {
 	EnsureVisible(pos);
+	ScrollToFollowing(pos);
+	m_anchorPos = pos;
+	m_anchorTop = m_list.GetTopIndex();
+}
 
-	int index = pos ? FindItem(pos) : -1;
+// Row of the item. If its group is collapsed, this is the header of the group.
+int CPlayerPlaylistBar::FindRow(POSITION pos)
+{
+	const int index = pos ? FindItem(pos) : -1;
 	if (pos && index < 0 && IsGrouped()) {
-		// the group stays collapsed, show its header
 		const int group = GetGroupIndex(curPlayList.GetAt(pos));
-		for (int i = 0; i < m_list.GetItemCount() && index < 0; i++) {
+		for (int i = 0; i < m_list.GetItemCount(); i++) {
 			if (GetHeaderGroup(i) == group) {
-				index = i;
-				m_list.EnsureVisible(i, FALSE);
+				return i;
 			}
 		}
-		m_list.Invalidate();
 	}
+	return index;
+}
+
+void CPlayerPlaylistBar::ScrollToFollowing(POSITION pos)
+{
+	const int index = FindRow(pos);
 	// a few videos before it stay visible, but at most half of the list
 	constexpr int previous = 5;
 	int first = index;
@@ -3158,6 +3193,7 @@ void CPlayerPlaylistBar::ShowFollowing(POSITION pos)
 	CRect rc;
 	if (index >= 0 && rows != 0 && m_list.GetItemRect(index, &rc, LVIR_BOUNDS)) {
 		m_list.Scroll(CSize(0, rows * rc.Height())); // the list stops at its end
+		m_list.Invalidate();
 	}
 }
 
@@ -3606,6 +3642,10 @@ void CPlayerPlaylistBar::ResizeListColumn()
 	if (::IsWindow(m_list.m_hWnd)) {
 		const auto& s = AfxGetAppSettings();
 
+		// the list still shows the current video if it was not scrolled since then
+		const int rows = m_list.GetCountPerPage();
+		const bool bAnchor = m_anchorPos && m_anchorPos == curPlayList.GetPos() && m_list.GetTopIndex() == m_anchorTop;
+
 		CRect r;
 		GetClientRect(&r);
 		r.top += GetHeaderHeight();
@@ -3645,6 +3685,11 @@ void CPlayerPlaylistBar::ResizeListColumn()
 			m_list.SetRedraw();
 		} else {
 			UninitializeCoolSB(m_list.m_hWnd);
+		}
+
+		if (bAnchor && m_list.GetCountPerPage() != rows) {
+			ScrollToFollowing(m_anchorPos);
+			m_anchorTop = m_list.GetTopIndex();
 		}
 	}
 }

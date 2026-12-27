@@ -45,14 +45,15 @@ class CPlayerTileBar : public CWnd
 		PART_FOLDERS,    // small tile with an arrow, opens the list with the other folders
 		PART_PLAYLIST,
 		PART_FULLSCREEN,
+		PART_HIDE,       // only in fullscreen, hides the bars
 		PART_MUTE,       // small tile next to the volume
 		PART_VOLUME,
 		PART_COUNT
 	};
 	static constexpr int TILE_COUNT = PART_VOLUME;
-	static constexpr int TEXT_TILE_COUNT = TILE_COUNT - 2; // tiles with a text
 
 	CMainFrame*  m_pMainFrame;
+	const bool   m_bHideTile; // the bar has the tile "Hide"
 
 	CRect        m_rects[PART_COUNT];
 	CRect        m_rcIcons[TILE_COUNT];
@@ -91,6 +92,7 @@ class CPlayerTileBar : public CWnd
 	bool IsPartEnabled(const part_t part) const;
 	bool IsPartOn(const part_t part) const;
 	static bool HasText(const part_t part) { return part != PART_FOLDERS && part != PART_MUTE; }
+	bool IsPartUsed(const part_t part) const { return part != PART_HIDE || m_bHideTile; }
 	state_t GetState() const;
 
 	CString GetVolumeText() const;
@@ -109,7 +111,7 @@ class CPlayerTileBar : public CWnd
 	void SetVolumeFromPoint(const CPoint& point);
 
 public:
-	CPlayerTileBar(CMainFrame* pMainFrame);
+	CPlayerTileBar(CMainFrame* pMainFrame, const bool bHideTile = false);
 
 	bool CreateBar(CWnd* pToolBar);
 	// "position / duration"

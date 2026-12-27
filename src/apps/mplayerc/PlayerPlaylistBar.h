@@ -150,15 +150,17 @@ private:
 	int m_nTimeColWidth = 0;
 	void ResizeListColumn();
 
-	void AddItem(std::list<CString>& fns, CSubtitleItemList* subs);
-	void ParsePlayList(CString fn, CSubtitleItemList* subs, bool bCheck = true);
-	void ParsePlayList(std::list<CString>& fns, CSubtitleItemList* subs, bool bCheck = true);
+	// bInFolder: the file was found in a folder. Files that belong to it (subtitles, audio) are searched when it is opened,
+	// that takes too long for each file of a large folder.
+	void AddItem(std::list<CString>& fns, CSubtitleItemList* subs, const bool bInFolder = false);
+	void ParsePlayList(CString fn, CSubtitleItemList* subs, bool bCheck = true, const bool bInFolder = false);
+	void ParsePlayList(std::list<CString>& fns, CSubtitleItemList* subs, bool bCheck = true, const bool bInFolder = false);
 	void ResolveLinkFiles(std::list<CString> &fns);
 
 	bool ParseMPCPlayList(const CString& fn);
 	POSITION FindItemById(const UINT id, size_t& index);
 	void SavePlaylist(const size_t index);
-	static void CollectFiles(const CPlaylistItem& item, std::list<CString>& fns);
+	static void CollectFiles(CPlaylistItem item, std::list<CString>& fns);
 	bool SaveMPCPlayList(const CString& fn, const UINT e, const bool bRemovePath, const bool bSavePositions = false);
 
 	bool ParseM3UPlayList(CString fn);
@@ -171,6 +173,10 @@ private:
 	void EnsureVisible(POSITION pos, bool bMatchPos = true);
 	void ShowFollowing(POSITION pos);
 	void ShowCurrent(POSITION other);
+	int FindRow(POSITION pos);
+	void ScrollToFollowing(POSITION pos);
+	POSITION m_anchorPos = nullptr; // the last item of ShowFollowing
+	int m_anchorTop = -1;           // and the first visible row at that time
 	bool IsPlayingHere();
 
 	// Groups, see playlist_group_t. The headers are items of the list without a POSITION, the items of a collapsed group are not in the list.

@@ -3068,6 +3068,8 @@ BEGIN
     IDS_TILE_MUTE "Mute"
     IDS_TILE_JUMP_BACKWARD "%d seconds back (right click: change)"
     IDS_TILE_JUMP_FORWARD "%d seconds forward (right click: change)"
+    IDS_TILE_HIDE "Hide"
+    IDS_TILE_HIDE_TIP "Hide the bars (back: move the mouse to the upper or lower edge)"
     IDS_JUMPBUTTON_SECONDS "%d seconds"
     IDS_AG_JUMPBUTTON_BACKWARD "Jump back (button in the control bar)"
     IDS_AG_JUMPBUTTON_FORWARD "Jump forward (button in the control bar)"

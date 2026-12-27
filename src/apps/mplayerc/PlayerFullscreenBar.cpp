@@ -62,7 +62,7 @@ IMPLEMENT_DYNAMIC(CFullscreenBar, CWnd)
 
 CFullscreenBar::CFullscreenBar(CMainFrame* pMainFrame)
 	: m_pMainFrame(pMainFrame)
-	, m_tileBar(pMainFrame)
+	, m_tileBar(pMainFrame, true)
 {
 }
 
@@ -154,6 +154,7 @@ bool CFullscreenBar::Show()
 		return false;
 	}
 
+	m_bHiddenByUser = false;
 	m_hot = m_pressed = PART_NONE;
 	m_lastActivity = GetTickCount64();
 	// the timer shows the bar later if this is not possible yet
@@ -171,8 +172,28 @@ bool CFullscreenBar::UpdateVisibility()
 	return bShow;
 }
 
+bool CFullscreenBar::IsMouseAtEdge() const
+{
+	CPoint point;
+	GetCursorPos(&point);
+	CRect rc;
+	m_pMainFrame->GetWindowRect(&rc);
+	return rc.PtInRect(point) && (point.y < rc.top + 3 || point.y >= rc.bottom - 3);
+}
+
+void CFullscreenBar::HideByUser()
+{
+	Hide();
+	if (m_hWnd) {
+		m_bHiddenByUser = true;
+		m_bLeftEdge = !IsMouseAtEdge();
+		SetTimer(TIMER_UPDATE, 100, nullptr); // waits for the mouse
+	}
+}
+
 void CFullscreenBar::Hide()
 {
+	m_bHiddenByUser = false;
 	if (m_hWnd) {
 		KillTimer(TIMER_UPDATE);
 		if (GetCapture() == this) {
@@ -363,7 +384,7 @@ void CFullscreenBar::Execute(const part_t part)
 		}
 		return;
 	case PART_CLOSE:
-		Hide();
+		m_pMainFrame->HideFullscreenBars();
 		return;
 	default:
 		return;
@@ -519,6 +540,17 @@ void CFullscreenBar::OnTimer(UINT_PTR nIDEvent)
 {
 	if (nIDEvent != TIMER_UPDATE) {
 		__super::OnTimer(nIDEvent);
+		return;
+	}
+
+	if (m_bHiddenByUser) {
+		if (!m_pMainFrame->m_bFullScreen || !AfxGetAppSettings().bFullscreenBar) {
+			Hide();
+		} else if (!IsMouseAtEdge()) {
+			m_bLeftEdge = true;
+		} else if (m_bLeftEdge && m_pMainFrame->IsWindowEnabled()) {
+			Show();
+		}
 		return;
 	}
 

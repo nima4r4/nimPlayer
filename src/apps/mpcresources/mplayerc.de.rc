@@ -3055,6 +3055,8 @@ BEGIN
     IDS_TILE_MUTE "Stumm"
     IDS_TILE_JUMP_BACKWARD "%d Sekunden zurück (Rechtsklick: ändern)"
     IDS_TILE_JUMP_FORWARD "%d Sekunden vor (Rechtsklick: ändern)"
+    IDS_TILE_HIDE "Ausblenden"
+    IDS_TILE_HIDE_TIP "Leisten ausblenden (zurück: Maus an den oberen oder unteren Rand)"
     IDS_JUMPBUTTON_SECONDS "%d Sekunden"
     IDS_AG_JUMPBUTTON_BACKWARD "Zurückspringen (Knopf in der Leiste)"
     IDS_AG_JUMPBUTTON_FORWARD "Vorspringen (Knopf in der Leiste)"
