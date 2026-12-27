@@ -153,6 +153,7 @@ private:
 	// bInFolder: the file was found in a folder. Files that belong to it (subtitles, audio) are searched when it is opened,
 	// that takes too long for each file of a large folder.
 	void AddItem(std::list<CString>& fns, CSubtitleItemList* subs, const bool bInFolder = false);
+	bool m_bManyFiles = false; // the same for a list of files
 	void ParsePlayList(CString fn, CSubtitleItemList* subs, bool bCheck = true, const bool bInFolder = false);
 	void ParsePlayList(std::list<CString>& fns, CSubtitleItemList* subs, bool bCheck = true, const bool bInFolder = false);
 	void ResolveLinkFiles(std::list<CString> &fns);

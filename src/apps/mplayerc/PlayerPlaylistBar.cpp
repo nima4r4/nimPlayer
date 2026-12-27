@@ -1469,7 +1469,7 @@ void CPlayerPlaylistBar::AddItem(std::list<CString>& fns, CSubtitleItemList* sub
 
 	const CAppSettings& s = AfxGetAppSettings();
 
-	if (!bInFolder) {
+	if (!bInFolder && (!m_bManyFiles || ::PathFileExistsW(GetRenameFileExt(pli.m_fi.GetPath(), L".cue")))) {
 		pli.AutoLoadFiles(); // otherwise GetCurOMD does this
 	}
 	if (pli.m_auds.empty() && s.bPlaylistDetermineDuration) {
@@ -1705,7 +1705,7 @@ void CPlayerPlaylistBar::ParsePlayList(std::list<CString>& fns, CSubtitleItemLis
 		}
 	}
 
-	AddItem(fns, subs);
+	AddItem(fns, subs, bInFolder);
 }
 
 static CString CombinePath(CStringW base, const CStringW& relative)
@@ -2867,9 +2867,11 @@ void CPlayerPlaylistBar::Append(std::list<CString>& fns, const bool bMulti, CSub
 	if (bMulti) {
 		ASSERT(subs == nullptr || subs->size() == 0);
 
+		m_bManyFiles = fns.size() > 1;
 		for (const auto& fn : fns) {
 			ParsePlayList(fn, nullptr, bCheck);
 		}
+		m_bManyFiles = false;
 	} else {
 		ParsePlayList(fns, subs, bCheck);
 	}
