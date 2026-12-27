@@ -51,7 +51,7 @@
     When using TortoiseGit
       a) Navigate to the folder where you want to place the local copy of the repository (e.g: C:\repos).
       b) Right-click on that directory and choose "Git Clone".
-      c) Put https://github.com/Aleksoid1978/MPC-BE.git in "URL", сheck the "Recursive" and press OK.
+      c) Put https://github.com/Aleksoid1978/MPC-BE.git in "URL", check the "Recursive" and press OK.
       d) Wait for the source code to be downloaded.
     When using Git CMD
       a) Run Git CMD, CD "c:\repos"
@@ -69,11 +69,11 @@
     When using TortoiseGit
       a) Navigate to the "C:\repos".
       b) Select MPC-BE folder, right-click, choose "TortoiseGit > Pull.." and press OK.
-      с) Wait for the source code to be updated.
+      c) Wait for the source code to be updated.
     When using Git CMD
       a) Run Git CMD, CD "c:\repos\MPC-BE".
       b) Run command "git pull". Wait for the source code to be updated.
-      с) Wait for the source code to be updated.
+      c) Wait for the source code to be updated.
   5.2. Update submodules
     When using TortoiseGit
       a) Navigate to the "C:\repos".

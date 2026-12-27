@@ -1445,7 +1445,7 @@ Improved operation of D3D11 Copy Back and NVDEC decoders in some situations.
 Added support for MEDIASUBTYPE_av01.
 
 VideoRenderers
-Сolor management now works for 10-bit surfaces as well.
+Color management now works for 10-bit surfaces as well.
 
 Subtitles
 Subtitle delay is now applied on pause.
@@ -2865,7 +2865,7 @@ Added experimental support for FLAC MP4.
 
 MatroskaSplitter
 Added support for reading tag "3d-plane" and export properties "stereo_subtitle_offset_ids".
-Added parsing and export Colour Format и SMPTE 2086(HDR) mastering data.
+Added parsing and export Colour Format and SMPTE 2086(HDR) mastering data.
 
 Muxers
 Updated code of muxers (thanks to project MPC-HC).
@@ -3750,7 +3750,7 @@ Added (+):
 	+ MPEGSplitter - added support for files with 'IMKH' header (DVR records in MPEG-PS format);
 	+ Null Video Renderer (Uncompressed) - added support for 'NV12', 'AYUV', 'YV16', 'YV24';
 	+ RawVideoSplitter - added support for 'YUV4MPEG2';
-	+ RawVideoSplitter - added partial support for черно-белых and 4:1:1 y4m files;
+	+ RawVideoSplitter - added partial support for black and white and 4:1:1 y4m files;
 	+ VSFilter - added AV Source/AV Splitter support for the auto-load option;
 	+ VSFilter - added support for NV12;
 	+ VSFilter - added support for scaling PGS/DVB subtitles;
@@ -4018,7 +4018,7 @@ Changes (*):
 	* MpegSplitter: added the possibility to open video streams without timestamps (which occurs on sattelite TV and IPTV);
 	* MpegSplitter: optimized handling of IPTV;
 	* MpegSplitter: improved detection of AAC/MpegAudio;
-	* MpegSplitter: speeded up opening of BD structure, fixed playback of сшитых BD;
+	* MpegSplitter: speeded up opening of BD structure, fixed playback of joined BD;
 	* MpaSplitter: the duration is displayed during playback of links to files;
 	* MPCVideoDec: improved VC1 DXVA decoder;
 	* MPCVideoDec: removed the "Resize Method" option;
@@ -4202,7 +4202,7 @@ Changes (*):
 	* Priority control: now only the Splitters that have a compatible MediaType are shown for the formats;
 	* MPEGSplitter: increased queue depth for audio and subtitle tracks;
 	* Smoother movement of the preview window. Added event handlers for middle mouse button click (enable/disable preview) and scroll (cursor/preview movement by 5 pixels; by 1 with Ctrl, by 10 with Shift) when the cursor is over the seekbar;
-	* Shaders' code is moved to the Shaders folder which is created either in the profile, if the settings are saved in the registry, or in the player's .ЕХЕ folder, if the settings are saved in an .INI file;
+	* Shaders' code is moved to the Shaders folder which is created either in the profile, if the settings are saved in the registry, or in the player's .EXE folder, if the settings are saved in an .INI file;
 	* File opening dialog now monitors the clipboard and automatically substitutes the link on Youtube or Vimeo if one is found;
 	* MPCVideoDecFilter: changing "Output formats" on the fly now works for VMR renderers, too;
 	* EVR Custom now applies AR changes on the fly, it also adjusts FPS on the fly if it changes in the input's MediaType;
@@ -4221,7 +4221,7 @@ Changes (*):
 	* Improved DXVA2 mode detection for several decoders (AcrSoft and Cyberlink);
 	* Removed .smi extension from the Real Script group;
 	* DXVA1 indication now works for any renderer;
-	* OSD: "Segoe UI" font is now used by default instead of "Calibri" for Windows Vistа and newer systems;
+	* OSD: "Segoe UI" font is now used by default instead of "Calibri" for Windows Vista and newer systems;
 	* The FIRST added element becomes active and highlighted upon adding files to the playlist;
 	* MPC-BE playlist: improved Drag'n'Drop DVD/BD support;
 	* Support for ShellExt registration when launching from the command line with parameters for [un]registering file associations. Now ShellExt are registered on program [un]install;
@@ -4257,7 +4257,7 @@ Changes (*):
 Fixes (!):
 	! Software video decoder: changed the method of transferring active codecs list to the decoder;
 	! Tracking AR changes not only in the stream, but also according to video size;
-	! 1920х1080 video size was determined incorrectly;
+	! 1920x1080 video size was determined incorrectly;
 	! YouTube: now the time left is displayed in a usual hh:mm:ss way in the file saving dialog;
 	! Youtube parser: eliminated false positives and link opening problems;
 	! MpaDecFilter lost the sound on decoding error and further try tore-initialize ffmpeg decoder;
@@ -4388,7 +4388,7 @@ Changes (*):
 	* Correct setting mouse cursor for filters' settings, now the hand (IDC_HAND) is set only for relevant elements;
 	* Changed algorighm of UTF-8 recognition;
 	* Improved background painting for VolumeCtrl;
-	* Checking toolbar и flybar for correct sizes;
+	* Checking toolbar and flybar for correct sizes;
 	* Transparency in logos and external images is rendered correctly;
 	* DXVA H.264 - improved supported video check for DXVA decoding;
 	* Weakened restriction on frame size for Nvidia GTX 660Ti;
@@ -4423,7 +4423,7 @@ Changes (*):
 	 ... and many more.
 
 Fixes (!):
-	! HDMV(PGS) субтитры - fixed several problems leading to runtime errors;
+	! HDMV(PGS) subtitles - fixed several problems leading to runtime errors;
 	! Fixed subtitles handling;
 	! DVB subtitles parser: parsing PAGE was not fully correct;
 	! AudioSwitcher: fixed overflow (which could result in stutter and crash on some WavPack tracks);
@@ -4448,7 +4448,7 @@ Fixes (!):
 	! Subtitles were not shown when using ffdshow video decoder & subtitle filter;
 	! FLACSource - problem opening corrupt files;
 	! SaveAs - removing "incorrect" characters - only for files from youtube;
-	! Subtitles' option "Всегда использовать внешние субтитры как основные" did not work when internal track selection logic was disabled;
+	! Subtitles' option "Always use external subtitles as the main ones" did not work when internal track selection logic was disabled;
 	! Opening some ANSI/ASCII files;
 	! MPEGSplitter - sometimes not all data were read from Packetized Elementary Stream (PES) header;
 	! Language switching - buttons' tooltips language was not changed in Win 7'spreview in the taskbar;

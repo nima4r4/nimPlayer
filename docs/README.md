@@ -1,14 +1,4 @@
-# Media Player Classic - Black Edition (MPC-BE)
----
-
-MPC-BE – универсальный проигрыватель аудио и видеофайлов для операционной системы Windows.
-Этот проект имеет свою независимую разработку на базе оригинального кода «Media Player Classic» (Gabest) и «Media Player Classic - Home Cinema» (Casimir666).
-
-## Системные требования:
-* Процессор с поддержкой SSE2
-* Видеокарта с поддержкой DirectX9.0c (PS 3.0)
-* Windows 7, 8, 8.1, 10, 11 32-bit/64-bit
-
+# About MPC-BE, the base of nimPlayer
 ---
 
 MPC-BE is a free and open source audio and video player for Windows.
