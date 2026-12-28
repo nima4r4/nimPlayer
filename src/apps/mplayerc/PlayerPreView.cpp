@@ -263,8 +263,8 @@ void CPreView::SetWindowSize()
 	GetParent()->GetClientRect(&wr);
 
 	int w = (mi.rcWork.right - mi.rcWork.left) * m_relativeSize / 100;
-	// the preview size should not be larger than half size of the main window, but not less than 160
-	w = std::max(160, std::min(w, wr.Width() / 2));
+	// not more than 3/8 of the main window, but not less than 120
+	w = std::max(120, std::min(w, wr.Width() * 3 / 8));
 
 	int h;
 	if (m_bFlat) {

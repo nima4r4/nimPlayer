@@ -78,6 +78,8 @@ class CFullscreenBar : public CWnd
 	bool m_bTrackingMouseLeave = false;
 	REFERENCE_TIME m_rtSeek    = 0; // position while dragging
 	ULONGLONG m_lastActivity   = 0;
+	REFERENCE_TIME m_rtPreview = -1; // position of the preview picture, -1: this bar does not show it
+	bool m_bPreviewTimer       = false;
 	bool m_bHiddenByUser       = false;
 	bool m_bLeftEdge           = false; // the mouse was away from the edges since then
 
@@ -89,6 +91,8 @@ class CFullscreenBar : public CWnd
 	bool IsMouseAtEdge() const;
 	void UpdateImages();
 	void PaintSeekBar(CDC& dc);
+	void UpdatePreview(const CPoint& point);
+	void HidePreview();
 
 	part_t HitTest(const CPoint& point) const;
 	REFERENCE_TIME GetDuration() const;

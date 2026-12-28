@@ -54,6 +54,8 @@
 #define ID_PLSMENU_GROUP_EXPAND    2030
 #define ID_PLSMENU_GROUP_COLLAPSE  2031
 
+#define TIMER_REGROUP              3 // 1 and 2 are used while dragging
+
 static WCHAR LastChar(const CStringW& str)
 {
 	int len = str.GetLength();
@@ -747,6 +749,7 @@ void CPlaylist::SortIntoGroups(const int mode)
 			items[i].path = pli.m_fi.GetPath();
 		}
 		items[i].info = { pli.m_size, pli.m_time };
+		items[i].length = pli.m_duration;
 	}
 
 	std::vector<POSITION> sorted;
@@ -897,14 +900,25 @@ void CPlayerPlaylistBar::AppendItem(CPlaylist& playlist, CPlaylistItem& item, co
 {
 	playlist.Append(item);
 
-	if (!bParseDuration || item.m_duration || !item.m_fi.Valid() || ::PathIsURLW(item.m_fi)) {
+	if (bParseDuration) {
+		QueueDuration(item);
+	}
+}
+
+void CPlayerPlaylistBar::QueueDuration(const CPlaylistItem& item)
+{
+	if (item.m_duration || item.m_type != CPlaylistItem::file || !item.m_fi.Valid() || ::PathIsURLW(item.m_fi)) {
 		return;
 	}
 
 	// Large folders take many seconds, so the files are examined in another thread.
 	{
+		const std::wstring path = item.m_fi.GetPath().GetString();
 		std::lock_guard<std::mutex> lock(m_durationMutex);
-		m_durationQueue.emplace_back(item.m_fi.GetPath().GetString());
+		if (!m_durationRequested.emplace(path).second) {
+			return;
+		}
+		m_durationQueue.emplace_back(path);
 	}
 	if (m_durationThread.joinable()) {
 		m_durationEvent.notify_one();
@@ -951,6 +965,7 @@ void CPlayerPlaylistBar::DurationThread(const HWND hWnd)
 		lock.lock();
 		if (duration > 0) {
 			m_durations[path] = duration * 10000LL;
+			m_durationRequested.erase(path);
 		}
 		// not a message for each file, the whole list is searched each time
 		const ULONGLONG now = ::GetTickCount64();
@@ -998,6 +1013,9 @@ LRESULT CPlayerPlaylistBar::OnDurations(WPARAM wParam, LPARAM lParam)
 			}
 		}
 		CWnd::Invalidate(FALSE); // the total time below the list
+		if (IsGroupedByLength()) {
+			ScheduleRegroup();
+		}
 	}
 
 	return 0;
@@ -2977,6 +2995,9 @@ void CPlayerPlaylistBar::SetupList()
 	const int  mode     = AfxGetAppSettings().nPlaylistGroup;
 	if (bGrouped) {
 		CWaitCursor wait;
+		if (mode == PLAYLIST_GROUP_LENGTH) {
+			RequestLengths();
+		}
 		PlayList.SortIntoGroups(mode);
 
 		for (POSITION pos = PlayList.GetHeadPosition(); pos;) {
@@ -2989,6 +3010,7 @@ void CPlayerPlaylistBar::SetupList()
 			}
 			m_groups.back().count++;
 			m_groups.back().size += std::max(pli.m_size, 0LL);
+			m_groups.back().length += pli.m_duration;
 		}
 	}
 
@@ -3092,6 +3114,98 @@ void CPlayerPlaylistBar::CollapseGroups(const bool bCollapse)
 			m_collapsedGroups.insert(group.index);
 		}
 	}
+}
+
+bool CPlayerPlaylistBar::IsGroupedByLength()
+{
+	return AfxGetAppSettings().nPlaylistGroup == PLAYLIST_GROUP_LENGTH && IsGrouped();
+}
+
+void CPlayerPlaylistBar::RequestLengths()
+{
+	for (POSITION pos = curPlayList.GetHeadPosition(); pos;) {
+		QueueDuration(curPlayList.GetNext(pos));
+	}
+}
+
+void CPlayerPlaylistBar::ScheduleRegroup()
+{
+	if (!m_bRegroupTimer) {
+		m_bRegroupTimer = SetTimer(TIMER_REGROUP, std::max(1000U, m_regroupDelay), nullptr) != 0;
+	}
+}
+
+// Sorts the videos again when their lengths are known, the visible part of the list and the selection stay the same.
+void CPlayerPlaylistBar::Regroup()
+{
+	if (m_bEdit || m_bDragging || m_bDrawDragImage || bTMenuPopup) {
+		return; // the timer tries it again
+	}
+	KillTimer(TIMER_REGROUP);
+	m_bRegroupTimer = false;
+	if (!IsGroupedByLength()) {
+		return;
+	}
+	const ULONGLONG start = ::GetTickCount64();
+
+	const int top  = m_list.GetTopIndex();
+	const int page = m_list.GetCountPerPage();
+	const POSITION playing = curPlayList.GetPos();
+	bool bPlayingVisible = false;
+	POSITION anchor = nullptr; // a visible video that does not move to another group
+	int offset = 0;
+	std::set<POSITION> selected;
+	POSITION focused = nullptr;
+	for (int i = 0, count = m_list.GetItemCount(); i < count; i++) {
+		const POSITION pos = FindPos(i);
+		if (!pos) {
+			continue;
+		}
+		const UINT state = m_list.GetItemState(i, LVIS_SELECTED | LVIS_FOCUSED);
+		if (state & LVIS_SELECTED) {
+			selected.emplace(pos);
+		}
+		if (state & LVIS_FOCUSED) {
+			focused = pos;
+		}
+		if (i >= top && i < top + page) {
+			bPlayingVisible = bPlayingVisible || pos == playing;
+			const CPlaylistItem& pli = curPlayList.GetAt(pos);
+			if (!anchor && PlaylistGroups::GetLengthIndex(pli.m_duration) == pli.m_group) {
+				anchor = pos;
+				offset = i - top;
+			}
+		}
+	}
+
+	SetupList();
+
+	m_list.SetRedraw(FALSE);
+	for (int i = 0, count = m_list.GetItemCount(); i < count; i++) {
+		const POSITION pos = FindPos(i);
+		if (pos) {
+			const UINT state = (selected.count(pos) ? LVIS_SELECTED : 0) | (pos == focused ? LVIS_FOCUSED : 0);
+			if (state) {
+				m_list.SetItemState(i, state, state);
+			}
+		}
+	}
+	if (top > 0 && !bPlayingVisible) {
+		const int row  = anchor ? FindRow(anchor) : -1;
+		const int last = m_list.GetItemCount() - 1;
+		m_list.EnsureVisible(last, FALSE);
+		m_list.EnsureVisible(std::clamp(row >= 0 ? row - offset : top, 0, std::max(last, 0)), FALSE);
+	}
+	m_list.SetRedraw();
+	if (bPlayingVisible) {
+		ScrollToFollowing(playing);
+	}
+	ResizeListColumn();
+	m_list.Invalidate();
+	CWnd::Invalidate(FALSE);
+
+	// a very long list is not sorted all the time
+	m_regroupDelay = (UINT)std::min(20ULL * (::GetTickCount64() - start), 15000ULL);
 }
 
 // Returns the item by its original position, the groups have another order.
@@ -3447,6 +3561,9 @@ void CPlayerPlaylistBar::SetCurTime(REFERENCE_TIME rt)
 					auto index = FindItem(pos);
 					if (index >= 0) {
 						m_list.SetItemText(index, COL_TIME, pli.GetLabel(1));
+					}
+					if (IsGroupedByLength() && PlaylistGroups::GetLengthIndex(rt) != pli.m_group) {
+						ScheduleRegroup();
 					}
 				}
 			}
@@ -3858,7 +3975,7 @@ void CPlayerPlaylistBar::DrawGroupHeader(CDC& dc, const CRect& rcItem, const int
 	const bool bSelected  = !!m_list.GetItemState(nItem, LVIS_SELECTED);
 	const bool bCollapsed = m_collapsedGroups.count(index) > 0;
 	// each group has its own color, neighbours differ clearly
-	const bool bSizes     = s.nPlaylistGroup == PLAYLIST_GROUP_WINDOWS || s.nPlaylistGroup == PLAYLIST_GROUP_STEPS;
+	const bool bSizes     = s.nPlaylistGroup == PLAYLIST_GROUP_WINDOWS || s.nPlaylistGroup == PLAYLIST_GROUP_STEPS || s.nPlaylistGroup == PLAYLIST_GROUP_LENGTH;
 	const COLORREF color  = GetVariedColor(bSizes ? index : (int)(it - m_groups.cbegin()));
 	const COLORREF base   = s.bUseDarkTheme ? m_crBackground : ::GetSysColor(COLOR_WINDOW);
 	const COLORREF text   = s.bUseDarkTheme ? color : BlendColor(color, RGB(0, 0, 0), 50);
@@ -3886,7 +4003,11 @@ void CPlayerPlaylistBar::DrawGroupHeader(CDC& dc, const CRect& rcItem, const int
 
 	CString info;
 	info.Format(L"%d", it->count);
-	if (it->size > 0) {
+	if (s.nPlaylistGroup == PLAYLIST_GROUP_LENGTH) {
+		if (it->length > 0) {
+			info += L" \x00B7 " + ReftimeToString2(it->length);
+		}
+	} else if (it->size > 0) {
 		info += L" \x00B7 " + PlaylistGroups::FormatSize(it->size);
 	}
 	const int padding = m_pMainFrame->ScaleX(10);
@@ -4409,6 +4530,11 @@ void CPlayerPlaylistBar::OnMouseMove(UINT nFlags, CPoint point)
 
 void CPlayerPlaylistBar::OnTimer(UINT_PTR nIDEvent)
 {
+	if (nIDEvent == TIMER_REGROUP) {
+		Regroup();
+		return;
+	}
+
 	int iTopItem = m_list.GetTopIndex();
 	int iBottomItem = iTopItem + m_list.GetCountPerPage() - 1;
 
@@ -5814,6 +5940,7 @@ void CPlayerPlaylistBar::TOnMenu(bool bUnderCursor)
 			{ PLAYLIST_GROUP_NAME,    IDS_PLAYLIST_GROUP_NAME },
 			{ PLAYLIST_GROUP_TYPE,    IDS_PLAYLIST_GROUP_TYPE },
 			{ PLAYLIST_GROUP_DATE,    IDS_PLAYLIST_GROUP_DATE },
+			{ PLAYLIST_GROUP_LENGTH,  IDS_PLAYLIST_GROUP_LENGTH },
 			{ PLAYLIST_GROUP_WINDOWS, IDS_PLAYLIST_GROUP_WINDOWS },
 			{ PLAYLIST_GROUP_STEPS,   IDS_PLAYLIST_GROUP_STEPS },
 		};

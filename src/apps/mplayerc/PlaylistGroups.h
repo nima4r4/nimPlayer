@@ -28,6 +28,7 @@ enum playlist_group_t : int {
 	PLAYLIST_GROUP_NAME,    // first letter
 	PLAYLIST_GROUP_TYPE,    // extension
 	PLAYLIST_GROUP_DATE,    // days, weeks, months or years, this depends on the files
+	PLAYLIST_GROUP_LENGTH,  // playing time
 	PLAYLIST_GROUP_COUNT
 };
 
@@ -42,11 +43,15 @@ namespace PlaylistGroups
 		CString     label;
 		CString     path; // empty if it is not a file
 		file_info_t info;
+		REFERENCE_TIME length = 0; // 0: unknown
 		int         group = 0; // the same group always has the same number
 	};
 
 	// Sets the groups of the items and returns the new order as positions in items.
 	std::vector<size_t> Sort(const int mode, std::vector<item_t>& items, std::map<int, CString>& names);
+
+	// Group of a playing time in the mode PLAYLIST_GROUP_LENGTH.
+	int GetLengthIndex(const REFERENCE_TIME length);
 
 	CString FormatSize(const LONGLONG size);
 	CString FormatDate(const LONGLONG time);

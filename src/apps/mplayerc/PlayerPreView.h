@@ -34,7 +34,7 @@ private:
 	const int m_border = 5;
 
 	int m_caption = 20;
-	int m_relativeSize = 15;
+	int m_relativeSize = 11;
 
 	CString	m_tooltipstr;
 	CString	m_chapter;

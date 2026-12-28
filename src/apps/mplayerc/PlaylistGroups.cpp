@@ -102,6 +102,28 @@ namespace
 		return name;
 	}
 
+	struct length_group_t {
+		int     seconds; // the videos have at least this length
+		LPCWSTR range;
+	};
+
+	const length_group_t s_lengthGroups[] = {
+		{ 3 * 3600, L"> 3 h" },
+		{ 2 * 3600, L"2 - 3 h" },
+		{ 1 * 3600, L"1 - 2 h" },
+		{ 30 * 60,  L"30 - 60 min" },
+		{ 20 * 60,  L"20 - 30 min" },
+		{ 10 * 60,  L"10 - 20 min" },
+		{ 5 * 60,   L"5 - 10 min" },
+		{ 1 * 60,   L"1 - 5 min" },
+		{ 0,        L"< 1 min" },
+	};
+
+	CString GetLengthName(const int index)
+	{
+		return index < (int)std::size(s_lengthGroups) ? CString(s_lengthGroups[index].range) : CString(ResStr(IDS_PLAYLIST_SIZE_UNSPECIFIED));
+	}
+
 	// 0: symbols, 1: digits, otherwise the letter without accents
 	int GetNameIndex(const CString& label)
 	{
@@ -257,6 +279,18 @@ namespace
 	}
 }
 
+int PlaylistGroups::GetLengthIndex(const REFERENCE_TIME length)
+{
+	int index = 0;
+	if (length > 0) {
+		while (length < s_lengthGroups[index].seconds * 10000000LL) {
+			index++;
+		}
+		return index;
+	}
+	return (int)std::size(s_lengthGroups);
+}
+
 std::vector<size_t> PlaylistGroups::Sort(const int mode, std::vector<item_t>& items, std::map<int, CString>& names)
 {
 	names.clear();
@@ -278,6 +312,9 @@ std::vector<size_t> PlaylistGroups::Sort(const int mode, std::vector<item_t>& it
 		case PLAYLIST_GROUP_DATE:
 			item.group = GetDateIndex(item.info.time, unit);
 			break;
+		case PLAYLIST_GROUP_LENGTH:
+			item.group = GetLengthIndex(item.length);
+			break;
 		default:
 			item.group = GetSizeIndex(mode, item.info.size);
 		}
@@ -293,6 +330,9 @@ std::vector<size_t> PlaylistGroups::Sort(const int mode, std::vector<item_t>& it
 				break;
 			case PLAYLIST_GROUP_DATE:
 				name = GetDateName(item.info.time, unit);
+				break;
+			case PLAYLIST_GROUP_LENGTH:
+				name = GetLengthName(item.group);
 				break;
 			default:
 				name = GetSizeName(mode, item.group);
@@ -324,6 +364,8 @@ std::vector<size_t> PlaylistGroups::Sort(const int mode, std::vector<item_t>& it
 			return ::StrCmpLogicalW(first.label, second.label) < 0;
 		case PLAYLIST_GROUP_DATE:
 			return first.info.time > second.info.time;
+		case PLAYLIST_GROUP_LENGTH:
+			return first.length > second.length;
 		default:
 			return first.info.size > second.info.size;
 		}

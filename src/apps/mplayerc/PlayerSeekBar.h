@@ -126,6 +126,9 @@ public:
 	void HideToolTip();
 	void UpdateToolTipPosition(CPoint point);
 	void UpdateToolTipText();
+	CString GetChapterName(REFERENCE_TIME rt);
+	CString GetTimeText(const REFERENCE_TIME rt);
+	void SetPreviewText(const REFERENCE_TIME rt); // caption of the preview window
 
 	void SetChapterBag(CComPtr<IDSMChapterBag>& pCB);
 	void RemoveChapters();

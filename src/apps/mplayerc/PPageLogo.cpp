@@ -106,6 +106,18 @@ void CPPageLogo::GetDataFromRes()
 			CComPtr<IWICBitmap> pBitmap;
 			hr = WicLoadImage(&pBitmap, true, data, size);
 			if (SUCCEEDED(hr)) {
+				// a large image has to fit into the preview
+				CRect rect;
+				m_logopreview.GetClientRect(&rect);
+				UINT w, h;
+				if (SUCCEEDED(pBitmap->GetSize(&w, &h)) && w && h && !rect.IsRectEmpty()
+						&& (w > (UINT)rect.Width() || h > (UINT)rect.Height())) {
+					const int width = std::min(rect.Width(), MulDiv(rect.Height(), w, h));
+					CComPtr<IWICBitmap> pScaled;
+					if (SUCCEEDED(WicCreateBitmapScaled(&pScaled, width, MulDiv(width, h, w), pBitmap))) {
+						pBitmap = pScaled;
+					}
+				}
 				hr = WicCreateHBitmap(hBitmap, pBitmap);
 			}
 		}

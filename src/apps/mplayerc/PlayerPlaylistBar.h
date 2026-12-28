@@ -185,6 +185,7 @@ private:
 		int      index = 0;
 		int      count = 0;
 		LONGLONG size  = 0;
+		REFERENCE_TIME length = 0;
 	};
 	std::vector<group_t> m_groups;
 	std::set<int> m_collapsedGroups;
@@ -194,6 +195,13 @@ private:
 	void SetGroupMode(const int mode, const bool bRestoreOrder);
 	void ToggleGroup(const int index);
 	void CollapseGroups(const bool bCollapse);
+	// The lengths of the videos are read in the background, after that the videos move to their groups.
+	bool IsGroupedByLength();
+	void RequestLengths();
+	void ScheduleRegroup();
+	void Regroup();
+	bool m_bRegroupTimer = false;
+	UINT m_regroupDelay  = 0;
 	void DrawGroupHeader(CDC& dc, const CRect& rcItem, const int nItem);
 	int FindItem(POSITION pos);
 	POSITION FindByOrder(const int i);
@@ -534,10 +542,12 @@ protected:
 	std::mutex              m_durationMutex;
 	std::condition_variable m_durationEvent;
 	std::deque<std::wstring> m_durationQueue;
+	std::set<std::wstring>  m_durationRequested; // files in the queue and files without a length
 	std::map<std::wstring, REFERENCE_TIME> m_durations; // results that are not shown yet
 	bool                    m_bStopDurations = false;
 
 	void AppendItem(CPlaylist& playlist, CPlaylistItem& item, const bool bParseDuration);
+	void QueueDuration(const CPlaylistItem& item);
 	void DurationThread(const HWND hWnd);
 	afx_msg LRESULT OnDurations(WPARAM wParam, LPARAM lParam);
 };

@@ -2193,12 +2193,13 @@
 #define IDS_PLAYLIST_GROUP_DATE         44426
 #define IDS_TILE_HIDE                   44427
 #define IDS_TILE_HIDE_TIP               44428
+#define IDS_PLAYLIST_GROUP_LENGTH       44429
 
 // Next default values for new objects
 //
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        44429
+#define _APS_NEXT_RESOURCE_VALUE        44430
 #define _APS_NEXT_COMMAND_VALUE         1204
 #define _APS_NEXT_CONTROL_VALUE         22054
 #define _APS_NEXT_SYMED_VALUE           24044

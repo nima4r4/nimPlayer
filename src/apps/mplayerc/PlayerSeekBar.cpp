@@ -1082,68 +1082,61 @@ void CPlayerSeekBar::UpdateToolTipPosition(CPoint point)
 	}
 }
 
-void CPlayerSeekBar::UpdateToolTipText()
+CString CPlayerSeekBar::GetChapterName(REFERENCE_TIME rt)
 {
-	GUID timeFormat = m_pMainFrame->GetTimeFormat();
-	CString tooltipText;
+	CAutoLock lock(&m_CBLock);
+
+	CComBSTR name;
+	if (m_pChapterBag && m_pChapterBag->ChapGetCount()) {
+		m_pChapterBag->ChapLookup(&rt, &name);
+	}
+	return CString(name.m_str);
+}
+
+CString CPlayerSeekBar::GetTimeText(const REFERENCE_TIME rt)
+{
+	const GUID timeFormat = m_pMainFrame->GetTimeFormat();
+	CString text;
 	if (timeFormat == TIME_FORMAT_MEDIA_TIME) {
-		tooltipText = ReftimeToString2(m_tooltipPos, false);
+		text = ReftimeToString2(rt, false);
 	} else if (timeFormat == TIME_FORMAT_FRAME) {
-		tooltipText.Format(L"%I64d", m_tooltipPos);
+		text.Format(L"%I64d", rt);
 	} else {
 		ASSERT(FALSE);
 	}
 
-	const auto& s = AfxGetAppSettings();
-
-	if (!s.bUseDarkTheme) {
-		CAutoLock lock(&m_CBLock);
-
-		if (m_pChapterBag && m_pChapterBag->ChapGetCount()) {
-			CComBSTR chapterName;
-			REFERENCE_TIME rt = m_tooltipPos;
-			m_pChapterBag->ChapLookup(&rt, &chapterName);
-
-			if (chapterName.Length() > 0) {
-				tooltipText.AppendFormat(L" - %s", chapterName);
-			}
+	if (!AfxGetAppSettings().bUseDarkTheme) {
+		const CString chapter = GetChapterName(rt);
+		if (!chapter.IsEmpty()) {
+			text += L" - " + chapter;
 		}
 	}
+	return text;
+}
 
-	if (!m_pMainFrame->CanPreviewUse()) {
-		m_ti.lpszText = (LPWSTR)(LPCWSTR)tooltipText;
-		m_tooltip.SendMessageW(TTM_SETTOOLINFOW, 0, (LPARAM)&m_ti);
+void CPlayerSeekBar::SetPreviewText(const REFERENCE_TIME rt)
+{
+	m_pMainFrame->m_wndPreView.SetChapter(AfxGetAppSettings().bUseDarkTheme ? GetChapterName(rt) : CString());
+	m_pMainFrame->m_wndPreView.SetWindowTextW(GetTimeText(rt));
+}
+
+void CPlayerSeekBar::UpdateToolTipText()
+{
+	if (m_pMainFrame->CanPreviewUse()) {
+		SetPreviewText(m_tooltipPos);
 	} else {
-		CString chapter;
-		if (s.bUseDarkTheme) {
-			CAutoLock lock(&m_CBLock);
-			if (m_pChapterBag && m_pChapterBag->ChapGetCount()) {
-				CComBSTR chapterName;
-				REFERENCE_TIME rt = m_tooltipPos;
-				m_pChapterBag->ChapLookup(&rt, &chapterName);
-				chapter = chapterName;
-			}
-		}
-		m_pMainFrame->m_wndPreView.SetChapter(chapter);
-		m_pMainFrame->m_wndPreView.SetWindowTextW(tooltipText);
+		const CString text = GetTimeText(m_tooltipPos);
+		m_ti.lpszText = (LPWSTR)(LPCWSTR)text;
+		m_tooltip.SendMessageW(TTM_SETTOOLINFOW, 0, (LPARAM)&m_ti);
 	}
 
-	{
-		CAutoLock lock(&m_CBLock);
-
-		m_strChap.Empty();
-		if (s.bUseDarkTheme
-				&& s.fChapterMarker
-				&& m_pChapterBag && m_pChapterBag->ChapGetCount()) {
-
-			CComBSTR chapterName;
-			REFERENCE_TIME rt = m_tooltipPos;
-			m_pChapterBag->ChapLookup(&rt, &chapterName);
-
-			if (chapterName.Length() > 0) {
-				m_strChap.Format(L"%s%s", ResStr(IDS_AG_CHAPTER2), chapterName);
-				Invalidate();
-			}
+	const auto& s = AfxGetAppSettings();
+	m_strChap.Empty();
+	if (s.bUseDarkTheme && s.fChapterMarker) {
+		const CString chapter = GetChapterName(m_tooltipPos);
+		if (!chapter.IsEmpty()) {
+			m_strChap.Format(L"%s%s", ResStr(IDS_AG_CHAPTER2), chapter.GetString());
+			Invalidate();
 		}
 	}
 }

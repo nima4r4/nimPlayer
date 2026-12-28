@@ -24,7 +24,8 @@
 #include "SvgHelper.h"
 #include "PlayerFullscreenBar.h"
 
-#define TIMER_UPDATE 1
+#define TIMER_UPDATE  1
+#define TIMER_PREVIEW 2
 
 namespace
 {
@@ -167,6 +168,9 @@ bool CFullscreenBar::UpdateVisibility()
 {
 	const bool bShow = IsAllowed() && UpdateLayout();
 	if (bShow != !!IsWindowVisible()) {
+		if (!bShow) {
+			HidePreview();
+		}
 		ShowWindow(bShow ? SW_SHOWNOACTIVATE : SW_HIDE);
 	}
 	return bShow;
@@ -196,6 +200,7 @@ void CFullscreenBar::Hide()
 	m_bHiddenByUser = false;
 	if (m_hWnd) {
 		KillTimer(TIMER_UPDATE);
+		HidePreview();
 		if (GetCapture() == this) {
 			ReleaseCapture();
 		}
@@ -428,7 +433,62 @@ void CFullscreenBar::PaintSeekBar(CDC& dc)
 	const CSize size(m_rcBar.Width(), rcSeek.bottom + m_pMainFrame->ScaleY(3));
 	const CString text = rtDur > 0 ? CString(m_pMainFrame->GetFileNameOrTitleOrPath()) : CString();
 	m_heartbeatBar.Draw(dc, size, m_pMainFrame->ScaleY(100), bar, text, m_pMainFrame->m_beatLine);
+	if (m_rtPreview >= 0 && rtDur > 0 && m_pMainFrame->m_wndPreView.IsWindowVisible()) {
+		// the same mark below the preview as in the window
+		const int width = std::max(2, m_pMainFrame->ScaleY(2));
+		const int x = rcSeek.left + (int)(std::min(m_rtPreview, rtDur) * rcSeek.Width() / rtDur);
+		dc.FillSolidRect(x - width / 2, rcSeek.top, width, rcSeek.Height(), RGB(255, 255, 255));
+	}
 	m_heartbeatBar.DrawText(dc);
+}
+
+void CFullscreenBar::UpdatePreview(const CPoint& point)
+{
+	const bool bSeek = m_pressed == PART_SEEK || (m_pressed == PART_NONE && HitTest(point) == PART_SEEK);
+	if (!bSeek || GetDuration() <= 0 || !m_pMainFrame->CanPreviewUse()) {
+		HidePreview();
+		return;
+	}
+
+	auto& preview = m_pMainFrame->m_wndPreView;
+	const bool bVisible = !!preview.IsWindowVisible();
+	const REFERENCE_TIME rt = PositionFromPoint(point);
+	if (bVisible && rt == m_rtPreview) {
+		return;
+	}
+	m_rtPreview = rt;
+
+	if (!bVisible) {
+		preview.SetWindowSize();
+	}
+	m_pMainFrame->m_wndSeekBar.SetPreviewText(rt);
+
+	CRect rc;
+	preview.GetWindowRect(&rc);
+	const CRect& rcSeek = m_rects[PART_SEEK];
+	const int space = m_pMainFrame->ScaleY(6);
+	const int mouse = m_rcBar.left + std::clamp(point.x, rcSeek.left, rcSeek.right);
+	const int x = std::max((int)m_rcBar.left + space, std::min(mouse - rc.Width() / 2, (int)m_rcBar.right - space - rc.Width()));
+	preview.SetWindowPos(nullptr, x, m_rcBar.top - space - rc.Height(), 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+
+	// not a new picture for each movement of the mouse
+	if (!m_bPreviewTimer) {
+		m_bPreviewTimer = SetTimer(TIMER_PREVIEW, bVisible ? 10 : 200, nullptr) != 0;
+	}
+	InvalidateRect(rcSeek, FALSE);
+}
+
+void CFullscreenBar::HidePreview()
+{
+	if (m_bPreviewTimer) {
+		KillTimer(TIMER_PREVIEW);
+		m_bPreviewTimer = false;
+	}
+	if (m_rtPreview >= 0) {
+		m_rtPreview = -1;
+		m_pMainFrame->PreviewWindowHide();
+		InvalidateRect(m_rects[PART_SEEK], FALSE);
+	}
 }
 
 BOOL CFullscreenBar::PreTranslateMessage(MSG* pMsg)
@@ -538,6 +598,15 @@ void CFullscreenBar::OnPaint()
 
 void CFullscreenBar::OnTimer(UINT_PTR nIDEvent)
 {
+	if (nIDEvent == TIMER_PREVIEW) {
+		KillTimer(TIMER_PREVIEW);
+		m_bPreviewTimer = false;
+		if (m_rtPreview >= 0 && IsShown()) {
+			m_pMainFrame->PreviewWindowShow(m_rtPreview);
+			InvalidateRect(m_rects[PART_SEEK], FALSE);
+		}
+		return;
+	}
 	if (nIDEvent != TIMER_UPDATE) {
 		__super::OnTimer(nIDEvent);
 		return;
@@ -620,6 +689,7 @@ void CFullscreenBar::OnLButtonUp(UINT nFlags, CPoint point)
 	} else if (pressed == HitTest(point)) {
 		Execute(pressed);
 	}
+	UpdatePreview(point);
 	Invalidate(FALSE);
 }
 
@@ -638,12 +708,14 @@ void CFullscreenBar::OnMouseMove(UINT nFlags, CPoint point)
 		Invalidate(FALSE);
 	}
 	m_hot = hot;
+	UpdatePreview(point);
 }
 
 void CFullscreenBar::OnMouseLeave()
 {
 	m_bTrackingMouseLeave = false;
 	m_hot = PART_NONE;
+	HidePreview();
 	Invalidate(FALSE);
 }
 

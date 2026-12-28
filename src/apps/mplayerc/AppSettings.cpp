@@ -810,7 +810,7 @@ void CAppSettings::ResetSettings()
 	bWinMediaControls = false;
 	fSmartSeek = true;
 	bSmartSeekOnline = false;
-	iSmartSeekSize = 15;
+	iSmartSeekSize = 11;
 	iSmartSeekVR = 0;
 	fChapterMarker = true;
 	fFlybar = true;
@@ -1538,6 +1538,11 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_WINMEDIACONTROLS, bWinMediaControls);
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_SMARTSEEK, fSmartSeek);
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_SMARTSEEK_ONLINE, bSmartSeekOnline);
+	{
+		int oldSize = 15;
+		profile.ReadInt(IDS_R_SETTINGS, IDS_RS_SMARTSEEK_SIZE_OLD, oldSize, 5, 30);
+		iSmartSeekSize = std::max(5, MulDiv(oldSize, 3, 4));
+	}
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_SMARTSEEK_SIZE, iSmartSeekSize, 5, 30);
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_SMARTSEEK_VIDEORENDERER, iSmartSeekVR, 0, 1);
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_CHAPTER_MARKER, fChapterMarker);

@@ -333,6 +333,21 @@ jobs:
           [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]830, [IntPtr]0) | Out-Null
           Start-Sleep 3
           Save-Screen 'vollbild'; Write-Picture 'vollbild'
+          # preview above the seek bar in fullscreen, it must disappear with the mouse
+          foreach ($theme in 8, 1) {
+            [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr](1230 + $theme), [IntPtr]0) | Out-Null; Start-Sleep 2
+            [Native.Win]::SetCursorPos($screen.Width / 2, $screen.Height / 2) | Out-Null; Start-Sleep 1
+            [Native.Win]::SetCursorPos($screen.Width / 2, $screen.Height / 2 + 40) | Out-Null; Start-Sleep 1
+            $bar = [Native.Win]::FindWindowEx([IntPtr]0, [IntPtr]0, [NullString]::Value, 'FullscreenBar')
+            $r = [int[]]::new(4); [Native.Win]::GetWindowRect($bar, $r) | Out-Null
+            Write-Output "fullscreen bar: $bar $r"
+            $height = if ($theme -eq 8) { $r[1] + 12 } else { ($r[1] + $r[3]) / 2 }
+            foreach ($x in 0, 10, 20) { [Native.Win]::SetCursorPos($r[0] + ($r[2] - $r[0]) * 0.4 + $x, $height) | Out-Null; Start-Sleep 1 }
+            Start-Sleep 2; Save-Screen "vollbild-vorschau-$theme"; Write-Picture "vollbild-vorschau-$theme"
+            [Native.Win]::SetCursorPos($screen.Width / 2, $screen.Height / 3) | Out-Null; Start-Sleep 1
+            Save-Screen "vollbild-vorschau-$theme-weg"; Write-Picture "vollbild-vorschau-$theme-weg" 512
+          }
+          [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]1238, [IntPtr]0) | Out-Null; Start-Sleep 2
           [Native.Win]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]824, [IntPtr]0) | Out-Null; Start-Sleep 2
           Save-Screen 'vollbild-playlist'; Write-Picture 'vollbild-playlist'
           # the bar must stay when the mouse is moved away and the cursor is hidden
@@ -505,8 +520,14 @@ jobs:
           Copy-Item filme\Liste\Nummer-1.avi 'filme\Groessen\2 Inseln.mp4'
           Copy-Item filme\Liste\Nummer-1.avi 'filme\Groessen\Brandung.mkv'
           # mode 5: by date, the time between the files is different for each run
-          foreach ($run in @(1), @(2), @(3), @(4), @(5, 1), @(5, 6), @(5, 25), @(5, 200)) {
+          # mode 6: by length, some more lengths are needed
+          foreach ($run in @(1), @(2), @(3), @(4), @(5, 1), @(5, 6), @(5, 25), @(5, 200), @(6)) {
             $mode = $run[0]; $test = "$run" -replace ' ', '-'
+            if ($mode -eq 6) {
+              foreach ($f in @('Kurz', 20), @('Folge', 1500), @('Film', 6000)) {
+                ffmpeg -hide_banner -loglevel error -y -f lavfi -i color=navy:size=320x180:rate=5 -t $f[1] -c:v mpeg4 "filme\Groessen\$($f[0]).avi"
+              }
+            }
             $p.CloseMainWindow() | Out-Null; Start-Sleep 5
             Remove-ItemProperty 'HKCU:\Software\MPC-BE\Settings' TabsSettings -ErrorAction SilentlyContinue
             Get-ChildItem $env:APPDATA\MPC-BE, $exe.DirectoryName -Filter *.mpcpl -ErrorAction SilentlyContinue | Remove-Item

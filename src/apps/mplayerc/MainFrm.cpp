@@ -103,8 +103,8 @@ namespace LAVVideo
 #include "PlayerYouTube.h"
 #include "DiagLog.h"
 
-#define DEFCLIENTW		292
-#define DEFCLIENTH		200
+#define DEFCLIENTW		630
+#define DEFCLIENTH		420
 #define MENUBARBREAK	30
 
 static UINT s_uTaskbarRestart		= RegisterWindowMessageW(L"TaskbarCreated");
