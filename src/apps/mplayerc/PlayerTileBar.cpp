@@ -81,8 +81,9 @@ namespace
 
 IMPLEMENT_DYNAMIC(CPlayerTileBar, CWnd)
 
-CPlayerTileBar::CPlayerTileBar(CMainFrame* pMainFrame)
+CPlayerTileBar::CPlayerTileBar(CMainFrame* pMainFrame, const bool bHideTile/* = false*/)
 	: m_pMainFrame(pMainFrame)
+	, m_bHideTile(bHideTile)
 {
 }
 
@@ -270,8 +271,9 @@ void CPlayerTileBar::UpdateLayout(CDC& dc)
 		MakeFont(m_fontVolume, metrics.time - 1, FW_BOLD);
 	}
 
-	const int positionWidth = GetTextWidth(dc, GetPosition(m_strTime), m_fontTime);
-	const int durationWidth = GetTextWidth(dc, GetDuration(m_strTime), m_fontDuration);
+	// the space is enough for hours, otherwise the tiles would move when the next video is longer or shorter
+	const int positionWidth = std::max(GetTextWidth(dc, GetPosition(m_strTime), m_fontTime), GetTextWidth(dc, L"0:00:00", m_fontTime));
+	const int durationWidth = std::max(GetTextWidth(dc, GetDuration(m_strTime), m_fontDuration), GetTextWidth(dc, L"/ 0:00:00", m_fontDuration));
 	const int clockWidth = Scale(4) + (metrics.bTwoLines
 		? std::max({ positionWidth, durationWidth, Scale(60) })
 		: std::max(positionWidth + durationWidth + Scale(6), Scale(110)));
@@ -296,6 +298,7 @@ void CPlayerTileBar::UpdateLayout(CDC& dc)
 	m_labels[PART_FOLDER]     = ResStr(IDS_TILE_FOLDER);
 	m_labels[PART_PLAYLIST]   = ResStr(IDS_TILE_PLAYLIST);
 	m_labels[PART_FULLSCREEN] = ResStr(IDS_AG_FULLSCREEN);
+	m_labels[PART_HIDE]       = ResStr(IDS_TILE_HIDE);
 
 	const int height = Scale(metrics.height);
 	const int margin = Scale(14);
@@ -317,10 +320,12 @@ void CPlayerTileBar::UpdateLayout(CDC& dc)
 
 	int textWidths[TILE_COUNT] = {};
 	int textTotal = 0;
+	int textTiles = 0; // tiles with a text
 	for (int i = 0; i < TILE_COUNT; i++) {
-		if (!HasText((part_t)i)) {
+		if (!HasText((part_t)i) || !IsPartUsed((part_t)i)) {
 			continue;
 		}
+		textTiles++;
 		textWidths[i] = GetTextWidth(dc, m_labels[i], m_fontLabel);
 		if (i == PART_PLAY) {
 			// the tiles must not move when the playback is paused
@@ -354,41 +359,41 @@ void CPlayerTileBar::UpdateLayout(CDC& dc)
 			left += clockWidth + space;
 		}
 
-		const int gaps = (TEXT_TILE_COUNT - 1) * gap + foldersGap + foldersWidth;
-		available = std::max(muteLeft - gap - left - gaps, (int)TEXT_TILE_COUNT);
+		const int gaps = (textTiles - 1) * gap + foldersGap + foldersWidth;
+		available = std::max(muteLeft - gap - left - gaps, textTiles);
 
-		return metrics.bLabels ? (available - textTotal) / (TEXT_TILE_COUNT + 1) >= Scale(6) : available >= TEXT_TILE_COUNT * Scale(32);
+		return metrics.bLabels ? (available - textTotal) / (textTiles + 1) >= Scale(6) : available >= textTiles * Scale(32);
 	};
 
 	m_bLabels = metrics.bLabels;
 	if (!TryLayout(true, true) && !TryLayout(true, false)) {
 		m_bLabels = false;
 		TryLayout(true, false);
-		if (available < TEXT_TILE_COUNT * Scale(28)) {
+		if (available < textTiles * Scale(28)) {
 			TryLayout(false, false);
 		}
 	}
 
 	// "Play" is wider than the other tiles
-	const int tileWidth = std::min(available * 10 / (TEXT_TILE_COUNT * 10 + 6), Scale(170));
-	const int playWidth = std::min(available - tileWidth * (TEXT_TILE_COUNT - 1), tileWidth * 16 / 10);
+	const int tileWidth = std::min(available * 10 / (textTiles * 10 + 6), Scale(170));
+	const int playWidth = std::min(available - tileWidth * (textTiles - 1), tileWidth * 16 / 10);
 
 	int widths[TILE_COUNT] = {};
 	bool bUniform = true;
 	for (int i = 0; i < TILE_COUNT; i++) {
-		if (HasText((part_t)i)) {
+		if (HasText((part_t)i) && IsPartUsed((part_t)i)) {
 			widths[i] = i == PART_PLAY ? playWidth : tileWidth;
 			bUniform = bUniform && (!m_bLabels || textWidths[i] <= widths[i] - Scale(6));
 		}
 	}
 	int x = left;
 	if (bUniform) {
-		x += (available - tileWidth * (TEXT_TILE_COUNT - 1) - playWidth) / 2;
+		x += (available - tileWidth * (textTiles - 1) - playWidth) / 2;
 	} else {
 		// In a small window the width of the tiles depends on the texts.
-		const int padding = (available - textTotal) / (TEXT_TILE_COUNT + 1);
+		const int padding = (available - textTotal) / (textTiles + 1);
 		for (int i = 0; i < TILE_COUNT; i++) {
-			if (HasText((part_t)i)) {
+			if (HasText((part_t)i) && IsPartUsed((part_t)i)) {
 				widths[i] = textWidths[i] + (i == PART_PLAY ? padding * 2 : padding);
 			}
 		}
@@ -401,6 +406,9 @@ void CPlayerTileBar::UpdateLayout(CDC& dc)
 
 	m_rcBeat.SetRectEmpty();
 	for (int i = 0; i < TILE_COUNT; i++) {
+		if (!IsPartUsed((part_t)i)) {
+			continue; // its rectangles stay empty
+		}
 		const int width = widths[i];
 		if (i == PART_FOLDERS) {
 			x -= gap - foldersGap;
@@ -438,7 +446,7 @@ UINT CPlayerTileBar::GetCommand(const part_t part)
 	case PART_FORWARD:    return ID_PLAY_JUMPFORWARD;
 	case PART_NEXT:       return ID_NAVIGATE_SKIPFORWARD;
 	case PART_STOP:       return ID_PLAY_STOP;
-	case PART_FOLDER:     return ID_FILE_OPENFILE;
+	case PART_FOLDER:     return ID_FILE_OPENDIRECTORY;
 	case PART_FOLDERS:    return ID_MENU_FOLDERS;
 	case PART_PLAYLIST:   return ID_VIEW_PLAYLIST;
 	case PART_FULLSCREEN: return ID_VIEW_FULLSCREEN;
@@ -460,10 +468,11 @@ void CPlayerTileBar::UpdateTooltips()
 		jumpForward,
 		ResStr(IDS_AG_NEXT),
 		ResStr(IDS_AG_STOP) + L" | " + ResStr(IDS_AG_CLOSE),
-		ResStr(IDS_AG_OPEN_FILE) + L" | " + ResStr(IDS_RECENT_FILES),
+		ResStr(IDS_AG_OPEN_DIR) + L" | " + ResStr(IDS_RECENT_FILES),
 		ResStr(IDS_MENU_FOLDERS),
 		ResStr(IDS_FULLSCREENBAR_PLAYLIST),
 		ResStr(IDS_AG_FULLSCREEN),
+		ResStr(IDS_TILE_HIDE_TIP),
 		ResStr(IDS_AG_VOLUME_MUTE),
 		ResStr(IDS_TILE_VOLUME)
 	};
@@ -493,6 +502,7 @@ COLORREF CPlayerTileBar::GetTileColor(const part_t part) const
 		RGB(0xA8, 0x86, 0xFF),
 		RGB(0xDD, 0x80, 0xE4),
 		RGB(0xFF, 0x7F, 0xB0),
+		RGB(0xFF, 0x88, 0x9F),
 		RGB(0xFF, 0x8F, 0x8F)
 	};
 
@@ -542,12 +552,15 @@ void CPlayerTileBar::UpdateImage()
 
 	static const tile_icon_t icons[TILE_COUNT] = {
 		TILE_ICON_PREVIOUS, TILE_ICON_BACKWARD, TILE_ICON_PLAY, TILE_ICON_FORWARD, TILE_ICON_NEXT, TILE_ICON_STOP,
-		TILE_ICON_FOLDER, TILE_ICON_MORE, TILE_ICON_PLAYLIST, TILE_ICON_FULLSCREEN, TILE_ICON_SPEAKER
+		TILE_ICON_FOLDER, TILE_ICON_MORE, TILE_ICON_PLAYLIST, TILE_ICON_FULLSCREEN, TILE_ICON_HIDE, TILE_ICON_SPEAKER
 	};
 
 	std::vector<tile_t> tiles;
 	for (int i = 0; i < TILE_COUNT; i++) {
 		const part_t part = (part_t)i;
+		if (!IsPartUsed(part)) {
+			continue;
+		}
 		tile_t tile;
 		tile.rect = m_rects[i];
 		tile.rcIcon = m_rcIcons[i];
@@ -640,6 +653,11 @@ void CPlayerTileBar::Execute(const part_t part)
 		return;
 	}
 
+	if (part == PART_HIDE) {
+		m_pMainFrame->HideFullscreenBars();
+		return;
+	}
+
 	UINT cmd = GetCommand(part);
 	if (part == PART_PLAY && m_pMainFrame->GetMediaState() == -1) {
 		cmd = ID_PLAY_PLAY;
@@ -710,6 +728,9 @@ void CPlayerTileBar::OnPaint()
 
 	if (m_bLabels) {
 		for (int i = 0; i < TILE_COUNT; i++) {
+			if (!IsPartUsed((part_t)i)) {
+				continue;
+			}
 			CRect r = m_rcLabels[i];
 			if (i == m_hot && m_pressed == PART_NONE && IsPartEnabled(m_hot)) {
 				r.OffsetRect(0, -Scale(2));

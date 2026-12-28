@@ -53,20 +53,20 @@
 
 #ifdef Win32Build
   #define bindir       = bin_dir + "\mpc-be_x86"
-  #define mpcbe_exe    = "mpc-be.exe"
+  #define mpcbe_exe    = "nimPlayer.exe"
   #define mpcbe_ini    = "mpc-be.ini"
   #define dxdir        = "MPC_components\DirectX\x86"
   #define BeveledLabel = app_name + " " + app_version
   #define Description  = app_name + " " + app_version
-  #define VisualElementsManifest = "VisualElements\mpc-be.VisualElementsManifest.xml"
+  #define VisualElementsManifest = "VisualElements\nimPlayer.VisualElementsManifest.xml"
 #else
   #define bindir       = bin_dir + "\mpc-be_x64"
-  #define mpcbe_exe    = "mpc-be64.exe"
+  #define mpcbe_exe    = "nimPlayer.exe"
   #define mpcbe_ini    = "mpc-be64.ini"
   #define dxdir        = "MPC_components\DirectX\x64"
   #define BeveledLabel = app_name + " x64 " + app_version
   #define Description  = app_name + " x64 " + app_version
-  #define VisualElementsManifest = "VisualElements\mpc-be64.VisualElementsManifest.xml"
+  #define VisualElementsManifest = "VisualElements\nimPlayer.VisualElementsManifest.xml"
 #endif
 #define mpcvr_desc     = "MPC Video Renderer 0.11.1"
 #define mpcscriptsrc_desc = "MPC Script Source 0.2.17"

@@ -233,9 +233,9 @@ LONG WINAPI CMiniDump::UnhandledExceptionFilter( _EXCEPTION_POINTERS *lpTopLevel
 	}
 
 	if (szResult[0]) {
-		switch (MessageBoxW(AfxGetApp()->GetMainWnd()->m_hWnd, szResult, L"MPC-BE Mini Dump", retval ? MB_YESNO : MB_OK)) {
+		switch (MessageBoxW(AfxGetApp()->GetMainWnd()->m_hWnd, szResult, L"nimPlayer Mini Dump", retval ? MB_YESNO : MB_OK)) {
 			case IDYES:
-				ShellExecuteW(nullptr, L"open", L"http://sourceforge.net/p/mpcbe/tickets/", nullptr, nullptr, SW_SHOWDEFAULT); // hmm
+				ShellExecuteW(nullptr, L"open", L"https://github.com/nima4r4/nimPlayer/issues", nullptr, nullptr, SW_SHOWDEFAULT); // hmm
 				ExploreToFile(strDumpPath);
 				break;
 			case IDNO:

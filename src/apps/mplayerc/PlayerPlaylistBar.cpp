@@ -522,24 +522,8 @@ void CPlaylistItem::AutoLoadFiles()
 // CPlaylist
 //
 
-POSITION CPlaylist::Append(CPlaylistItem& item, const bool bParseDuration)
+POSITION CPlaylist::Append(CPlaylistItem& item)
 {
-	if (bParseDuration && !item.m_duration && item.m_fi.Valid()) {
-		const auto& fn = item.m_fi.GetPath();
-		if (!::PathIsURLW(item.m_fi) && ::PathFileExistsW(item.m_fi)) {
-			MediaInfoLib::MediaInfo MI;
-			MI.Option(L"ParseSpeed", L"0");
-			if (MI.Open(fn.GetString())) {
-				using namespace MediaInfoLib;
-
-				String duration = MI.Get(Stream_General, 0, L"Duration", Info_Text, Info_Name);
-				if (!duration.empty() && StrToInt64(duration.c_str(), item.m_duration)) {
-					item.m_duration *= 10000LL;
-				}
-			}
-		}
-	}
-
 	return AddTail(item);
 }
 
@@ -892,12 +876,131 @@ CPlayerPlaylistBar::CPlayerPlaylistBar(CMainFrame* pMainFrame)
 
 CPlayerPlaylistBar::~CPlayerPlaylistBar()
 {
+	if (m_durationThread.joinable()) {
+		{
+			std::lock_guard<std::mutex> lock(m_durationMutex);
+			m_bStopDurations = true;
+		}
+		m_durationEvent.notify_all();
+		m_durationThread.join();
+	}
+
 	TEnsureVisible(m_nCurPlayListIndex); // save selected tab visible
 	TSaveSettings();
 
 	for (auto& pl : m_pls) {
 		SAFE_DELETE(pl);
 	}
+}
+
+void CPlayerPlaylistBar::AppendItem(CPlaylist& playlist, CPlaylistItem& item, const bool bParseDuration)
+{
+	playlist.Append(item);
+
+	if (!bParseDuration || item.m_duration || !item.m_fi.Valid() || ::PathIsURLW(item.m_fi)) {
+		return;
+	}
+
+	// Large folders take many seconds, so the files are examined in another thread.
+	{
+		std::lock_guard<std::mutex> lock(m_durationMutex);
+		m_durationQueue.emplace_back(item.m_fi.GetPath().GetString());
+	}
+	if (m_durationThread.joinable()) {
+		m_durationEvent.notify_one();
+	} else if (m_hWnd) {
+		m_durationThread = std::thread([this, hWnd = m_hWnd] { DurationThread(hWnd); });
+	}
+}
+
+void CPlayerPlaylistBar::DurationThread(const HWND hWnd)
+{
+	// also a low priority for the drive, the playback needs it more
+	::SetThreadPriority(::GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
+
+	ULONGLONG lastMessage = 0;
+	std::unique_lock<std::mutex> lock(m_durationMutex);
+	for (;;) {
+		m_durationEvent.wait(lock, [this] { return m_bStopDurations || !m_durationQueue.empty(); });
+		if (m_bStopDurations) {
+			return;
+		}
+		if (m_pMainFrame->GetLoadState() == MLS_LOADING) {
+			// first the video
+			m_durationEvent.wait_for(lock, std::chrono::milliseconds(200), [this] { return m_bStopDurations; });
+			continue;
+		}
+		const std::wstring path = std::move(m_durationQueue.front());
+		m_durationQueue.pop_front();
+		lock.unlock();
+
+		__int64 duration = 0;
+		if (::PathFileExistsW(path.c_str())) {
+			using namespace MediaInfoLib;
+
+			MediaInfoLib::MediaInfo MI;
+			MI.Option(L"ParseSpeed", L"0");
+			if (MI.Open(path)) {
+				const String str = MI.Get(Stream_General, 0, L"Duration", Info_Text, Info_Name);
+				if (str.empty() || !StrToInt64(str.c_str(), duration)) {
+					duration = 0;
+				}
+			}
+		}
+
+		lock.lock();
+		if (duration > 0) {
+			m_durations[path] = duration * 10000LL;
+		}
+		// not a message for each file, the whole list is searched each time
+		const ULONGLONG now = ::GetTickCount64();
+		if (!m_durations.empty() && (m_durationQueue.empty() || now >= lastMessage + 500)) {
+			lastMessage = now;
+			::PostMessageW(hWnd, WM_PLAYLIST_DURATIONS, 0, 0);
+		}
+	}
+}
+
+LRESULT CPlayerPlaylistBar::OnDurations(WPARAM wParam, LPARAM lParam)
+{
+	std::map<std::wstring, REFERENCE_TIME> durations;
+	{
+		std::lock_guard<std::mutex> lock(m_durationMutex);
+		durations.swap(m_durations);
+	}
+	if (durations.empty()) {
+		return 0;
+	}
+
+	std::set<POSITION> changed;
+	for (size_t i = 0; i < m_pls.size(); i++) {
+		for (POSITION pos = m_pls[i]->GetHeadPosition(); pos;) {
+			const POSITION current = pos;
+			CPlaylistItem& pli = m_pls[i]->GetNext(pos);
+			if (pli.m_duration || !pli.m_fi.Valid()) {
+				continue;
+			}
+			if (const auto it = durations.find(pli.m_fi.GetPath().GetString()); it != durations.end()) {
+				pli.m_duration = it->second;
+				if (i == m_nCurPlayListIndex) {
+					changed.emplace(current);
+				}
+			}
+		}
+	}
+
+	if (!changed.empty()) {
+		for (int i = 0, count = m_list.GetItemCount(); i < count; i++) {
+			// the headers of the groups are not in the set
+			const POSITION pos = (POSITION)m_list.GetItemData(i);
+			if (changed.count(pos)) {
+				m_list.SetItemText(i, COL_TIME, curPlayList.GetAt(pos).GetLabel(1));
+			}
+		}
+		CWnd::Invalidate(FALSE); // the total time below the list
+	}
+
+	return 0;
 }
 
 BOOL CPlayerPlaylistBar::Create(CWnd* pParentWnd, UINT defDockBarID)
@@ -1346,7 +1449,7 @@ void CPlayerPlaylistBar::SetHiddenDueToFullscreen(bool bHiddenDueToFullscreen)
 	m_bHiddenDueToFullscreen = bHiddenDueToFullscreen;
 }
 
-void CPlayerPlaylistBar::AddItem(std::list<CString>& fns, CSubtitleItemList* subs)
+void CPlayerPlaylistBar::AddItem(std::list<CString>& fns, CSubtitleItemList* subs, const bool bInFolder/* = false*/)
 {
 	CPlaylistItem pli;
 
@@ -1366,7 +1469,9 @@ void CPlayerPlaylistBar::AddItem(std::list<CString>& fns, CSubtitleItemList* sub
 
 	const CAppSettings& s = AfxGetAppSettings();
 
-	pli.AutoLoadFiles();
+	if (!bInFolder && (!m_bManyFiles || ::PathFileExistsW(GetRenameFileExt(pli.m_fi.GetPath(), L".cue")))) {
+		pli.AutoLoadFiles(); // otherwise GetCurOMD does this
+	}
 	if (pli.m_auds.empty() && s.bPlaylistDetermineDuration) {
 		// Get the title and duration of a YouTube video.
 		// If you have network problems, the player may freeze for 10 seconds.
@@ -1388,10 +1493,11 @@ void CPlayerPlaylistBar::AddItem(std::list<CString>& fns, CSubtitleItemList* sub
 		pli.m_autolabel = true;
 	}
 
-	curPlayList.Append(pli, s.bPlaylistDetermineDuration);
+	AppendItem(curPlayList, pli, s.bPlaylistDetermineDuration);
 }
 
-static bool SearchFiles(CString path, std::list<CString>& sl, bool bSingleElement)
+// cueNames: names of the cue sheets in the folder, lower case without extension
+static bool SearchFiles(CString path, std::list<CString>& sl, bool bSingleElement, std::set<CString>& cueNames)
 {
 	if (path.Find(L"://") >= 0
 			|| !::PathIsDirectoryW(path)) {
@@ -1414,12 +1520,15 @@ static bool SearchFiles(CString path, std::list<CString>& sl, bool bSingleElemen
 				if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
 					if (bSingleElement
 							&& (_wcsicmp(fd.cFileName, L"VIDEO_TS") == 0 || _wcsicmp(fd.cFileName, L"BDMV") == 0)) {
-						SearchFiles(path + fd.cFileName, sl, bSingleElement);
+						SearchFiles(path + fd.cFileName, sl, bSingleElement, cueNames);
 					}
 					continue;
 				}
 
 				const CString ext = GetFileExt(fd.cFileName).MakeLower();
+				if (ext == L".cue") {
+					cueNames.emplace(GetRemoveFileExt(fd.cFileName).MakeLower());
+				}
 				if (mf.FindExt(ext)) {
 					for (auto& mfc : mf) {
 						/* playlist files are skipped when playing the contents of an entire directory */
@@ -1451,11 +1560,11 @@ static bool SearchFiles(CString path, std::list<CString>& sl, bool bSingleElemen
 		   || sl.size() == 0 && mask.FindOneOf(L"?*") >= 0);
 }
 
-void CPlayerPlaylistBar::ParsePlayList(CString fn, CSubtitleItemList* subs, bool bCheck/* = true*/)
+void CPlayerPlaylistBar::ParsePlayList(CString fn, CSubtitleItemList* subs, bool bCheck/* = true*/, const bool bInFolder/* = false*/)
 {
 	std::list<CString> sl;
 	sl.emplace_back(fn);
-	ParsePlayList(sl, subs, bCheck);
+	ParsePlayList(sl, subs, bCheck, bInFolder);
 }
 
 // Resolve .lnk and .url files.
@@ -1511,7 +1620,7 @@ void CPlayerPlaylistBar::ResolveLinkFiles(std::list<CString> &fns)
 	}
 }
 
-void CPlayerPlaylistBar::ParsePlayList(std::list<CString>& fns, CSubtitleItemList* subs, bool bCheck/* = true*/)
+void CPlayerPlaylistBar::ParsePlayList(std::list<CString>& fns, CSubtitleItemList* subs, bool bCheck/* = true*/, const bool bInFolder/* = false*/)
 {
 	if (fns.empty()) {
 		return;
@@ -1523,7 +1632,8 @@ void CPlayerPlaylistBar::ParsePlayList(std::list<CString>& fns, CSubtitleItemLis
 
 	if (bCheck && !YT_DLP::CheckVideoURL(fns.front())) {
 		std::list<CString> sl;
-		if (SearchFiles(fns.front(), sl, m_bSingleElement)) {
+		std::set<CString> cueNames;
+		if (!bInFolder && SearchFiles(fns.front(), sl, m_bSingleElement, cueNames)) {
 			bool bDVD_BD = false;
 			for (const auto& fn : sl) {
 				if (m_pMainFrame->IsBDStartFile(fn) || m_pMainFrame->IsDVDStartFile(fn)) {
@@ -1539,7 +1649,9 @@ void CPlayerPlaylistBar::ParsePlayList(std::list<CString>& fns, CSubtitleItemLis
 					subs = nullptr;
 				}
 				for (const auto& fn : sl) {
-					ParsePlayList(fn, subs);
+					// a cue sheet has the title of the file
+					const bool bCue = !cueNames.empty() && cueNames.count(GetRemoveFileExt(GetFileName(fn)).MakeLower()) > 0;
+					ParsePlayList(fn, subs, true, !bCue && (!subs || subs->empty()));
 				}
 				return;
 			}
@@ -1593,7 +1705,7 @@ void CPlayerPlaylistBar::ParsePlayList(std::list<CString>& fns, CSubtitleItemLis
 		}
 	}
 
-	AddItem(fns, subs);
+	AddItem(fns, subs, bInFolder);
 }
 
 static CString CombinePath(CStringW base, const CStringW& relative)
@@ -1717,7 +1829,7 @@ bool CPlayerPlaylistBar::ParseMPCPlayList(const CString& fn)
 
 	const bool bParseDuration = AfxGetAppSettings().bPlaylistDetermineDuration && curTab.type == PL_BASIC;
 	for (size_t i = 0; i < idx.size(); i++) {
-		PlayList.Append(pli[idx[i]], bParseDuration);
+		AppendItem(PlayList, pli[idx[i]], bParseDuration);
 	}
 
 	if (curTab.type == PL_EXPLORER) {
@@ -2032,7 +2144,7 @@ bool CPlayerPlaylistBar::ParseM3UPlayList(CString fn)
 			if (::PathIsURLW(fn) && m_pMainFrame->OpenYoutubePlaylist(fn, TRUE)) {
 				continue;
 			}
-			curPlayList.Append(pli, AfxGetAppSettings().bPlaylistDetermineDuration);
+			AppendItem(curPlayList, pli, AfxGetAppSettings().bPlaylistDetermineDuration);
 		}
 	}
 
@@ -2122,7 +2234,7 @@ bool CPlayerPlaylistBar::ParseCUEPlayList(CString fn)
 
 			pli.m_fi = fi;
 
-			curPlayList.Append(pli, AfxGetAppSettings().bPlaylistDetermineDuration);
+			AppendItem(curPlayList, pli, AfxGetAppSettings().bPlaylistDetermineDuration);
 		}
 	}
 
@@ -2200,7 +2312,7 @@ bool CPlayerPlaylistBar::ParseASXPlayList(CString fn)
 					CPlaylistItem pli;
 					pli.m_fi = path;
 					pli.m_label = title;
-					curPlayList.Append(pli, bPlaylistDetermineDuration);
+					AppendItem(curPlayList, pli, bPlaylistDetermineDuration);
 				}
 			}
 		}
@@ -2253,7 +2365,7 @@ bool CPlayerPlaylistBar::ParseDplPlayList(CString fn)
 						CPlaylistItem pli;
 						pli.m_fi = path;
 						pli.m_label = title;
-						curPlayList.Append(pli, false);
+						curPlayList.Append(pli);
 					}
 					path.Empty();
 					title.Empty();
@@ -2272,7 +2384,7 @@ bool CPlayerPlaylistBar::ParseDplPlayList(CString fn)
 		CPlaylistItem pli;
 		pli.m_fi = path;
 		pli.m_label = title;
-		curPlayList.Append(pli, false);
+		curPlayList.Append(pli);
 	}
 
 	return (curPlayList.GetCount() > c);
@@ -2413,11 +2525,12 @@ void CPlayerPlaylistBar::Remove(const std::vector<int>& selected, const bool bDe
 	}
 }
 
-void CPlayerPlaylistBar::CollectFiles(const CPlaylistItem& item, std::list<CString>& fns)
+void CPlayerPlaylistBar::CollectFiles(CPlaylistItem item, std::list<CString>& fns)
 {
 	if (item.m_type != CPlaylistItem::file || item.m_bDirectory || !item.m_fi.Valid()) {
 		return;
 	}
+	item.AutoLoadFiles(); // not known yet if the item was not played
 
 	const CStringW ext = item.m_fi.GetExt().MakeLower();
 	if (ext == L".ifo" || ext == L".bdmv" || ext == L".mpls") {
@@ -2728,6 +2841,7 @@ static void CorrectPaths(std::list<CString>& fns)
 void CPlayerPlaylistBar::Append(std::list<CString>& fns, const bool bMulti, CSubtitleItemList* subs/* = nullptr*/, bool bCheck/* = true*/)
 {
 	const INT_PTR idx = curPlayList.GetCount();
+	const bool bFolder = !fns.empty() && ::PathIsDirectoryW(fns.front());
 
 	CorrectPaths(fns);
 
@@ -2753,15 +2867,26 @@ void CPlayerPlaylistBar::Append(std::list<CString>& fns, const bool bMulti, CSub
 	if (bMulti) {
 		ASSERT(subs == nullptr || subs->size() == 0);
 
+		m_bManyFiles = fns.size() > 1;
 		for (const auto& fn : fns) {
 			ParsePlayList(fn, nullptr, bCheck);
 		}
+		m_bManyFiles = false;
 	} else {
 		ParsePlayList(fns, subs, bCheck);
 	}
 
 	Refresh();
-	EnsureVisible(FindByOrder((int)(curPlayList.m_nSelected_idx != INT_MAX ? curPlayList.m_nSelected_idx + 1 : idx)));
+	if (IsPlayingHere()) {
+		ShowFollowing(curPlayList.GetPos()); // not the added files
+	} else if (curPlayList.m_nSelected_idx != INT_MAX) {
+		ShowFollowing(FindByOrder(curPlayList.m_nSelected_idx + 1));
+	} else if (!idx && bFolder) {
+		// A new list of a folder starts at its top. With groups the first file of the folder can be anywhere in the list.
+		ShowFollowing(curPlayList.GetHeadPosition());
+	} else {
+		ShowFollowing(FindByOrder((int)idx));
+	}
 	if (!idx && AfxGetAppSettings().bShufflePlaylistItems && GetCount() > 2) {
 		SetNext();
 	}
@@ -2792,11 +2917,15 @@ void CPlayerPlaylistBar::Append(const CFileItemList& fis)
 		pli.m_fi = fi.GetPath();
 		pli.m_label = fi.GetTitle();
 		pli.m_duration = fi.GetDuration();
-		curPlayList.Append(pli, AfxGetAppSettings().bPlaylistDetermineDuration);
+		AppendItem(curPlayList, pli, AfxGetAppSettings().bPlaylistDetermineDuration);
 	}
 
 	Refresh();
-	EnsureVisible(FindByOrder((int)idx));
+	if (IsPlayingHere()) {
+		ShowFollowing(curPlayList.GetPos());
+	} else {
+		EnsureVisible(FindByOrder((int)idx));
+	}
 	SavePlaylist();
 
 	UpdateList();
@@ -2838,6 +2967,7 @@ void CPlayerPlaylistBar::Append(const CStringW& vdn, const CStringW& adn, const 
 
 void CPlayerPlaylistBar::SetupList()
 {
+	m_list.SetRedraw(FALSE);
 	m_list.DeleteAllItems();
 	m_groups.clear();
 
@@ -2885,6 +3015,8 @@ void CPlayerPlaylistBar::SetupList()
 		m_list.SetItemText(i, COL_TIME, pli.GetLabel(1));
 		i++;
 	}
+	m_list.SetRedraw();
+	m_list.Invalidate();
 }
 
 bool CPlayerPlaylistBar::IsGrouped()
@@ -3008,23 +3140,49 @@ void CPlayerPlaylistBar::EnsureVisible(POSITION pos, bool bMatchPos)
 	m_list.Invalidate();
 }
 
+// The video of the list that is playing or was played last, otherwise another item.
+void CPlayerPlaylistBar::ShowCurrent(POSITION other)
+{
+	const POSITION pos = GetCurTab().type == PL_BASIC ? curPlayList.GetPos() : nullptr;
+	if (pos) {
+		ShowFollowing(pos);
+	} else {
+		EnsureVisible(other);
+	}
+}
+
+bool CPlayerPlaylistBar::IsPlayingHere()
+{
+	return GetCurTab().id == m_nCurPlaybackListId && curPlayList.GetPos() && m_pMainFrame->GetLoadState() != MLS_CLOSED;
+}
+
 // Selects the item and scrolls it to the top, so that the following items are visible.
 void CPlayerPlaylistBar::ShowFollowing(POSITION pos)
 {
 	EnsureVisible(pos);
+	ScrollToFollowing(pos);
+	m_anchorPos = pos;
+	m_anchorTop = m_list.GetTopIndex();
+}
 
-	int index = pos ? FindItem(pos) : -1;
+// Row of the item. If its group is collapsed, this is the header of the group.
+int CPlayerPlaylistBar::FindRow(POSITION pos)
+{
+	const int index = pos ? FindItem(pos) : -1;
 	if (pos && index < 0 && IsGrouped()) {
-		// the group stays collapsed, show its header
 		const int group = GetGroupIndex(curPlayList.GetAt(pos));
-		for (int i = 0; i < m_list.GetItemCount() && index < 0; i++) {
+		for (int i = 0; i < m_list.GetItemCount(); i++) {
 			if (GetHeaderGroup(i) == group) {
-				index = i;
-				m_list.EnsureVisible(i, FALSE);
+				return i;
 			}
 		}
-		m_list.Invalidate();
 	}
+	return index;
+}
+
+void CPlayerPlaylistBar::ScrollToFollowing(POSITION pos)
+{
+	const int index = FindRow(pos);
 	// a few videos before it stay visible, but at most half of the list
 	constexpr int previous = 5;
 	int first = index;
@@ -3037,6 +3195,7 @@ void CPlayerPlaylistBar::ShowFollowing(POSITION pos)
 	CRect rc;
 	if (index >= 0 && rows != 0 && m_list.GetItemRect(index, &rc, LVIR_BOUNDS)) {
 		m_list.Scroll(CSize(0, rows * rc.Height())); // the list stops at its end
+		m_list.Invalidate();
 	}
 }
 
@@ -3365,7 +3524,11 @@ bool CPlayerPlaylistBar::SelectFileInPlaylist(const CString& filename)
 		CPlaylistItem& pli = curPlayList.GetAt(pos);
 		if (pli.FindFile(filename)) {
 			curPlayList.SetPos(pos);
-			EnsureVisible(pos, false);
+			if (GetCurTab().type == PL_BASIC) {
+				ShowFollowing(pos);
+			} else {
+				EnsureVisible(pos, false);
+			}
 			return true;
 		}
 		curPlayList.GetNext(pos);
@@ -3471,6 +3634,7 @@ BEGIN_MESSAGE_MAP(CPlayerPlaylistBar, CSizingControlBarG)
 	ON_NOTIFY(LVN_ENDLABELEDITW, IDC_PLAYLIST, OnLvnEndlabeleditList)
 	ON_WM_MEASUREITEM()
 	ON_WM_SETFOCUS()
+	ON_MESSAGE(WM_PLAYLIST_DURATIONS, OnDurations)
 END_MESSAGE_MAP()
 
 // CPlayerPlaylistBar message handlers
@@ -3479,6 +3643,10 @@ void CPlayerPlaylistBar::ResizeListColumn()
 {
 	if (::IsWindow(m_list.m_hWnd)) {
 		const auto& s = AfxGetAppSettings();
+
+		// the list still shows the current video if it was not scrolled since then
+		const int rows = m_list.GetCountPerPage();
+		const bool bAnchor = m_anchorPos && m_anchorPos == curPlayList.GetPos() && m_list.GetTopIndex() == m_anchorTop;
 
 		CRect r;
 		GetClientRect(&r);
@@ -3519,6 +3687,11 @@ void CPlayerPlaylistBar::ResizeListColumn()
 			m_list.SetRedraw();
 		} else {
 			UninitializeCoolSB(m_list.m_hWnd);
+		}
+
+		if (bAnchor && m_list.GetCountPerPage() != rows) {
+			ScrollToFollowing(m_anchorPos);
+			m_anchorTop = m_list.GetTopIndex();
 		}
 	}
 }
@@ -4856,7 +5029,7 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint p)
 			if (curTab.type == PL_BASIC) {
 				CSaveTextFileDialog fd(
 					CP_UTF8, nullptr, nullptr,
-					L"MPC-BE playlist (*.mpcpl)|*.mpcpl|Playlist (*.pls)|*.pls|Winamp playlist (*.m3u)|*.m3u|Windows Media playlist (*.asx)|*.asx||",
+					L"nimPlayer playlist (*.mpcpl)|*.mpcpl|Playlist (*.pls)|*.pls|Winamp playlist (*.m3u)|*.m3u|Windows Media playlist (*.asx)|*.asx||",
 					this);
 
 				fd.m_ofn.lpstrInitialDir = s.strLastSavedPlaylistDir;
@@ -5905,7 +6078,7 @@ void CPlayerPlaylistBar::TOnMenu(bool bUnderCursor)
 		EnsureVisible(FindPos(0));
 	}
 	else {
-		EnsureVisible(FindPos(curPlayList.m_nFocused_idx));
+		ShowCurrent(FindPos(curPlayList.m_nFocused_idx));
 	}
 }
 
@@ -5945,7 +6118,7 @@ void CPlayerPlaylistBar::TSelectTab()
 	}
 
 	TCalcLayout();
-	EnsureVisible(FindPos(curPlayList.m_nFocused_idx));
+	ShowCurrent(FindPos(curPlayList.m_nFocused_idx));
 	if (IsWindowVisible()) {
 		TDrawBar();
 		m_list.SetFocus();

@@ -561,9 +561,9 @@ void CMPlayerCApp::ExportSettings()
 	CFileDialog fileSaveDialog(
 		FALSE, 0,
 #ifdef _WIN64
-		L"mpc-be64-settings." + ext,
+		L"nimPlayer-settings." + ext,
 #else
-		L"mpc-be-settings." + ext,
+		L"nimPlayer-settings." + ext,
 #endif
 		OFN_EXPLORER | OFN_ENABLESIZING | OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR,
 		 ext_list
@@ -1035,7 +1035,7 @@ BOOL CMPlayerCApp::InitInstance()
 				DWORD_PTR dwResult;
 				if ((::IsHungAppWindow(hWnd) || !::SendMessageTimeoutW(hWnd, WM_NULL, 0, 0, SMTO_NORMAL, 5000, &dwResult)) && ::IsWindow(hWnd)) {
 					// the running player hangs, it would swallow each new start
-					if (MessageBoxW(nullptr, ResStr(IDS_NOT_RESPONDING), L"MPC-BE", MB_ICONQUESTION | MB_YESNO | MB_SETFOREGROUND | MB_TOPMOST) != IDYES) {
+					if (MessageBoxW(nullptr, ResStr(IDS_NOT_RESPONDING), L"nimPlayer", MB_ICONQUESTION | MB_YESNO | MB_SETFOREGROUND | MB_TOPMOST) != IDYES) {
 						m_mutexOneInstance.Close();
 						return FALSE;
 					}
@@ -1652,8 +1652,8 @@ void CMPlayerCApp::SetLanguage(int nLanguage, bool bSave/* = true*/)
 				// hook is installed in CMainFrame::OnCreate, so the RAII guard installs a scoped one).
 				DarkTheme::CDarkMessageBoxHook mbHook;
 				// This message should stay in English!
-				MessageBoxW(nullptr, L"Your language pack will not work with this version. Please download a compatible one from the MPC-BE homepage.",
-					L"MPC-BE", MB_OK);
+				MessageBoxW(nullptr, L"Your language pack will not work with this version. Please download a compatible one from the nimPlayer homepage.",
+					L"nimPlayer", MB_OK);
 			}
 		}
 	} else if (bSave && nLanguage == GetLanguageIndex(ID_LANGUAGE_ENGLISH)) {

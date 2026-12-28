@@ -64,7 +64,7 @@ jobs:
 
       - name: Check that the player starts
         run: |
-          $exe = Get-ChildItem _bin\Upload -Recurse -Filter mpc-be64.exe | Select-Object -First 1
+          $exe = Get-ChildItem _bin\Upload -Recurse -Filter nimPlayer.exe | Select-Object -First 1
           $p = Start-Process $exe.FullName -PassThru
           Start-Sleep 10; $p.Refresh()
           if ($p.HasExited -or -not $p.Responding -or $p.MainWindowHandle -eq 0) { throw 'The player did not start.' }

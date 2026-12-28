@@ -248,10 +248,11 @@ void DiagLog::Start(const CString& folder)
 	}
 
 	::CreateDirectoryW(folder, nullptr);
-	const CString path = folder + L"mpcPlayerNim.log";
+	const CString path = folder + L"nimPlayer.log";
+	::MoveFileExW(folder + L"mpcPlayerNim.log", path, 0); // the name until build 50
 	WIN32_FILE_ATTRIBUTE_DATA data = {};
 	if (::GetFileAttributesExW(path, GetFileExInfoStandard, &data) && (data.nFileSizeHigh || data.nFileSizeLow > MAX_LOG_SIZE)) {
-		::MoveFileExW(path, folder + L"mpcPlayerNim.old.log", MOVEFILE_REPLACE_EXISTING);
+		::MoveFileExW(path, folder + L"nimPlayer.old.log", MOVEFILE_REPLACE_EXISTING);
 	}
 
 	g_hFile = ::CreateFileW(path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);

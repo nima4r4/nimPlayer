@@ -29,11 +29,11 @@
 // CMPCBEContextMenu
 #define ID_MPCBE_PLAY 0
 
-#define PLAY_MPC_RU  L"&Воспроизвести в MPC-BE"
-#define ADDTO_MPC_RU L"&Добавить в плейлист MPC-BE"
+#define PLAY_MPC_RU  L"&Воспроизвести в nimPlayer"
+#define ADDTO_MPC_RU L"&Добавить в плейлист nimPlayer"
 
-#define PLAY_MPC_EN  L"&Play with MPC-BE"
-#define ADDTO_MPC_EN L"&Add to MPC-BE Playlist"
+#define PLAY_MPC_EN  L"&Play with nimPlayer"
+#define ADDTO_MPC_EN L"&Add to nimPlayer Playlist"
 
 static HBITMAP TransparentBitmap(HBITMAP hBmp)
 {

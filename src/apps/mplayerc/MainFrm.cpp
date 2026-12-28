@@ -153,6 +153,8 @@ static LPCWSTR s_strPlayerTitle = "MPC-BE "
 /////////////////////////////////////////////////////////////////////////////
 // CMainFrame
 
+static LPCWSTR s_strWindowTitle = L"nimPlayer";
+
 IMPLEMENT_DYNAMIC(CMainFrame, CFrameWnd)
 
 BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
@@ -884,8 +886,8 @@ int CMainFrame::OnCreate(LPCREATESTRUCT lpCreateStruct)
 	m_bToggleShader = s.bToggleShader;
 	m_bToggleShaderScreenSpace = s.bToggleShaderScreenSpace;
 
-	SetWindowTextW(s_strPlayerTitle);
-	m_Lcd.SetMediaTitle(s_strPlayerTitle);
+	SetWindowTextW(s_strWindowTitle);
+	m_Lcd.SetMediaTitle(s_strWindowTitle);
 
 	m_hWnd_toolbar = m_wndToolBar.GetSafeHwnd();
 
@@ -1326,7 +1328,7 @@ void CMainFrame::ShowTrayIcon(bool fShow)
 			tnid.hIcon = (HICON)LoadImageW(AfxGetInstanceHandle(), MAKEINTRESOURCEW(IDR_MAINFRAME), IMAGE_ICON, 16, 16, LR_DEFAULTCOLOR);
 			tnid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
 			tnid.uCallbackMessage = WM_NOTIFYICON;
-			StringCchCopyW(tnid.szTip, std::size(tnid.szTip), L"MPC-BE");
+			StringCchCopyW(tnid.szTip, std::size(tnid.szTip), s_strWindowTitle);
 			Shell_NotifyIconW(NIM_ADD, &tnid);
 
 			m_bTrayIcon = true;
@@ -1805,13 +1807,22 @@ void CMainFrame::CreateFlyBar()
 	}
 }
 
+void CMainFrame::HideFullscreenBars()
+{
+	m_wndFullscreenBar.HideByUser();
+	FlyBarSetPos();
+	OSDBarSetPos();
+}
+
 bool CMainFrame::FlyBarSetPos()
 {
 	if (!m_wndFlyBar || !(::IsWindow(m_wndFlyBar.GetSafeHwnd()))) {
 		return false;
 	}
 
-	if (m_bIsMadVRExclusiveMode || m_bIsMPCVRExclusiveMode || !m_wndView.IsWindowVisible()) {
+	// while the mode changes, the window does not have its new place yet: the bar would jump
+	if (m_bFullScreenChangingMode || m_wndFullscreenBar.IsHiddenByUser()
+			|| m_bIsMadVRExclusiveMode || m_bIsMPCVRExclusiveMode || !m_wndView.IsWindowVisible()) {
 		if (m_wndFlyBar.IsWindowVisible()) {
 			m_wndFlyBar.ShowWindow(SW_HIDE);
 		}
@@ -4571,7 +4582,7 @@ void CMainFrame::OnUnInitMenuPopup(CMenu* pPopupMenu, UINT nFlags)
 	m_bLeftMouseDown = FALSE;
 }
 
-BOOL CMainFrame::OnMenu(CMenu* pMenu)
+BOOL CMainFrame::OnMenu(CMenu* pMenu, const CRect* pButton/* = nullptr*/)
 {
 	CheckPointer(pMenu, FALSE);
 
@@ -4591,7 +4602,13 @@ BOOL CMainFrame::OnMenu(CMenu* pMenu)
 
 	CPoint point;
 	GetCursorPos(&point);
-	pMenu->TrackPopupMenu(TPM_RIGHTBUTTON | TPM_NOANIMATION, point.x + 1, point.y + 1, this);
+	if (pButton) {
+		// always at the same place, below or above the button
+		TPMPARAMS params = { sizeof(params), *pButton };
+		::TrackPopupMenuEx(pMenu->m_hMenu, TPM_RIGHTBUTTON | TPM_NOANIMATION | TPM_VERTICAL, pButton->left, pButton->bottom, m_hWnd, &params);
+	} else {
+		pMenu->TrackPopupMenu(TPM_RIGHTBUTTON | TPM_NOANIMATION, point.x + 1, point.y + 1, this);
+	}
 
 	return TRUE;
 }
@@ -4985,8 +5002,8 @@ void CMainFrame::OnFilePostCloseMedia()
 	RecalcLayout();
 	UpdateWindow();
 
-	SetWindowTextW(s_strPlayerTitle);
-	m_Lcd.SetMediaTitle(s_strPlayerTitle);
+	SetWindowTextW(s_strWindowTitle);
+	m_Lcd.SetMediaTitle(s_strWindowTitle);
 
 	SetAlwaysOnTop(s.iOnTop);
 
@@ -9568,7 +9585,15 @@ void CMainFrame::OnMenuNavJumpTo()
 void CMainFrame::OnMenuRecentFiles()
 {
 	SetupRecentFilesSubMenu();
-	OnMenu(&m_recentfilesMenu);
+
+	CPoint point;
+	GetCursorPos(&point);
+	if (auto pTileBar = dynamic_cast<CPlayerTileBar*>(CWnd::FromHandlePermanent(::WindowFromPoint(point)))) {
+		const CRect rect = pTileBar->GetFolderRect();
+		OnMenu(&m_recentfilesMenu, &rect);
+	} else {
+		OnMenu(&m_recentfilesMenu);
+	}
 }
 
 void CMainFrame::OnMenuFavorites()
@@ -10911,7 +10936,7 @@ void CMainFrame::PlayFavoriteDVD(SessionInfo fav) // use a copy of SessionInfo
 
 void CMainFrame::OnHelpHomepage()
 {
-	ShellExecuteW(m_hWnd, L"open", _CRT_WIDE(MPC_VERSION_COMMENTS), nullptr, nullptr, SW_SHOWDEFAULT);
+	ShellExecuteW(m_hWnd, L"open", L"https://github.com/nima4r4/nimPlayer", nullptr, nullptr, SW_SHOWDEFAULT);
 }
 
 void CMainFrame::OnHelpCheckForUpdate()
@@ -11358,6 +11383,7 @@ void CMainFrame::ToggleFullscreen(bool fToNearest, bool fSwitchScreenResWhenHasT
 	}
 
 	m_bFullScreenChangingMode = true;
+	FlyBarSetPos(); // hides the bar until the window has its new place
 
 	CAppSettings& s = AfxGetAppSettings();
 	CRect r;
@@ -11568,6 +11594,7 @@ void CMainFrame::ToggleFullscreen(bool fToNearest, bool fSwitchScreenResWhenHasT
 
 	m_bFullScreenChangingMode = false;
 	MoveVideoWindow();
+	FlyBarSetPos();
 
 	if (bChangeMonitor && (!m_bToggleShader || !m_bToggleShaderScreenSpace)) { // Enabled shader ...
 		SetShaders();
@@ -13904,10 +13931,10 @@ void CMainFrame::UpdateWindowTitle()
 	m_Lcd.SetMediaTitle(title);
 
 	if (style == TEXTBAR_EMPTY) {
-		title = s_strPlayerTitle;
+		title = s_strWindowTitle;
 	} else {
 		title.Append(L" - ");
-		title.Append(s_strPlayerTitle);
+		title.Append(s_strWindowTitle);
 	}
 
 	CString curTitle;
@@ -15300,7 +15327,7 @@ bool CMainFrame::ParseDirs(std::list<CString>& sl, bool* pHasMedia/* = nullptr*/
 
 		CComPtr<IProgressDialog> pDialog;
 		if (SUCCEEDED(pDialog.CoCreateInstance(CLSID_ProgressDialog))) {
-			pDialog->SetTitle(L"MPC-BE");
+			pDialog->SetTitle(s_strWindowTitle);
 			pDialog->SetLine(1, ResStr(IDS_FOLDERS_SEARCH), FALSE, nullptr);
 			pDialog->StartProgressDialog(m_hWnd, nullptr, PROGDLG_MARQUEEPROGRESS | PROGDLG_NOMINIMIZE, nullptr);
 		}
@@ -18899,7 +18926,7 @@ afx_msg void CMainFrame::OnLanguage(UINT nID)
 
 	if (nID == CMPlayerCApp::GetLanguageIndex(ID_LANGUAGE_HEBREW)) { // Show a warning when switching to Hebrew (must not be translated)
 		MessageBoxW(L"The Hebrew translation will be correctly displayed (with a right-to-left layout) after restarting the application.\n",
-					L"MPC-BE", MB_ICONINFORMATION | MB_OK);
+					s_strWindowTitle, MB_ICONINFORMATION | MB_OK);
 	}
 
 	CMPlayerCApp::SetLanguage(nID);

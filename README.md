@@ -15,7 +15,7 @@ nimPlayer plays everything MPC-BE plays, with the same built-in codecs. This pag
 
 **[Download the latest version](../../releases/latest)** (64-bit Windows, ZIP file)
 
-Unpack the ZIP file and start `mpc-be64.exe`, there is nothing to install. The program is not signed, so Windows may show a warning at the first start.
+Unpack the ZIP file and start `nimPlayer.exe`, there is nothing to install. The program is not signed, so Windows may show a warning at the first start.
 
 Under `Options > Miscellaneous`, the button `Check now` looks for a newer version on this page.
 
@@ -96,7 +96,7 @@ Drop a file on the left half to play it now, or on the right half to add it to t
 
 - `Delete` moves the current file to the Recycle Bin after asking
 - The menu is in the title bar, which leaves more room for the video
-- A fix for a freeze when changing files quickly. If the player ever hangs, the next start offers to close it, and a log (`%APPDATA%\MPC-BE\mpcPlayerNim.log`, without file names) helps to find the cause
+- A fix for a freeze when changing files quickly. If the player ever hangs, the next start offers to close it, and a log (`%APPDATA%\MPC-BE\nimPlayer.log`, without file names) helps to find the cause
 
 ## Requirements
 

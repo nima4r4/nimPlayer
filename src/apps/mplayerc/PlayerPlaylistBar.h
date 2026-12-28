@@ -25,7 +25,11 @@
 #include "PlayerListCtrl.h"
 #include "controls/ColorEdit.h"
 #include "FileItem.h"
+#include <condition_variable>
+#include <deque>
+#include <mutex>
 #include <set>
+#include <thread>
 
 class CPlaylistItem
 {
@@ -92,7 +96,7 @@ public:
 	CPlaylist() = default;
 	~CPlaylist() = default;
 
-	POSITION Append(CPlaylistItem& item, const bool bParseDuration);
+	POSITION Append(CPlaylistItem& item);
 
 	bool RemoveAll();
 	bool RemoveAt(POSITION pos);
@@ -146,15 +150,18 @@ private:
 	int m_nTimeColWidth = 0;
 	void ResizeListColumn();
 
-	void AddItem(std::list<CString>& fns, CSubtitleItemList* subs);
-	void ParsePlayList(CString fn, CSubtitleItemList* subs, bool bCheck = true);
-	void ParsePlayList(std::list<CString>& fns, CSubtitleItemList* subs, bool bCheck = true);
+	// bInFolder: the file was found in a folder. Files that belong to it (subtitles, audio) are searched when it is opened,
+	// that takes too long for each file of a large folder.
+	void AddItem(std::list<CString>& fns, CSubtitleItemList* subs, const bool bInFolder = false);
+	bool m_bManyFiles = false; // the same for a list of files
+	void ParsePlayList(CString fn, CSubtitleItemList* subs, bool bCheck = true, const bool bInFolder = false);
+	void ParsePlayList(std::list<CString>& fns, CSubtitleItemList* subs, bool bCheck = true, const bool bInFolder = false);
 	void ResolveLinkFiles(std::list<CString> &fns);
 
 	bool ParseMPCPlayList(const CString& fn);
 	POSITION FindItemById(const UINT id, size_t& index);
 	void SavePlaylist(const size_t index);
-	static void CollectFiles(const CPlaylistItem& item, std::list<CString>& fns);
+	static void CollectFiles(CPlaylistItem item, std::list<CString>& fns);
 	bool SaveMPCPlayList(const CString& fn, const UINT e, const bool bRemovePath, const bool bSavePositions = false);
 
 	bool ParseM3UPlayList(CString fn);
@@ -166,6 +173,12 @@ private:
 	void UpdateList();
 	void EnsureVisible(POSITION pos, bool bMatchPos = true);
 	void ShowFollowing(POSITION pos);
+	void ShowCurrent(POSITION other);
+	int FindRow(POSITION pos);
+	void ScrollToFollowing(POSITION pos);
+	POSITION m_anchorPos = nullptr; // the last item of ShowFollowing
+	int m_anchorTop = -1;           // and the first visible row at that time
+	bool IsPlayingHere();
 
 	// Groups, see playlist_group_t. The headers are items of the list without a POSITION, the items of a collapsed group are not in the list.
 	struct group_t {
@@ -515,4 +528,16 @@ protected:
 
 	bool m_bDrawDragImage = false;
 	bool m_bEdit = false;
+
+	// the length of the files is read in the background
+	std::thread             m_durationThread;
+	std::mutex              m_durationMutex;
+	std::condition_variable m_durationEvent;
+	std::deque<std::wstring> m_durationQueue;
+	std::map<std::wstring, REFERENCE_TIME> m_durations; // results that are not shown yet
+	bool                    m_bStopDurations = false;
+
+	void AppendItem(CPlaylist& playlist, CPlaylistItem& item, const bool bParseDuration);
+	void DurationThread(const HWND hWnd);
+	afx_msg LRESULT OnDurations(WPARAM wParam, LPARAM lParam);
 };

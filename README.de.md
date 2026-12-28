@@ -15,7 +15,7 @@ nimPlayer spielt alles ab, was MPC-BE abspielt, mit denselben eingebauten Codecs
 
 **[Neueste Version herunterladen](../../releases/latest)** (Windows 64 Bit, ZIP-Datei)
 
-ZIP-Datei entpacken und `mpc-be64.exe` starten, installiert wird nichts. Das Programm ist nicht signiert, deshalb kann Windows beim ersten Start eine Warnung zeigen.
+ZIP-Datei entpacken und `nimPlayer.exe` starten, installiert wird nichts. Das Programm ist nicht signiert, deshalb kann Windows beim ersten Start eine Warnung zeigen.
 
 Unter `Optionen > Sonstiges` sucht der Player auf Knopfdruck nach einer neueren Version auf dieser Seite.
 
@@ -96,7 +96,7 @@ Links loslassen spielt die Datei sofort ab, rechts loslassen hängt sie an die P
 
 - `Entf` verschiebt die laufende Datei nach einer Rückfrage in den Papierkorb
 - Das Menü sitzt in der Titelleiste, so bleibt mehr Platz für das Video
-- Ein Hänger bei schnellen Dateiwechseln ist behoben. Sollte der Player doch einmal hängen, bietet der nächste Start an, ihn zu beenden, und ein Protokoll (`%APPDATA%\MPC-BE\mpcPlayerNim.log`, ohne Dateinamen) hilft bei der Suche nach der Ursache
+- Ein Hänger bei schnellen Dateiwechseln ist behoben. Sollte der Player doch einmal hängen, bietet der nächste Start an, ihn zu beenden, und ein Protokoll (`%APPDATA%\MPC-BE\nimPlayer.log`, ohne Dateinamen) hilft bei der Suche nach der Ursache
 
 ## Voraussetzungen
 

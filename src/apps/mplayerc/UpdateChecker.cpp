@@ -53,7 +53,7 @@ Update_Status UpdateChecker::CheckNewVersion()
 
 	Update_Status updatestatus = UPDATER_ERROR_CONNECT;
 	CHTTPAsync HTTPAsync;
-	if (SUCCEEDED(HTTPAsync.Connect(L"https://api.github.com/repos/nima4r4/NimPlayer/releases/latest", http::connectTimeout))) {
+	if (SUCCEEDED(HTTPAsync.Connect(L"https://api.github.com/repos/nima4r4/nimPlayer/releases/latest", http::connectTimeout))) {
 		constexpr auto sizeRead = 16 * KILOBYTE;
 		CStringA data;
 		DWORD dwSizeRead = 0;
@@ -103,12 +103,12 @@ UINT UpdateChecker::RunCheckForUpdateThread(LPVOID pParam)
 			nType = MB_OK | MB_ICONHAND;
 			break;
 		case UPDATER_NO_NEW_VERSION:
-			versionStr.Format(L"NimPlayer %u", NIM_BUILD_NUMBER);
+			versionStr.Format(L"nimPlayer %u", NIM_BUILD_NUMBER);
 			text.Format(IDS_USING_NEWER_VERSION, versionStr);
 			nType = MB_OK | MB_ICONINFORMATION;
 			break;
 		case UPDATER_NEW_VERSION_IS_AVAILABLE: {
-			versionStr.Format(L"NimPlayer %u", m_UpdateBuild);
+			versionStr.Format(L"nimPlayer %u", m_UpdateBuild);
 			text.Format(IDS_NEW_UPDATE_AVAILABLE, versionStr);
 			nType = MB_YESNO | MB_ICONQUESTION;
 			break;

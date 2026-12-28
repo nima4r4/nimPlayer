@@ -260,9 +260,9 @@ BOOL CRegisterCopyDataDlg::OnInitDialog()
 #endif // _DEBUG
 
 #if defined (_WIN64)
-	m_strMPCPath += L"mpc-be64.exe";
+	m_strMPCPath += L"nimPlayer.exe";
 #else
-	m_strMPCPath += L"mpc-be.exe";
+	m_strMPCPath += L"nimPlayer.exe";
 #endif // _WIN64
 
 	m_cbCommand.Clear();

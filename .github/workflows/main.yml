@@ -3,13 +3,14 @@ name: Build MPC-BE
 on:
   workflow_dispatch:
   push:
-    # Other branches (website, screenshots, release) must not use up build numbers and minutes.
-    branches: [kontrollpult-akzentfarbe]
+    # Test builds of the player are made on this branch only. They are no releases: release.yml makes
+    # those on master, and only the releases are found by the update check of the player.
+    branches: [dev]
     paths-ignore:
       - '**.txt'
       - '**.md'
 
-# Windows minutes are limited in private repositories: only build the latest push of a branch.
+# Only build the latest push of the branch.
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
@@ -19,12 +20,16 @@ permissions:
 
 jobs:
   build:
-    # development builds with tests of the interface, releases are made by release.yml
-    if: github.repository != 'nima4r4/nimPlayer'
     runs-on: windows-2022
     timeout-minutes: 60
 
     steps:
+      # The numbers go on after build 50, the last one that was made in another repository.
+      - name: Build number
+        run: |
+          "NUMBER=$(40 + $env:GITHUB_RUN_NUMBER)" >> $env:GITHUB_ENV
+        shell: pwsh
+
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
@@ -97,7 +102,7 @@ jobs:
       - name: Build MPC-BE
         run: |
           # the player compares this number with the latest release
-          (Get-Content src\apps\mplayerc\BuildNumber.h) -replace 'NIM_BUILD_NUMBER 0', 'NIM_BUILD_NUMBER ${{ github.run_number }}' | Set-Content src\apps\mplayerc\BuildNumber.h
+          (Get-Content src\apps\mplayerc\BuildNumber.h) -replace 'NIM_BUILD_NUMBER 0', "NIM_BUILD_NUMBER $env:NUMBER" | Set-Content src\apps\mplayerc\BuildNumber.h
           .\\build.bat Build x64 Zip NoWait
         shell: pwsh
 
@@ -117,13 +122,13 @@ jobs:
         run: |
           7z x (Get-ChildItem _bin\Packages -Recurse -Filter MPC-BE*.x64.7z | Select-Object -First 1).FullName -o_bin\Upload
           # the folder name shows which build it is
-          Get-ChildItem _bin\Upload -Directory | Rename-Item -NewName "mpcPlayerNim-Bau-${{ github.run_number }}"
+          Get-ChildItem _bin\Upload -Directory | Rename-Item -NewName "nimPlayer-Bau-${{ env.NUMBER }}"
         shell: pwsh
 
       - name: Upload x64
         uses: actions/upload-artifact@v7
         with:
-          name: "mpcPlayerNim-Bau-${{ github.run_number }}"
+          name: "nimPlayer-Bau-${{ env.NUMBER }}"
           path: _bin/Upload
           if-no-files-found: error
 
@@ -131,10 +136,10 @@ jobs:
       - name: Upload symbols
         uses: actions/upload-artifact@v7
         with:
-          name: "Symbole-Bau-${{ github.run_number }}"
+          name: "Symbole-Bau-${{ env.NUMBER }}"
           path: |
-            _bin/**/mpc-be64.exe
-            _bin/**/mpc-be64.pdb
+            _bin/**/nimPlayer.exe
+            _bin/**/nimPlayer.pdb
             !_bin/Upload/**
           if-no-files-found: warn
 
@@ -176,7 +181,7 @@ jobs:
             [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint f);
             [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, IntPtr e);
           "@
-          $exe = Get-ChildItem _bin -Recurse -Filter mpc-be64.exe | Select-Object -First 1
+          $exe = Get-ChildItem _bin -Recurse -Filter nimPlayer.exe | Select-Object -First 1
           $key = 'HKCU:\Software\MPC-BE\Settings'
           New-Item -Force $key | Out-Null
           Set-ItemProperty $key Language 'de'
@@ -187,7 +192,7 @@ jobs:
           # playback
           Start-Process $exe.FullName -ArgumentList "`"$PWD\shots\test.avi`"", '/play'
           Start-Sleep 20; Save-Screen 'wiedergabe'; Write-Picture 'wiedergabe'
-          $p = Get-Process mpc-be64 | Select-Object -First 1
+          $p = Get-Process nimPlayer | Select-Object -First 1
           [Native.Win]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
 
           function Click($x, $y) {
@@ -399,7 +404,7 @@ jobs:
             Write-Output "tabs ${name}: $((Get-ItemProperty 'HKCU:\Software\MPC-BE\Settings' -ErrorAction SilentlyContinue).TabsSettings)"
             Save-Screen "tabs-$name"; Write-Picture "tabs-$name" 1400
           }
-          Stop-Process -Name mpc-be64 -Force -ErrorAction SilentlyContinue; Start-Sleep 1
+          Stop-Process -Name nimPlayer -Force -ErrorAction SilentlyContinue; Start-Sleep 1
           Remove-ItemProperty 'HKCU:\Software\MPC-BE\Settings' TabsSettings -ErrorAction SilentlyContinue
           Get-ChildItem $env:APPDATA\MPC-BE, $exe.DirectoryName -Filter *.mpcpl -ErrorAction SilentlyContinue | Remove-Item
           New-Item -ItemType Directory -Force filme\Tabs | Out-Null
@@ -452,7 +457,7 @@ jobs:
             [DllImport("kernel32.dll")] public static extern uint ResumeThread(IntPtr t);
             [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
           "@
-          Stop-Process -Name mpc-be64 -Force -ErrorAction SilentlyContinue; Start-Sleep 1
+          Stop-Process -Name nimPlayer -Force -ErrorAction SilentlyContinue; Start-Sleep 1
           $p = Start-Process $exe.FullName -ArgumentList "`"$PWD\filme\Film 13`"", '/play' -PassThru
           Start-Sleep 8; $p.Refresh()
           function Show-State($name) {
@@ -543,7 +548,7 @@ jobs:
           Write-Output "hang: old player closed $($p.HasExited), new player running $(-not $q.HasExited)"
           $q.CloseMainWindow() | Out-Null; Start-Sleep 5
           Write-Output 'LOG-BEGIN'
-          Get-Content "$env:APPDATA\MPC-BE\mpcPlayerNim.log" | Where-Object { $_ -notmatch ' command (899|90[0-4])$' }
+          Get-Content "$env:APPDATA\MPC-BE\nimPlayer.log" | Where-Object { $_ -notmatch ' command (899|90[0-4])$' }
           Write-Output 'LOG-END'
 
           # options, with the default theme again
@@ -553,7 +558,7 @@ jobs:
           Stop-Process -Id $q.Id -Force -ErrorAction SilentlyContinue
           Remove-Item 'HKCU:\Software\MPC-BE\Theme' -Recurse -ErrorAction SilentlyContinue
           foreach ($page in @(@('schnellstart', 10127), @('design', 10128), @('profile', 10129), @('player', 10101), @('maus', 10104), @('video', 10114))) {
-            Stop-Process -Name mpc-be64 -Force -ErrorAction SilentlyContinue
+            Stop-Process -Name nimPlayer -Force -ErrorAction SilentlyContinue
             Start-Sleep 1
             New-Item -Force 'HKCU:\Software\MPC-BE\Dialogs\Options' | Out-Null
             Set-ItemProperty 'HKCU:\Software\MPC-BE\Dialogs\Options' LastUsedPage $page[1] -Type DWord
@@ -592,7 +597,7 @@ jobs:
                 Save-Screen 'profil-frage'; Write-Picture 'profil-frage'
                 [System.Windows.Forms.SendKeys]::SendWait('y')
                 Start-Sleep 8
-                Write-Output "profile: old player closed $($p.HasExited), new player $((Get-Process mpc-be64 -ErrorAction SilentlyContinue).Count)"
+                Write-Output "profile: old player closed $($p.HasExited), new player $((Get-Process nimPlayer -ErrorAction SilentlyContinue).Count)"
                 Write-Output "profile: LaunchFullScreen $((Get-ItemProperty $key).LaunchFullScreen), name $((Get-ItemProperty $key).ProfileName)"
                 Save-Screen 'profil-geladen'; Write-Picture 'profil-geladen'
                 Set-ItemProperty $key LaunchFullScreen 0 -Type DWord
@@ -613,7 +618,7 @@ jobs:
           # all pages in a large window, then the largest and the smallest one
           Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction SilentlyContinue
           Start-Sleep 3
-          Stop-Process -Name mpc-be64 -Force -ErrorAction SilentlyContinue
+          Stop-Process -Name nimPlayer -Force -ErrorAction SilentlyContinue
           Start-Sleep 1
           Remove-Item 'HKCU:\Software\MPC-BE\Dialogs\Options' -Recurse -ErrorAction SilentlyContinue
           $p = Start-Process $exe.FullName -PassThru
@@ -654,7 +659,7 @@ jobs:
           $sheet = [Native.Win]::FindWindow('#32770', [NullString]::Value)
           [Native.Win]::GetWindowRect($sheet, $r) | Out-Null
           Write-Output "options: size $($r[2] - $r[0]) x $($r[3] - $r[1]) after opening again"
-          Stop-Process -Name mpc-be64 -Force -ErrorAction SilentlyContinue
+          Stop-Process -Name nimPlayer -Force -ErrorAction SilentlyContinue
           Remove-Item shots\test.avi -ErrorAction SilentlyContinue
 
       - name: Upload screenshots

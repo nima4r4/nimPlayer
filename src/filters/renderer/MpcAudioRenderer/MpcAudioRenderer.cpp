@@ -584,6 +584,38 @@ HRESULT CMpcAudioRenderer::CompleteConnect(IPin *pReceivePin)
 	return CBaseRenderer::CompleteConnect(pReceivePin);
 }
 
+STDMETHODIMP CMpcAudioRenderer::JoinFilterGraph(IFilterGraph* pGraph, LPCWSTR pName)
+{
+	{
+		CAutoLock cAutoLock(&m_csDecoders);
+		m_pDecoders.clear();
+	}
+
+	return CBaseRenderer::JoinFilterGraph(pGraph, pName);
+}
+
+// The filter graph passes its calls to its own thread. That thread can wait for this renderer when it seeks, runs or stops,
+// so the streaming thread must not ask the graph. The decoders are collected when the graph starts.
+void CMpcAudioRenderer::FindDecoders()
+{
+	std::vector<CComPtr<IExFilterConfig>> decoders;
+
+	if (m_pGraph && !FindFilter(CLSID_InfTee, m_pGraph)) {
+		BeginEnumFilters(m_pGraph, pEF, pBF) {
+			CLSID clsid;
+			if (SUCCEEDED(pBF->GetClassID(&clsid)) && __uuidof(CMpaDecFilter) == clsid) {
+				if (CComQIPtr<IExFilterConfig> pEFC = pBF.p) {
+					decoders.emplace_back(pEFC);
+				}
+			}
+		}
+		EndEnumFilters
+	}
+
+	CAutoLock cAutoLock(&m_csDecoders);
+	m_pDecoders.swap(decoders);
+}
+
 DWORD WINAPI CMpcAudioRenderer::RenderThreadEntryPoint(LPVOID lpParameter)
 {
 	return ((CMpcAudioRenderer*)lpParameter)->RenderThread();
@@ -610,8 +642,15 @@ HRESULT CMpcAudioRenderer::StartRendererThread()
 		m_hRenderThread = ::CreateThread(nullptr, 0, RenderThreadEntryPoint, (LPVOID)this, 0, &m_nThreadId);
 		return m_hRenderThread ? S_OK : E_FAIL;
 	} else if (m_bThreadPaused) {
-		SetEvent(m_hResumeEvent);
-		WaitForSingleObject(m_hWaitResumeEvent, INFINITE);
+		m_nThreadRequests++;
+		while (m_bThreadPaused) {
+			SetEvent(m_hResumeEvent);
+			const HANDLE handles[] = { m_hWaitResumeEvent, m_hRenderThread };
+			if (WaitForMultipleObjects(std::size(handles), handles, FALSE, 50) == WAIT_OBJECT_0 + 1) {
+				break; // the thread has ended
+			}
+		}
+		m_nThreadRequests--;
 	}
 
 	return S_OK;
@@ -625,8 +664,16 @@ HRESULT CMpcAudioRenderer::PauseRendererThread()
 
 	// Pause the render thread
 	if (m_hRenderThread) {
-		SetEvent(m_hPauseEvent);
-		WaitForSingleObject(m_hWaitPauseEvent, INFINITE);
+		m_nThreadRequests++;
+		// several threads can wait here, but the event wakes only one of them
+		while (!m_bThreadPaused) {
+			SetEvent(m_hPauseEvent);
+			const HANDLE handles[] = { m_hWaitPauseEvent, m_hRenderThread };
+			if (WaitForMultipleObjects(std::size(handles), handles, FALSE, 50) == WAIT_OBJECT_0 + 1) {
+				break; // the thread has ended
+			}
+		}
+		m_nThreadRequests--;
 		return S_OK;
 	}
 
@@ -724,6 +771,7 @@ DWORD CMpcAudioRenderer::RenderThread()
 							break;
 						case WAIT_OBJECT_0 + 1: // resume event
 							DLog(L"CMpcAudioRenderer::RenderThread() - resume events");
+							ResetEvent(m_hPauseEvent); // an old request
 							m_bThreadPaused = FALSE;
 							SetEvent(m_hWaitResumeEvent);
 					}
@@ -812,6 +860,10 @@ STDMETHODIMP CMpcAudioRenderer::Stop()
 STDMETHODIMP CMpcAudioRenderer::Pause()
 {
 	DLog(L"CMpcAudioRenderer::Pause()");
+
+	if (m_State == State_Stopped) {
+		FindDecoders();
+	}
 
 	m_pSyncClock->UnSlave();
 
@@ -1933,7 +1985,7 @@ HRESULT CMpcAudioRenderer::CreateAudioClient(const BOOL bForceUseDefaultDevice/*
 HRESULT CMpcAudioRenderer::CheckAudioClient(const WAVEFORMATEX *pWaveFormatEx)
 {
 	CAutoLock cAutoLock(&m_csCheck);
-	CAutoLock cRenderLock(&m_csRender);
+	std::lock_guard<std::recursive_mutex> renderLock(m_csRender);
 
 	DLog(L"CMpcAudioRenderer::CheckAudioClient()");
 
@@ -1957,9 +2009,9 @@ again:
 	auto ReleaseAudio = [this](const bool bFull = false) {
 		m_pSyncClock->UnSlave();
 
-		m_csRender.Unlock();
+		m_csRender.unlock();
 		PauseRendererThread();
-		m_csRender.Lock();
+		m_csRender.lock();
 
 		m_bIsAudioClientStarted = false;
 
@@ -2869,7 +2921,7 @@ HRESULT CMpcAudioRenderer::ReinitializeAudioDevice(BOOL bFullInitialization/* = 
 
 	PauseRendererThread();
 
-	CAutoLock cRenderLock(&m_csRender);
+	std::unique_lock<std::recursive_mutex> renderLock(m_csRender);
 
 	if (m_bIsAudioClientStarted && m_pAudioClient) {
 		m_pAudioClient->Stop();
@@ -2906,22 +2958,20 @@ HRESULT CMpcAudioRenderer::ReinitializeAudioDevice(BOOL bFullInitialization/* = 
 		DLog(L"CMpcAudioRenderer::ReinitializeAudioDevice() failed: (0x%08x)", hr);
 	}
 
+	m_bNeedReinitialize = m_bNeedReinitializeFull = FALSE;
+
+	renderLock.unlock();
+
 	if (bFullInitialization) {
-		bool bInfTeePresent = FindFilter(CLSID_InfTee, m_pGraph);
-		if (!bInfTeePresent) {
-			BeginEnumFilters(m_pGraph, pEF, pBF) {
-				CLSID clsid;
-				if (SUCCEEDED(pBF->GetClassID(&clsid)) && __uuidof(CMpaDecFilter) == clsid) {
-					if (CComQIPtr<IExFilterConfig> pEFC = pBF.p) {
-						pEFC->Flt_SetBool("check_bitstream", true);
-					}
-				}
-			}
-			EndEnumFilters
+		std::vector<CComPtr<IExFilterConfig>> decoders;
+		{
+			CAutoLock cAutoLock(&m_csDecoders);
+			decoders = m_pDecoders;
+		}
+		for (auto& pDecoder : decoders) {
+			pDecoder->Flt_SetBool("check_bitstream", true);
 		}
 	}
-
-	m_bNeedReinitialize = m_bNeedReinitializeFull = FALSE;
 
 	return hr;
 }
@@ -3010,10 +3060,17 @@ void CMpcAudioRenderer::FillPauseWhiteNoise(BYTE* pData, UINT32 nBytes)
 
 HRESULT CMpcAudioRenderer::RenderWasapiBuffer()
 {
+	std::unique_lock<std::recursive_mutex> renderLock(m_csRender, std::defer_lock);
+	while (!renderLock.try_lock()) {
+		if (m_nThreadRequests) {
+			// the owner of the lock can wait until this thread is paused or resumed
+			return S_OK;
+		}
+		Sleep(1);
+	}
+
 	CheckPointer(m_pRenderClient, S_OK);
 	CheckPointer(m_pWaveFormatExOutput, S_OK);
-
-	CAutoLock cRenderLock(&m_csRender);
 
 	HRESULT hr = S_OK;
 
@@ -3178,7 +3235,7 @@ void CMpcAudioRenderer::WasapiFlush()
 
 HRESULT CMpcAudioRenderer::EndFlush()
 {
-	CAutoLock cRenderLock(&m_csRender);
+	std::lock_guard<std::recursive_mutex> renderLock(m_csRender);
 
 	WasapiFlush();
 
@@ -3292,12 +3349,21 @@ static VOID CALLBACK TimerCallbackFunc(PVOID lpParameter, BOOLEAN TimerOrWaitFir
 {
 	if (auto pRenderer = (CMpcAudioRenderer*)lpParameter) {
 		pRenderer->ReleaseDevice();
+		pRenderer->m_bReleaseTimerDone = true; // the last access, the renderer can be deleted now
 	}
 }
 
 void CMpcAudioRenderer::StartReleaseTimer()
 {
+	CAutoLock cAutoLock(&m_csReleaseTimer);
+
+	if (m_hReleaseTimerHandle && m_bReleaseTimerDone) {
+		std::ignore = DeleteTimerQueueTimer(nullptr, m_hReleaseTimerHandle, nullptr);
+		m_hReleaseTimerHandle = nullptr;
+	}
+
 	if (m_bReleaseDeviceIdle && !m_bPauseKeepActive && !m_hReleaseTimerHandle) {
+		m_bReleaseTimerDone = false;
 		std::ignore = CreateTimerQueueTimer(&m_hReleaseTimerHandle,
 											nullptr,
 											TimerCallbackFunc,
@@ -3310,11 +3376,15 @@ void CMpcAudioRenderer::StartReleaseTimer()
 
 void CMpcAudioRenderer::EndReleaseTimer()
 {
-	CAutoLock cRenderLock(&m_csRender);
+	HANDLE hTimer = nullptr;
+	{
+		CAutoLock cAutoLock(&m_csReleaseTimer);
+		std::swap(hTimer, m_hReleaseTimerHandle);
+	}
 
-	if (m_hReleaseTimerHandle) {
-		std::ignore = DeleteTimerQueueTimer(nullptr, m_hReleaseTimerHandle, INVALID_HANDLE_VALUE);
-		m_hReleaseTimerHandle = nullptr;
+	if (hTimer) {
+		// This waits for ReleaseDevice(), so no lock may be held here.
+		std::ignore = DeleteTimerQueueTimer(nullptr, hTimer, INVALID_HANDLE_VALUE);
 	}
 }
 
@@ -3322,7 +3392,7 @@ void CMpcAudioRenderer::ReleaseDevice()
 {
 	DLog(L"CMpcAudioRenderer::ReleaseDevice()");
 
-	CAutoLock cRenderLock(&m_csRender);
+	std::lock_guard<std::recursive_mutex> renderLock(m_csRender);
 
 	m_bReleased = true;
 
@@ -3338,9 +3408,6 @@ void CMpcAudioRenderer::ReleaseDevice()
 	} else if (m_pAudioClient) {
 		m_pAudioClient->Stop();
 	}
-
-	std::ignore = DeleteTimerQueueTimer(nullptr, m_hReleaseTimerHandle, nullptr);
-	m_hReleaseTimerHandle = nullptr;
 }
 
 void CMpcAudioRenderer::ApplyVolumeBalance(BYTE* pData, UINT32 size)
