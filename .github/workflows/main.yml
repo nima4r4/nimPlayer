@@ -448,6 +448,17 @@ jobs:
             [Native.Win]::MoveWindow($p.MainWindowHandle, 20, 20, 980, 600, $true) | Out-Null
             [Native.Win]::SetWindowPos($p.MainWindowHandle, [IntPtr](-1), 0, 0, 0, 0, 3) | Out-Null; Start-Sleep 1
             Show-Tabs 'neustart'
+            # menu of a tab: a copy of the first one, then close the tabs on the right of the copy
+            function Open-TabMenu($x) {
+              [Native.Win]::SetCursorPos($r[0] + $x, $r[1] - 16) | Out-Null; Start-Sleep -Milliseconds 500
+              [Native.Win]::mouse_event(8, 0, 0, 0, [IntPtr]0); [Native.Win]::mouse_event(0x10, 0, 0, 0, [IntPtr]0); Start-Sleep 1
+            }
+            Open-TabMenu 30; Show-Tabs 'menue'
+            [System.Windows.Forms.SendKeys]::SendWait('{DOWN}{DOWN}{ENTER}'); Start-Sleep 2
+            Show-Tabs 'kopie'
+            Open-TabMenu 160; Show-Tabs 'menue-kopie'
+            [System.Windows.Forms.SendKeys]::SendWait('{UP}{ENTER}'); Start-Sleep 2
+            Show-Tabs 'rechts-zu'
             # a click with the middle button closes tabs, the first one stays
             foreach ($i in 1..6) {
               [Native.Win]::SetCursorPos($r[0] + 160, $r[1] - 16) | Out-Null; Start-Sleep -Milliseconds 500

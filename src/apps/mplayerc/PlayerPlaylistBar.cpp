@@ -4842,6 +4842,12 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint p)
 	ScreenToClient(&pt);
 
 	if (rcBar.PtInRect(pt) || rcFooter.PtInRect(pt)) {
+		for (size_t i = 0; i < m_tabs.size(); i++) {
+			if (TIsOverTab(i, pt)) {
+				TOnTabMenu(i);
+				return;
+			}
+		}
 		TOnMenu(true);
 		return;
 	}
@@ -6031,7 +6037,7 @@ void CPlayerPlaylistBar::TOnMenu(bool bUnderCursor)
 					for (;;) {
 						mpcpl_fn.Format(L"Playlist%u.mpcpl", number);
 						auto it = std::find_if(m_tabs.begin(), m_tabs.end(), [&mpcpl_fn](const tab_t& tab) {
-							return tab.type == PL_BASIC && tab.mpcpl_fn == mpcpl_fn;
+							return tab.mpcpl_fn == mpcpl_fn; // also a copied explorer tab
 						});
 						if (it == m_tabs.end()) {
 							break;
@@ -6695,6 +6701,150 @@ void CPlayerPlaylistBar::TDeleteTab(const size_t index)
 		TSaveSettings();
 		TCalcLayout();
 		TDrawBar();
+	}
+}
+
+// Puts a copy of the playlist behind the tab, the playback is not changed.
+void CPlayerPlaylistBar::TDuplicateTab(const size_t index)
+{
+	const size_t last = TAddTab(m_tabs[index].name); // finds a free file name
+	tab_t tab = m_tabs[index];
+	tab.id = m_tabs[last].id;
+	tab.mpcpl_fn = m_tabs[last].mpcpl_fn;
+	CPlaylist* pl = m_pls[last];
+	m_tabs.erase(m_tabs.begin() + last);
+	m_pls.erase(m_pls.begin() + last);
+
+	for (POSITION pos = m_pls[index]->GetHeadPosition(); pos;) {
+		const bool bCurrent = pos == m_pls[index]->GetPos();
+		const POSITION copy = pl->AddTail(m_pls[index]->GetNext(pos));
+		if (bCurrent) {
+			pl->SetPos(copy);
+		}
+	}
+	pl->CalcCountFiles();
+
+	m_tabs.insert(m_tabs.begin() + index + 1, tab);
+	m_pls.insert(m_pls.begin() + index + 1, pl);
+	if (m_nCurPlayListIndex > index) {
+		m_nCurPlayListIndex++;
+	}
+	TSwitchTab(index + 1);
+	SavePlaylist();
+	ShowFollowing(curPlayList.GetPos());
+}
+
+void CPlayerPlaylistBar::TRenameTab(const size_t index)
+{
+	const unsigned id = m_tabs[index].id;
+	CPlaylistNameDlg dlg(m_tabs[index].name);
+	if (dlg.DoModal() != IDOK || dlg.m_name.IsEmpty()) {
+		return;
+	}
+	const size_t current = TFindTab(id);
+	if (current < m_tabs.size()) {
+		CString name = dlg.m_name;
+		// separators in the settings
+		name.Replace(L'|', L' ');
+		name.Replace(L';', L',');
+		m_tabs[current].name = name;
+		TSaveSettings();
+		TCalcLayout();
+		TDrawBar();
+	}
+}
+
+// Closes the tabs on the right side or all the others, the first playlist always exists.
+void CPlayerPlaylistBar::TDeleteOtherTabs(const size_t index, const bool bOnlyRight)
+{
+	const unsigned id = m_tabs[index].id;
+	std::vector<unsigned> ids;
+	for (size_t i = m_tabs.size() - 1; i > 0; i--) {
+		if (i > index || (i < index && !bOnlyRight)) {
+			ids.emplace_back(m_tabs[i].id);
+		}
+	}
+	if (std::find(ids.cbegin(), ids.cend(), GetCurTab().id) != ids.cend()) {
+		TSwitchTab(index);
+	}
+	for (const auto other : ids) {
+		TDeleteTab(TFindTab(other));
+	}
+	const size_t current = TFindTab(id);
+	if (current < m_tabs.size()) {
+		TCalcLayout();
+		TEnsureVisible((int)current);
+		TCalcLayout();
+		TDrawBar();
+	}
+}
+
+// Returns the number of tabs if there is no such tab.
+size_t CPlayerPlaylistBar::TFindTab(const unsigned id) const
+{
+	size_t i = 0;
+	while (i < m_tabs.size() && m_tabs[i].id != id) {
+		i++;
+	}
+	return i;
+}
+
+// The menu of a single tab like in a browser.
+void CPlayerPlaylistBar::TOnTabMenu(const size_t index)
+{
+	enum {
+		M_NEW = 1,
+		M_DUPLICATE,
+		M_RENAME,
+		M_CLOSE,
+		M_CLOSE_OTHERS,
+		M_CLOSE_RIGHT,
+	};
+	const unsigned id = m_tabs[index].id;
+	const size_t closable = m_tabs.size() - 1;
+	auto Flags = [](const bool bEnabled) {
+		return (UINT)(MF_STRING | (bEnabled ? MF_ENABLED : (MF_DISABLED | MF_GRAYED)));
+	};
+
+	CMenu menu;
+	menu.CreatePopupMenu();
+	menu.AppendMenuW(Flags(true), M_NEW, ResStr(IDS_PLAYLIST_TAB_NEW));
+	menu.AppendMenuW(Flags(true), M_DUPLICATE, ResStr(IDS_PLAYLIST_TAB_DUPLICATE));
+	menu.AppendMenuW(Flags(index > 0), M_RENAME, ResStr(IDS_PLAYLIST_TAB_RENAME));
+	menu.AppendMenuW(MF_SEPARATOR);
+	menu.AppendMenuW(Flags(index > 0), M_CLOSE, ResStr(IDS_PLAYLIST_TAB_CLOSE));
+	menu.AppendMenuW(Flags(closable > (index > 0 ? 1u : 0u)), M_CLOSE_OTHERS, ResStr(IDS_PLAYLIST_TAB_CLOSE_OTHERS));
+	menu.AppendMenuW(Flags(index < closable), M_CLOSE_RIGHT, ResStr(IDS_PLAYLIST_TAB_CLOSE_RIGHT));
+	m_pMainFrame->SetColorMenu(menu);
+
+	CPoint p;
+	GetCursorPos(&p);
+	bTMenuPopup = true;
+	const int nID = (int)menu.TrackPopupMenu(TPM_LEFTBUTTON | TPM_RETURNCMD, p.x, p.y, this);
+	bTMenuPopup = false;
+
+	// the tabs can change while the menu is open
+	const size_t current = TFindTab(id);
+	if (current >= m_tabs.size()) {
+		return;
+	}
+	switch (nID) {
+		case M_NEW:
+			TOnNewTab();
+			break;
+		case M_DUPLICATE:
+			TDuplicateTab(current);
+			break;
+		case M_RENAME:
+			TRenameTab(current);
+			break;
+		case M_CLOSE:
+			TDeleteTab(current);
+			break;
+		case M_CLOSE_OTHERS:
+		case M_CLOSE_RIGHT:
+			TDeleteOtherTabs(current, nID == M_CLOSE_RIGHT);
+			break;
 	}
 }
 

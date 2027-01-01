@@ -351,6 +351,11 @@ private:
 	bool TIsOverTab(const size_t index, const CPoint& point) const;
 	size_t TAddTab(CString name);
 	void TDeleteTab(const size_t index);
+	void TDuplicateTab(const size_t index);
+	void TRenameTab(const size_t index);
+	void TDeleteOtherTabs(const size_t index, const bool bOnlyRight);
+	size_t TFindTab(const unsigned id) const;
+	void TOnTabMenu(const size_t index);
 	void TSwitchTab(const size_t index); // the playlist that was shown is saved
 	void TOnNewTab();
 	void SetFolder(const std::list<CString>& fns);
